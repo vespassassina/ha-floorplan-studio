@@ -5177,3 +5177,9 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 ## Sprint 101 — Per-wing editable roofs & auto-seated roof fixtures
 
 - [x] **S101.1** Added per-wing `Room.roof` (`src/core/schema.ts`, `src/core/roof-wing.ts`), Studio Roof wing panel & draggable amber ridge handles (`src/editor/panels.ts`, `editor-overlay.ts`, `editor-pointer.ts`), 2D/3D per-wing sloped lofts with ridge caps, auto-seated roof fixtures (`roofElevationAt`), and fixed 3D solar-panel `ref.entity` badges.
+
+---
+
+## Sprint 102 — Demo home roof floor & 3D roof README screenshot
+
+- [x] **S102.1** Added multi-wing editable `roof` floor to `demo/home.json` + solar states to `demo/home-states.json`, updated `tests/core/demo-home.test.ts`, generated `docs/img/card-roof-3d.png`, and added it to `README.md`.

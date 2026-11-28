@@ -3572,6 +3572,244 @@
         }
       ],
       "unlinked": []
+    },
+    "roof": {
+      "title": "Roof",
+      "outline": [
+        [
+          -40,
+          -40
+        ],
+        [
+          1040,
+          -40
+        ],
+        [
+          1040,
+          840
+        ],
+        [
+          -40,
+          840
+        ]
+      ],
+      "owk": [
+        "none",
+        "none",
+        "none",
+        "none"
+      ],
+      "roof": {
+        "shape": "hip",
+        "pitch": 35,
+        "ridge": 0,
+        "overhang": 40,
+        "color": "#9e4b34",
+        "wallHeight": 0
+      },
+      "rooms": [
+        {
+          "id": "room-roof-1",
+          "name": "North wing",
+          "area": "",
+          "kind": "room",
+          "pts": [
+            [
+              -40,
+              -40
+            ],
+            [
+              1040,
+              -40
+            ],
+            [
+              1040,
+              320
+            ],
+            [
+              -40,
+              320
+            ]
+          ],
+          "wk": [
+            "none",
+            "none",
+            "none",
+            "none"
+          ],
+          "roof": {
+            "shape": "hip",
+            "height": 170,
+            "color": "#9e4b34",
+            "topPts": [
+              [
+                140,
+                140
+              ],
+              [
+                880,
+                140
+              ],
+              [
+                880,
+                140
+              ],
+              [
+                140,
+                140
+              ]
+            ]
+          }
+        },
+        {
+          "id": "room-roof-2",
+          "name": "West wing",
+          "area": "",
+          "kind": "room",
+          "pts": [
+            [
+              -40,
+              320
+            ],
+            [
+              340,
+              320
+            ],
+            [
+              340,
+              840
+            ],
+            [
+              -40,
+              840
+            ]
+          ],
+          "wk": [
+            "none",
+            "none",
+            "none",
+            "none"
+          ],
+          "roof": {
+            "shape": "gable",
+            "height": 155,
+            "color": "#8c402c",
+            "topPts": [
+              [
+                150,
+                320
+              ],
+              [
+                150,
+                320
+              ],
+              [
+                150,
+                840
+              ],
+              [
+                150,
+                840
+              ]
+            ]
+          }
+        },
+        {
+          "id": "room-roof-3",
+          "name": "Flat roof",
+          "area": "",
+          "kind": "terrace",
+          "pts": [
+            [
+              340,
+              320
+            ],
+            [
+              1040,
+              320
+            ],
+            [
+              1040,
+              840
+            ],
+            [
+              340,
+              840
+            ]
+          ],
+          "wk": [
+            "none",
+            "none",
+            "none",
+            "none"
+          ],
+          "roof": {
+            "shape": "flat",
+            "color": "#8a857c"
+          }
+        }
+      ],
+      "walls": [],
+      "stairs": [],
+      "doors": [],
+      "openings": [],
+      "extras": [],
+      "devices": [],
+      "unlinked": [],
+      "furniture": [
+        {
+          "id": "furniture-roof-1",
+          "symbol": "solar-panel",
+          "x": 340,
+          "y": 185,
+          "w": 260,
+          "h": 100,
+          "rot": 0,
+          "entity": "sensor.demo_roof_solar_1",
+          "label": "Solar 1"
+        },
+        {
+          "id": "furniture-roof-2",
+          "symbol": "solar-panel",
+          "x": 660,
+          "y": 185,
+          "w": 260,
+          "h": 100,
+          "rot": 0,
+          "entity": "sensor.demo_roof_solar_2",
+          "label": "Solar 2"
+        },
+        {
+          "id": "furniture-roof-3",
+          "symbol": "skylight",
+          "x": 225,
+          "y": 560,
+          "w": 95,
+          "h": 130,
+          "rot": 0,
+          "label": "Skylight"
+        },
+        {
+          "id": "furniture-roof-4",
+          "symbol": "chimney",
+          "x": 880,
+          "y": 140,
+          "w": 65,
+          "h": 65,
+          "rot": 0,
+          "label": "Chimney"
+        },
+        {
+          "id": "furniture-roof-5",
+          "symbol": "roof-vent",
+          "x": 650,
+          "y": 550,
+          "w": 50,
+          "h": 50,
+          "rot": 0,
+          "label": "Vent"
+        }
+      ]
     }
   },
   "catalog": [

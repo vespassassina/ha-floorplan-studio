@@ -1447,5 +1447,23 @@
       "device_class": "smoke"
     },
     "last_changed": "2026-10-04T09:30:15Z"
+  },
+  "sensor.demo_roof_solar_1": {
+    "state": "2.45",
+    "attributes": {
+      "friendly_name": "Roof solar array 1",
+      "unit_of_measurement": "kW",
+      "device_class": "power"
+    },
+    "last_changed": "2026-10-04T09:30:15Z"
+  },
+  "sensor.demo_roof_solar_2": {
+    "state": "1.85",
+    "attributes": {
+      "friendly_name": "Roof solar array 2",
+      "unit_of_measurement": "kW",
+      "device_class": "power"
+    },
+    "last_changed": "2026-10-04T09:30:15Z"
   }
 }

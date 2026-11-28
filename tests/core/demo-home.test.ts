@@ -44,16 +44,19 @@ describe("demo/home.json (S36.2)", () => {
     expect(m).toEqual(L);
   });
 
-  it("is a house of three levels, lowest first: basement, ground, first", () => {
-    expect(floors.map(([k]) => k)).toEqual(["basement", "ground", "first"]);
-    expect(floors.map(([, f]) => f.title)).toEqual(["Basement", "Ground", "First"]);
+  it("is a house of four levels, lowest first: basement, ground, first, roof", () => {
+    expect(floors.map(([k]) => k)).toEqual(["basement", "ground", "first", "roof"]);
+    expect(floors.map(([, f]) => f.title)).toEqual(["Basement", "Ground", "First", "Roof"]);
+    expect(L.floors.roof.roof).toBeTruthy();
   });
 
-  it("has one outline on all three levels, so they stack in 3D, and none is moved or turned", () => {
+  it("has one outline on the living levels, so they stack in 3D, and none is moved or turned", () => {
     const [, base] = floors[0];
     for (const [k, f] of floors) {
-      expect(f.outline, k).toEqual(base.outline);
-      expect(f.owk, k).toEqual(base.owk);
+      if (!f.roof) {
+        expect(f.outline, k).toEqual(base.outline);
+        expect(f.owk, k).toEqual(base.owk);
+      }
       expect(f.offset ?? [0, 0], k).toEqual([0, 0]);
       expect(f.rotation ?? 0, k).toBe(0);
     }
@@ -88,8 +91,9 @@ describe("demo/home.json (S36.2)", () => {
   });
 
   it("lines every stair up with the one on the floor next to it, within 1 cm", () => {
-    for (let i = 1; i < floors.length; i++) {
-      const [lowK, low] = floors[i - 1], [upK, up] = floors[i];
+    const living = floors.filter(([, f]) => !f.roof);
+    for (let i = 1; i < living.length; i++) {
+      const [lowK, low] = living[i - 1], [upK, up] = living[i];
       expect(low.stairs.length, lowK).toBeGreaterThan(0);
       expect(up.stairs.length, upK).toBe(low.stairs.length);
       low.stairs.forEach((s, j) => {
@@ -110,7 +114,7 @@ describe("demo/home.json (S36.2)", () => {
   });
 
   it("has a light, a way to know the temperature and a piece of furniture in every room", () => {
-    for (const [k, f] of floors) f.rooms.forEach((r, i) => {
+    for (const [k, f] of floors) if (!f.roof) f.rooms.forEach((r, i) => {
       if (r.kind !== "room") return;
       const at = (p: Pt) => roomAt(f, p) === i;
       const dev = (types: string[]) => f.devices.filter((d) => types.includes(d.type) && "x" in d && at([d.x, d.y]));
@@ -134,11 +138,12 @@ describe("demo/home.json (S36.2)", () => {
     expect(ground.furniture.some((m) => m.symbol === "car")).toBe(true);
     expect(ground.rooms.some((r) => r.kind === "water")).toBe(true);
     expect(ground.devices.some((d) => d.type === "vacuum")).toBe(true);
-    expect(floors.every(([, f]) => f.rooms.filter((r) => r.kind === "room").length >= 4)).toBe(true);
+    expect(floors.filter(([, f]) => !f.roof).every(([, f]) => f.rooms.filter((r) => r.kind === "room").length >= 4)).toBe(true);
   });
 
-  it("has doors and windows on every level, each on a wall", () => {
+  it("has doors and windows on every living level, each on a wall", () => {
     for (const [k, f] of floors) {
+      if (f.roof) continue;
       expect(f.doors.length, k).toBeGreaterThan(2);
       expect(f.doors.some((d) => d.kind === "window" || d.kind === "fullwindow" || d.kind === "glass" || d.kind === "slit"), k).toBe(true);
     }
