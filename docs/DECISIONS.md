@@ -2,6 +2,11 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-11-28: Multi-wing roof floor in demo home and README 3D roof shot (S102)
+
+1. Added the 4th level `roof` ("Roof") to `demo/home.json` with a hip north wing (custom `topPts`), gable west wing, flat roof terrace section, auto-seated solar panels (`sensor.demo_roof_solar_1`, `sensor.demo_roof_solar_2`), skylight, chimney, and roof vent.
+2. Updated `tests/core/demo-home.test.ts` for the 4-level house, added `card-roof-3d.png` to `scripts/doc-shots.mjs`, and embedded it in `README.md`.
+
 ## 2026-11-28: Per-wing editable roofs, draggable ridge handles, and auto-seated roof fixtures (S101)
 
 1. Added `RoomRoof` (`Room.roof` in `src/core/schema.ts`, validated by `roomRoofProblem`) with per-wing `shape` (`flat`, `gable`, `hip`, `shed`), `pitch`, optional explicit `height` (`10..400 cm`), `ridge`, `color`, `wallHeight`, and editable `topPts` parallel to `room.pts`.

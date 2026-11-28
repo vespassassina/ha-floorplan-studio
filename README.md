@@ -19,6 +19,8 @@ Two-floor showcase from the demo home: the ground floor in 2.5D with a carport, 
 
 ![The demo first floor in 2D: 4-quadrant room corner badges, active air-quality warning in Master, heating badge in Bathroom, and balcony awning.](docs/img/card-first-floor.png)
 
+![The demo multi-wing roof in 3D: hip north wing with live solar production badges, gable west wing with skylight, chimney, and flat roof terrace section.](docs/img/card-roof-3d.png)
+
 ## On a phone
 
 A bottom sheet you drag. The house stays above it.

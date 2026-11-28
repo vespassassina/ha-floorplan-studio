@@ -118,6 +118,9 @@ try {
   // card-3d.png: the README hero, the demo ground floor in 3D on a quiet evening. The Overview is off so the house has the whole card.
   await shoot3d("card-3d", { width: 1100, height: 700, config: { layout, floor: "ground", view: "3d", theme: "blueprint", kiosk: true } });
 
+  // S102: card-roof-3d.png: the demo multi-wing editable roof in 3D over the house, with auto-seated solar panels (live kW), skylight, chimney, and flat roof section.
+  await shoot3d("card-roof-3d", { width: 1100, height: 700, config: { layout, floor: "roof", view: "3d", theme: "home", floors_below: "solid", kiosk: true } });
+
   // card-phone.png: the card on a phone, 390 px wide, the Overview sheet pulled up to its half stop: what is wrong first (the
   // armed alarm, the open dining window), then what is on. In 3D the camera frames the house above the sheet.
   await shoot3d("card-phone", { width: 390, height: 780, config: { layout, floor: "ground", view: "3d", theme: "blueprint" }, sheet: true, touch: true });
