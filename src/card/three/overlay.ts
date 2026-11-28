@@ -13,7 +13,7 @@ type P3 = readonly [number, number, number];
 /** S16.3: a camera's picture, `x` and `y` from the icon's centre (px). */
 type Thumb = NonNullable<Live3D["devices"][number]>["thumb"] & object;
 /** `roomInfo` (optional) says what each room is and how large, for the label priority (S28.11): a room over a garden, a garden over water. */
-export interface Anchors { devices: Map<number, P3>; rooms: Map<number, P3>; roomInfo?: Map<number, { kind: string; area: number }>; /** S35.5: where a linked car's badge floats, by furniture index. */ cars?: Map<number, P3> }
+export interface Anchors { devices: Map<number, P3>; rooms: Map<number, P3>; roomInfo?: Map<number, { kind: string; area: number }>; /** S35.5: where a linked car's badge floats, by furniture index. */ cars?: Map<number, P3>; /** S100: where a linked solar-panel production badge floats, by furniture index. */ solars?: Map<number, P3> }
 /** Where a point is on the screen (px from the layer's top left), and whether it is in front of the camera at all. */
 export type Projector = (p: P3) => { x: number; y: number; front: boolean };
 
@@ -46,6 +46,11 @@ const CSS = `.fp3-ov{position:absolute;inset:0;overflow:hidden;pointer-events:no
 .fp3-away{fill:var(--fp-idle);stroke:var(--fp-outline);stroke-width:1.5}
 .fp3-gone circle{fill:var(--fp-bg);stroke:var(--fp-warn);stroke-width:2} .fp3-gone line{stroke:var(--fp-warn);stroke-width:2}
 .fp3-rm{text-align:center;white-space:nowrap;font:500 12px/1.25 var(--fp-font,system-ui,sans-serif)}
+.fp3-haz{display:inline-flex;align-items:center;justify-content:center;gap:3px;margin-bottom:2px}
+.fp3-h-air,.fp3-h-smk{display:inline-flex;align-items:center;justify-content:center;border-radius:3px;font-weight:700;line-height:1;border:1px solid var(--fp-outline)}
+.fp3-h-air{background:var(--fp-warn);color:var(--fp-on-light);font-size:10px;padding:1px 4px}
+.fp3-h-smk{background:var(--fp-danger);color:var(--fp-on-dark);font-size:13px;padding:2px 6px}
+.fp3-solar .fp3-bolt{fill:var(--fp-dev-light,var(--fp-active))}
 .fp3-name,.fp3-val{display:block}
 .fp3-val{font-weight:400;font-size:11px}
 .fp3-ic,.fp3-dv,.fp3-dn,.fp3-name,.fp3-val{transition:opacity .12s linear}
@@ -62,9 +67,10 @@ export function createOverlay(container: HTMLElement) {
   style.textContent = CSS;
   root.appendChild(style);
   container.appendChild(root);
-  /** S35.5: a linked car's badge: the charging bolt, the away mark and the level (the plan's own marks, drawn here from the same paths). */
+  /** S35.5 / S100: a linked car's badge and a generating solar panel's production badge. */
   const cars = new Map<number, Item & { bolt: SVGSVGElement; away: SVGSVGElement; gone: SVGSVGElement; level: HTMLElement }>();
-  const icons = new Map<number, Item & { svg: SVGSVGElement; g: SVGGElement; dv: HTMLElement | null; dn: HTMLElement | null; th: HTMLImageElement | null; box: Thumb | null }>(), rooms = new Map<number, Item & { name: HTMLElement; val: HTMLElement; kind: string; area: number }>();
+  const solars = new Map<number, Item & { val: HTMLElement }>();
+  const icons = new Map<number, Item & { svg: SVGSVGElement; g: SVGGElement; dv: HTMLElement | null; dn: HTMLElement | null; th: HTMLImageElement | null; box: Thumb | null }>(), rooms = new Map<number, Item & { haz: HTMLElement; hAir: HTMLElement; hSmk: HTMLElement; name: HTMLElement; val: HTMLElement; kind: string; area: number }>();
   /** Measured size of an element (px), kept until its text changes: reading it is a layout, so it is done once, not per frame. */
   const sizes = new Map<Element, [number, number]>();
   // A 0 x 0 answer means the element is not laid out yet (hidden card, no font), so it is not kept: it is measured again next time.
@@ -176,28 +182,68 @@ export function createOverlay(container: HTMLElement) {
       }
     });
     for (const [i, it] of cars) if (!seenC.has(i)) { it.el.remove(); cars.delete(i); dirty = true; }
+    const seenS = new Set<number>();
+    anchors.solars?.forEach((a, i) => {
+      const lp = live.pieces[i];
+      if (!lp || !lp.solarW || lp.solarW <= 0) return;
+      seenS.add(i);
+      let it = solars.get(i);
+      if (!it) {
+        const el = document.createElement("div"), badge = document.createElement("div"), bolt = document.createElementNS(NS, "svg"), val = text("fp3-cv", "");
+        el.className = "fp3-dev fp3-car fp3-solar";
+        el.style.visibility = "hidden";
+        el.setAttribute("data-s", String(i));
+        badge.className = "fp3-cb";
+        bolt.setAttribute("viewBox", "0 0 24 24");
+        const path = document.createElementNS(NS, "path");
+        path.setAttribute("class", "fp3-bolt");
+        path.setAttribute("d", "M11 15H6L13 1V9H18L11 23V15Z");
+        bolt.appendChild(path);
+        badge.append(bolt, val);
+        el.appendChild(badge);
+        root.appendChild(el);
+        solars.set(i, (it = { el, at: a, sig: "", shown: false, x: NaN, y: NaN, val }));
+        dirty = true;
+      }
+      if (it.at[0] !== a[0] || it.at[1] !== a[1] || it.at[2] !== a[2]) dirty = true;
+      it.at = a;
+      const w = lp.solarW, label = live.labels ? (w >= 1000 ? `${(w / 1000).toFixed(1)} kW` : `${w} W`) : "";
+      if (label !== it.sig) { it.sig = label; it.val.textContent = label; it.val.style.display = label ? "" : "none"; }
+    });
+    for (const [i, it] of solars) if (!seenS.has(i)) { it.el.remove(); solars.delete(i); dirty = true; }
     if (live.labels) {
       anchors.rooms.forEach((a, r) => {
         const lr = live.rooms[r];
-        if (!lr || (!lr.name && !lr.readout)) return;
+        if (!lr || (!lr.name && !lr.readout && !lr.airBad && !lr.smoke)) return;
         seenR.add(r);
         let it = rooms.get(r);
         if (!it) {
-          const el = document.createElement("div"), name = text("fp3-name", ""), val = text("fp3-val", "");
+          const el = document.createElement("div"), haz = document.createElement("div"), hAir = text("fp3-h-air", "⚠"), hSmk = text("fp3-h-smk", "⚠"), name = text("fp3-name", ""), val = text("fp3-val", "");
           el.className = "fp3-rm";
           el.style.visibility = "hidden";
           el.setAttribute("data-r", String(r));
-          el.append(name, val);
+          haz.className = "fp3-haz";
+          hAir.setAttribute("aria-label", "Air quality warning");
+          hSmk.setAttribute("aria-label", "Smoke detected");
+          haz.append(hAir, hSmk);
+          el.append(haz, name, val);
           root.appendChild(el);
-          rooms.set(r, (it = { el, name, val, at: a, sig: "", shown: false, x: NaN, y: NaN, kind: "room", area: 0 }));
+          rooms.set(r, (it = { el, haz, hAir, hSmk, name, val, at: a, sig: "", shown: false, x: NaN, y: NaN, kind: "room", area: 0 }));
           dirty = true;
         }
         const info = anchors.roomInfo?.get(r);
         it.kind = info?.kind ?? "room"; it.area = info?.area ?? 0;
         if (it.at[0] !== lr.at[0] || it.at[2] !== lr.at[1]) dirty = true;
         it.at = [lr.at[0], a[1], lr.at[1]];
-        const sig = `${lr.name}\u0000${lr.readout}`;
-        if (sig !== it.sig) { it.sig = sig; it.name.textContent = lr.name; it.val.textContent = lr.readout; it.name.hidden = !lr.name; it.val.hidden = !lr.readout; sizes.delete(it.el); sizes.delete(it.name); sizes.delete(it.val); dirty = true; }
+        const sig = `${lr.name}\u0000${lr.readout}\u0000${lr.airBad ? 1 : 0}${lr.smoke ? 1 : 0}`;
+        if (sig !== it.sig) {
+          it.sig = sig;
+          it.hAir.style.display = lr.airBad ? "" : "none";
+          it.hSmk.style.display = lr.smoke ? "" : "none";
+          it.haz.style.display = lr.airBad || lr.smoke ? "" : "none";
+          it.name.textContent = lr.name; it.val.textContent = lr.readout; it.name.hidden = !lr.name; it.val.hidden = !lr.readout;
+          sizes.delete(it.el); sizes.delete(it.name); sizes.delete(it.val); dirty = true;
+        }
       });
     }
     for (const [r, it] of rooms) if (!seenR.has(r)) { it.el.remove(); rooms.delete(r); dirty = true; }
@@ -228,6 +274,7 @@ export function createOverlay(container: HTMLElement) {
       if (it.th && it.box && it.shown) { const [l, t] = thumbAt(it, w, h); it.th.style.left = `${l - it.x}px`; it.th.style.top = `${t - it.y}px`; }
     }
     for (const it of cars.values()) put(it, false);
+    for (const it of solars.values()) put(it, false);
     for (const it of rooms.values()) put(it, true);
     if (moved) { lastMove = performance.now(); dirty = true; }
     // The first answer is at once (nothing is on show before it); later ones wait for the camera to be still, so no label flips mid-drag.

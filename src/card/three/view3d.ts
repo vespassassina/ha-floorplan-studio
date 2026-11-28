@@ -1004,17 +1004,22 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
         else { const b = s.shape.base; devices.set(s.ref.index, [b.reduce((a, q) => a + q[0], 0) / b.length, Math.min(s.shape.z1 + 6, Math.max(cap, s.shape.z0)), b.reduce((a, q) => a + q[1], 0) / b.length]); }
       }
     }
-    // S35.5: a linked car's badge floats over its roof.
-    const cars = new Map<number, [number, number, number]>();
-    for (const s of plan?.solids ?? []) if (s.kind === "furniture" && s.tag === "car-roof" && s.ref.entity && typeof s.ref.index === "number" && s.shape.type === "prism") {
+    // S35.5 / S100: a linked car's badge floats over its roof; a linked solar-panel's production badge floats over the array.
+    const cars = new Map<number, [number, number, number]>(), solars = new Map<number, [number, number, number]>();
+    for (const s of plan?.solids ?? []) if (s.kind === "furniture" && s.ref.entity && typeof s.ref.index === "number" && s.shape.type === "prism") {
       const b = s.shape.base;
-      cars.set(s.ref.index, [b.reduce((a, q) => a + q[0], 0) / b.length, s.shape.z1 + 4, b.reduce((a, q) => a + q[1], 0) / b.length]);
+      const pt: [number, number, number] = [b.reduce((a, q) => a + q[0], 0) / b.length, s.shape.z1 + 4, b.reduce((a, q) => a + q[1], 0) / b.length];
+      if (s.tag === "car-roof") cars.set(s.ref.index, pt);
+      else {
+        const prev = solars.get(s.ref.index);
+        if (!prev || pt[1] > prev[1]) solars.set(s.ref.index, pt);
+      }
     }
     for (const [r, rs] of roomSolid) roomsA.set(r, [0, rs.z + 2, 0]);
     // What each room is and how large, for which label wins when two meet (S28.11).
     const roomInfo = new Map<number, { kind: string; area: number }>();
     for (const s of plan?.solids ?? []) if (s.kind === "room" && s.tag !== "fill" && typeof s.ref.room === "number") roomInfo.set(s.ref.room, { kind: s.tag ?? "room", area: roomShapes.find((q) => q.index === s.ref.room)?.area ?? 0 });
-    return { devices, rooms: roomsA, roomInfo, cars };
+    return { devices, rooms: roomsA, roomInfo, cars, solars };
   };
 
   // ---- the floors below (S27.7): meshes of their own, outside `clear` and `build`, so the current floor's rebuilds do not touch them.
