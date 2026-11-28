@@ -24,6 +24,7 @@ import { linkedStatus, linkLook, linkOn, type LinkLook } from "./link";
 import { carLook, carTop, type CarLook } from "./car";
 import { attentionDevices, type AttentionSource } from "./attention";
 import { isAirQualityBad, isSmokeDetected, roomHazards } from "./air-quality";
+import { wingRoofGeometry } from "./roof-wing";
 // S24.R: the one rule for what Layers leaves out; the Studio's pick asks it too.
 import { devsHave, layerHides, type LayerId, type PlanSel } from "./layers";
 import type { DetailLevel } from "./detail";
@@ -1173,24 +1174,20 @@ export function renderFloor(f: Floor, o: RenderOpts): string {
   const ring = (r: { pts?: unknown }): Pt[] | null => Array.isArray(r.pts) && r.pts.length >= 3 && r.pts.every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])) ? (r.pts as Pt[]) : null;
   const ringArea = (p: Pt[]) => Math.abs(p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2;
   const rings = f.rooms.map(ring), areas = rings.map((p) => (p ? ringArea(p) : 0));
+  const roofRidges: string[] = [];
   if (f.roof && f.outline.length >= 3) {
-    const rf = f.roof, col = typeof rf.color === "string" && COLOR.test(rf.color) ? ` style="fill:${rf.color}"` : "";
-    const xs = f.outline.map((p) => p[0]), ys = f.outline.map((p) => p[1]);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    const vert = rf.ridge === 90;
-    let lines = "";
-    if (rf.shape === "gable") lines = vert ? `M${num(cx)} ${num(y0)}L${num(cx)} ${num(y1)}` : `M${num(x0)} ${num(cy)}L${num(x1)} ${num(cy)}`;
-    else if (rf.shape === "hip") {
-      const ix = (x1 - x0) * 0.22, iy = (y1 - y0) * 0.22;
-      lines = vert
-        ? `M${num(cx)} ${num(y0 + iy)}L${num(cx)} ${num(y1 - iy)}M${num(x0)} ${num(y0)}L${num(cx)} ${num(y0 + iy)}L${num(x1)} ${num(y0)}M${num(x0)} ${num(y1)}L${num(cx)} ${num(y1 - iy)}L${num(x1)} ${num(y1)}`
-        : `M${num(x0 + ix)} ${num(cy)}L${num(x1 - ix)} ${num(cy)}M${num(x0)} ${num(y0)}L${num(x0 + ix)} ${num(cy)}L${num(x0)} ${num(y1)}M${num(x1)} ${num(y0)}L${num(x1 - ix)} ${num(cy)}L${num(x1)} ${num(y1)}`;
-    } else if (rf.shape === "shed") {
-      lines = vert ? `M${num(x0 + (x1 - x0) * 0.25)} ${num(y0)}L${num(x0 + (x1 - x0) * 0.25)} ${num(y1)}M${num(x0 + (x1 - x0) * 0.75)} ${num(y0)}L${num(x0 + (x1 - x0) * 0.75)} ${num(y1)}`
-        : `M${num(x0)} ${num(y0 + (y1 - y0) * 0.25)}L${num(x1)} ${num(y0 + (y1 - y0) * 0.25)}M${num(x0)} ${num(y0 + (y1 - y0) * 0.75)}L${num(x1)} ${num(y0 + (y1 - y0) * 0.75)}`;
-    }
-    out.push(`<polygon class="roof-surf" data-roof="${esc(rf.shape)}"${col} points="${pts(f.outline)}"/>`);
-    if (lines) out.push(`<path class="roof-ridge" d="${lines}"/>`);
+    const rf = f.roof;
+    const drawWing = (poly: Pt[], wingRoof?: Floor["rooms"][number]["roof"]) => {
+      const g = wingRoofGeometry(poly, wingRoof, rf);
+      const colHex = typeof wingRoof?.color === "string" && COLOR.test(wingRoof.color) ? wingRoof.color : typeof rf.color === "string" && COLOR.test(rf.color) ? rf.color : "";
+      const col = colHex ? ` style="fill:${colHex}"` : "";
+      const segs = [...g.ridges, ...g.hips].map(([a, b]) => `M${num(a[0])} ${num(a[1])}L${num(b[0])} ${num(b[1])}`).join("");
+      out.push(`<polygon class="roof-surf" data-roof="${esc(g.shape)}"${col} points="${pts(poly)}"/>`);
+      if (segs) roofRidges.push(`<path class="roof-ridge" d="${segs}"/>`);
+    };
+    const wings = f.rooms.filter((r, idx) => rings[idx] && (r.roof || r.kind === "room" || r.kind === "structure"));
+    if (wings.length) wings.forEach((r) => drawWing(r.pts, r.roof));
+    else drawWing(f.outline);
   }
   const depth = rings.map((p, i) => (p ? rings.reduce((n, q, j) => n + +(j !== i && !!q && areas[j] > areas[i] && p.every((v) => inside(v, q))), 0) : 0));
   [...f.rooms.keys()].sort((a, b) => +(f.rooms[a].kind === "zone") - +(f.rooms[b].kind === "zone") || depth[a] - depth[b]).forEach((i) => {
@@ -1209,6 +1206,7 @@ export function renderFloor(f: Floor, o: RenderOpts): string {
       out.push(`<polygon class="floor-pipes" data-fp="${i}" points="${pts(r.pts)}"/>`);
     }
   });
+  if (roofRidges.length) out.push(...roofRidges);
 
   f.stairs.forEach((t, i) => out.push(stairsGroup(t, i, o.around)));
 

@@ -51,7 +51,33 @@ export function roomBadgesProblem(v: unknown): string | null {
  *  `temps`/`humidity`/`motion` (S11.1): the sensors that belong to this room, the way a door owns its contact sensors. The
  *  plan shows no icon for them; the room shows the mean temperature and humidity under its name, and a red pulsing border
  *  while any `motion` entity is on. At most `MAX_ROOM_SENSORS` each. */
-export interface Room { id: string; name: string; area: string; kind: RoomKind; pts: Pt[]; wk: EdgeKind[]; /** B53.9: a colour per edge, parallel to `wk`; null is the layout's or the theme's. Absent: none set. */ wc?: (string | null)[]; color?: string; texture?: string; textureRot?: number; textureScale?: number; free?: boolean; entity?: string; height?: number; temps?: string[]; humidity?: string[]; motion?: string[]; /** S94: room-attached air-quality sensors (CO2/VOC/PM/formaldehyde/CO/gas) and smoke detectors. */ airQuality?: string[]; smoke?: string[]; /** B55.1: the room's badges (a corner of its box) and the power and water sensors its energy badge reads. */ badges?: RoomBadges; power?: string[]; water?: string[]; scenes?: RoomScene[]; haScenes?: string[]; tempRange?: { min?: number; max?: number } }
+export interface RoomRoof {
+  shape: RoofShape;
+  pitch?: number;
+  height?: number;
+  ridge?: 0 | 90;
+  color?: string;
+  wallHeight?: number;
+  /** S101: editable top-edge/ridge coordinates, 1:1 parallel to `room.pts`. */
+  topPts?: Pt[];
+}
+export function roomRoofProblem(v: unknown, nPts?: number): string | null {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return "must be an object";
+  const rf = v as Record<string, unknown>;
+  if (!(ROOF_SHAPES as readonly unknown[]).includes(rf.shape)) return `shape must be one of ${ROOF_SHAPES.join(", ")}`;
+  if (rf.pitch !== undefined && !(typeof rf.pitch === "number" && Number.isFinite(rf.pitch) && rf.pitch >= 0 && rf.pitch <= 60)) return "pitch must be 0..60";
+  if (rf.height !== undefined && !(typeof rf.height === "number" && Number.isFinite(rf.height) && rf.height >= 10 && rf.height <= 400)) return "height must be 10..400";
+  if (rf.ridge !== undefined && rf.ridge !== 0 && rf.ridge !== 90) return "ridge must be 0 or 90";
+  if (rf.color !== undefined && !(typeof rf.color === "string" && /^#[0-9a-fA-F]{6}$/.test(rf.color))) return "color must be #rrggbb";
+  if (rf.wallHeight !== undefined && !(typeof rf.wallHeight === "number" && Number.isFinite(rf.wallHeight) && rf.wallHeight >= 0 && rf.wallHeight <= 250)) return "wallHeight must be 0..250";
+  if (rf.topPts !== undefined) {
+    if (!Array.isArray(rf.topPts) || rf.topPts.length < 3 || (nPts !== undefined && rf.topPts.length !== nPts)) return "topPts must match room pts length";
+    if (!rf.topPts.every((p) => Array.isArray(p) && p.length === 2 && typeof p[0] === "number" && Number.isFinite(p[0]) && typeof p[1] === "number" && Number.isFinite(p[1]))) return "topPts must contain finite [x, y] pairs";
+  }
+  return null;
+}
+
+export interface Room { id: string; name: string; area: string; kind: RoomKind; pts: Pt[]; wk: EdgeKind[]; /** B53.9: a colour per edge, parallel to `wk`; null is the layout's or the theme's. Absent: none set. */ wc?: (string | null)[]; color?: string; texture?: string; textureRot?: number; textureScale?: number; free?: boolean; entity?: string; height?: number; temps?: string[]; humidity?: string[]; motion?: string[]; /** S94: room-attached air-quality sensors (CO2/VOC/PM/formaldehyde/CO/gas) and smoke detectors. */ airQuality?: string[]; smoke?: string[]; /** B55.1: the room's badges (a corner of its box) and the power and water sensors its energy badge reads. */ badges?: RoomBadges; power?: string[]; water?: string[]; scenes?: RoomScene[]; haScenes?: string[]; tempRange?: { min?: number; max?: number }; /** S101: per-wing roof profile on a roof floor. */ roof?: RoomRoof }
 /** Most custom scenes one room may keep, and most lights or switches one scene may set. */
 export const MAX_ROOM_SCENES = 12;
 export const MAX_SCENE_ITEMS = 40;
@@ -534,6 +560,7 @@ export function validate(x: unknown): { ok: true; layout: Layout } | { ok: false
       entityList(r, "airQuality", "sensor.name", ["sensor", "binary_sensor"], MAX_ROOM_SENSORS);
       entityList(r, "smoke", "binary_sensor.name", ["binary_sensor", "sensor"], MAX_ROOM_SENSORS);
       if (r.badges !== undefined) { const why = roomBadgesProblem(r.badges); if (why) errors.push(`${at} ${r.id} badges ${why}`); }
+      if (r.roof !== undefined) { const why = roomRoofProblem(r.roof, Array.isArray(r.pts) ? r.pts.length : undefined); if (why) errors.push(`${at} ${r.id} roof ${why}`); }
       entityList(r, "haScenes", "scene.name", ["scene"], MAX_ROOM_SCENES * 4);
       if (r.scenes !== undefined) {
         const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);

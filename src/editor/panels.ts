@@ -3,7 +3,7 @@ import { live } from "./live-keep";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 import { repeat } from "lit/directives/repeat.js";
 import { DEVICE_TYPE_LABELS, DEFAULT_FLOOR_HEIGHT, drawsEffect, FX_MAX, FX_MIN, DEFAULT_SLAB, deviceZDefault, FURNITURE_HEIGHTS, FURNITURE_Z, UNLINKED_BASE, furnitureHeight, carSpec, carTop, unlinkedHeight, MAX_HEIGHT, ROOM_OWNS, UNLINKED_HEIGHTS, wallHeight, doorCeiling, doorSpan, entitiesForType, groupKind, inside, mainEntitiesByDevice, placedEntities, roomHaBox, typeForEntity, UI_ICONS } from "../core";
-import { worktopIndex, worktopPts, worktopTurn, STAIR_DIRECTIONS, STAIR_DIRECTION_LABELS, areaChoices, floorsAroundKey, resolveStairDirection } from "../core";
+import { worktopIndex, worktopPts, worktopTurn, STAIR_DIRECTIONS, STAIR_DIRECTION_LABELS, areaChoices, floorsAroundKey, resolveStairDirection, defaultRoofTop } from "../core";
 import { DOOR_KINDS, FLOOR_COLOURS, wallColourMap, wallEdgeKey, TEXTURES, FURNITURE_SYMBOLS, ROOM_KINDS, STAIR_SHAPES, WALL_KINDS, EDGE_KINDS, dist, edgeRooms, deleteEdge, onEdge, insertPoint, removePoint, rotatePoly, setEdgeKind, snapped, stairSteps } from "../core";
 import { BADGE_KINDS, CAR_MODELS, DEVICE_BODIES, ENERGY_KINDS, ENERGY_SHOWS, LAMP_BOUNDS, LAMP_KINDS, MAX_CAR_ATTACHED, MIN_MOISTURE, ROOF_SHAPES, ROOM_CORNERS, isEntityId, isLinkable, strictEntity, validate, type BadgeKind, type RoofShape } from "../core/schema";
 import { LAMP_DEFAULTS, bodyOf, furniturePaintable } from "../core";
@@ -798,6 +798,7 @@ function roomPanel(c: PanelCtx, i: number) {
     ${r.area ? nothing : entityField(c, "rent", "shows the state of", r.entity, "(none)", (v) => c.commit((f) => { setOrDelete(f.rooms[i], "entity", v); }))}`}
     <p>${button("rdel", "Delete", () => { c.commit((f) => { f.rooms.splice(i, 1); }); c.select(null); }, "warn")}</p>`)}
     ${c.st.ha ? heading("Home Assistant") : nothing}
+    ${c.st.f.roof ? roomRoofPanel(c, i) : nothing}
     ${roomSensors(c, i)}
     ${roomBadgesPanel(c, i)}
     ${ROOM_OWNS[r.kind] ? section(c, "room:temprange", "Temperature range", roomRangePanel(c, i)) : nothing}
@@ -825,6 +826,45 @@ function roomPanel(c: PanelCtx, i: number) {
  * only detaches. Only a kind that `roomAt` can pick takes sensors (`ROOM_OWNS`): attached to a zone, structure or fill, nothing would show them.
  */
 const ROOM_SENSORS: [RoomSensorField, string, string][] = [["temps", "rtemp", "temperature sensors"], ["humidity", "rhum", "humidity sensors"], ["motion", "rmot", "motion sensors"], ["airQuality", "rair", "air quality sensors"], ["smoke", "rsmk", "smoke detectors"], ["power", "rpow", "power sensors"], ["water", "rwat", "water sensors"]];
+const WING_ROOF_SHAPES: Record<string, string> = { flat: "Flat", gable: "Gable (pitched)", hip: "Hip (4-sided)", shed: "Shed (mono-pitch)" };
+const WING_ROOF_COLORS: [string, string][] = [["Terracotta", "#9e4b34"], ["Slate", "#4e5864"], ["Anthracite", "#2f333a"], ["Copper", "#4d7c6f"]];
+function roomRoofPanel(c: PanelCtx, i: number) {
+  const f0 = c.st.f, r = f0.rooms[i];
+  const cur = r.roof;
+  const shape: RoofShape = cur?.shape ?? (r.kind === "terrace" ? "flat" : f0.roof?.shape ?? "hip");
+  const pitch = cur?.pitch ?? f0.roof?.pitch ?? (shape === "flat" ? 0 : shape === "shed" ? 18 : 32);
+  const ridge = cur?.ridge ?? f0.roof?.ridge ?? 0;
+  const wallH = cur?.wallHeight ?? f0.roof?.wallHeight ?? 0;
+  const setRoof = (patch: Partial<NonNullable<Room["roof"]>>, regenTop = false) => c.commit((f) => {
+    const rm = f.rooms[i];
+    const next = { shape, ...(rm.roof ?? {}), ...patch };
+    if (next.shape === "flat") delete next.topPts;
+    else if (regenTop || !Array.isArray(next.topPts) || next.topPts.length !== rm.pts.length) {
+      next.topPts = defaultRoofTop(rm.pts, next.shape, next.ridge);
+    }
+    rm.roof = next;
+  });
+  return section(c, "room:roof", "Roof wing", html`
+    ${select("Shape", "wrs", shape, [...ROOF_SHAPES], (v) => setRoof({ shape: v as RoofShape }, true), WING_ROOF_SHAPES)}
+    ${shape === "flat" ? nothing : html`
+      ${hint("Drag the orange ridge handles on the plan to reshape this wing's top edges.")}
+      <div class="grid2">
+        ${number(c, "pitch (°)", "wrp", pitch, (v) => setRoof({ pitch: Math.max(0, Math.min(60, Math.round(v))) }))}
+        ${number(c, "height (cm)", "wrh", cur?.height ?? "", (v) => c.commit((f) => {
+          const rm = f.rooms[i];
+          const next = { shape, ...(rm.roof ?? {}) };
+          if (v >= 10) next.height = Math.min(400, Math.round(v)); else delete next.height;
+          rm.roof = next;
+        }))}
+      </div>
+      ${select("Ridge", "wrr", String(ridge), ["0", "90"], (v) => setRoof({ ridge: v === "90" ? 90 : 0 }, true), { "0": "Along wing", "90": "Across wing" })}
+      <p>${button("wrrst", "Reset ridge", () => setRoof({}, true))}</p>
+    `}
+    ${number(c, "wall under wing (cm)", "wrw", wallH, (v) => setRoof({ wallHeight: Math.max(0, Math.min(250, Math.round(v))) }))}
+    <div class="swatches">${WING_ROOF_COLORS.map(([lbl, hex]) => html`<button class="sw" style="background:${hex}" title="${lbl}" @click=${() => setRoof({ color: hex })}></button>`)}</div>
+  `);
+}
+
 const BADGE_CORNER_NAMES: Record<string, string> = { off: "Off", nw: "Top left", ne: "Top right", sw: "Bottom left", se: "Bottom right" };
 const BADGE_SLOT_NAMES: Record<string, string> = { "": "Auto / empty", lights: "Lights", climate: "Climate", motion: "Motion", energy: "Energy", air: "Air quality", smoke: "Smoke / gas" };
 const BADGE_QUADS: [number, string, string][] = [[0, "rbs0", "Top-left"], [1, "rbs1", "Top-right"], [2, "rbs2", "Bottom-left"], [3, "rbs3", "Bottom-right"]];

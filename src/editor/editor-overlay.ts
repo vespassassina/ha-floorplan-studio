@@ -1,4 +1,4 @@
-import { dist, floorPivot, type Pt, type Stairs, wallWidthAt, worktopIndex, worktopPts } from "../core";
+import { dist, floorPivot, type Pt, type Stairs, wallWidthAt, wingRoofGeometry, worktopIndex, worktopPts } from "../core";
 import { num, planZero } from "./editor-kit";
 import { polyPts, ptOf } from "./state";
 import { type Corner, looseEnds } from "./ops";
@@ -104,6 +104,15 @@ export function planOverlay(ed: FloorplanStudioEditor, k: number): string {
   if (open) o.push(line(open.a, open.b, "door open", `stroke-width="${wallWidthAt(f, open.a, open.b)}" pointer-events="none"`));
   for (const r of looseEnds(f)) { const p = f[r.k][r.i][r.end]; o.push(`<circle class="h" data-hp="${r.k}:${r.i}:${r.end}" cx="${num(p[0])}" cy="${num(p[1])}" r="${num(4.5 * k)}"/>`); }
   if (s?.t === "door" && f.doors[s.i]) for (const end of ["a", "b"] as const) { const p = f.doors[s.i][end]; o.push(`<circle class="h" data-dh="${s.i}:${end}" cx="${num(p[0])}" cy="${num(p[1])}" r="${num(5 * k)}"/>`); }
+  if (s?.t === "room" && f.rooms[s.i] && (f.roof || f.rooms[s.i].roof)) {
+    const r = f.rooms[s.i];
+    const wg = wingRoofGeometry(r.pts, r.roof, f.roof);
+    if (wg.shape !== "flat") {
+      wg.handles.forEach((h, hi) => {
+        o.push(`<circle class="h h-ridge" data-rh="${s.i}:${hi}" cx="${num(h.at[0])}" cy="${num(h.at[1])}" r="${num(5.5 * k)}" style="fill:var(--fp-warn)"><title>Drag to move roof ridge point</title></circle>`);
+      });
+    }
+  }
   if (s?.t === "dev") {
     const dv = f.devices[s.i];
     if (dv?.type === "light" && dv.lamp && "x" in dv) {

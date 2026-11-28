@@ -1,6 +1,8 @@
 export * from "./schema";
 export { isAirQualityBad, isSmokeDetected, roomHazards } from "./air-quality";
 export type { RoomHazard } from "./air-quality";
+export { defaultRoofTop, ridgeHandlesOf, wingRoofGeometry, roofElevationAt } from "./roof-wing";
+export type { RidgeHandle, WingRoofGeom } from "./roof-wing";
 export { TEXTURES, TEXTURE_IDS, texturePatterns } from "./textures";
 export { furniturePaint, furniturePaintable } from "./furniture-paint";
 export type { Texture } from "./textures";

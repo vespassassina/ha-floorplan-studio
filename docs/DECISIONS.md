@@ -2,6 +2,13 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-11-28: Per-wing editable roofs, draggable ridge handles, and auto-seated roof fixtures (S101)
+
+1. Added `RoomRoof` (`Room.roof` in `src/core/schema.ts`, validated by `roomRoofProblem`) with per-wing `shape` (`flat`, `gable`, `hip`, `shed`), `pitch`, optional explicit `height` (`10..400 cm`), `ridge`, `color`, `wallHeight`, and editable `topPts` parallel to `room.pts`.
+2. Added `src/core/roof-wing.ts` (`defaultRoofTop`, `ridgeHandlesOf`, `wingRoofGeometry`, `roofElevationAt`) shared by 2D (`render.ts`), 3D (`scene-build.ts` via `sceneDeps`), and Studio (`panels.ts`, `editor-overlay.ts`, `editor-pointer.ts`), including 3D ridge caps so sloped wings read clearly from any angle.
+3. Auto-seated `skylight`, `solar-panel`, `chimney`, and `roof-vent` on the roof slope via `roofElevationAt` when `m.z` is unset, and populated `ref.entity` on `solar-panel` solids so 3D floating kW production badges render.
+4. Raised `CARD_GROWTH_LIMIT` to `56220` (`<= 147,000 B` gz; measured `145,550 B` gz) in `tests/card/size-budget.spec.ts` to cover S101 `roof-wing.ts`.
+
 ## 2026-11-28: Roof & outdoor polish: 3D hazard warnings, live solar production, refreshed GIFs (S100)
 
 1. Wired `roomHazards` and `wattsOf` through `liveDeps` (`src/core/three-deps.ts`, `src/core/live-build.ts`) so 3D room labels display matching yellow air-quality (`.fp3-h-air`) and bigger red smoke (`.fp3-h-smk`) warning badges in `src/card/three/overlay.ts`.

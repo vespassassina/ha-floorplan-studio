@@ -22,7 +22,7 @@ type BlockTone = import("./furniture-blocks").Block["tone"];
 export type SceneDeps = Pick<Blocks, "furnitureBlocks" | "darkenedHex"> & Pick<Heights, "deviceZ" | "doorSpan" | "edgeHeight" | "floorHeight" | "floorSlab" | "furnitureBottom" | "furnitureHeight" | "openingSpan" | "radiatorSpan" | "roomHeight" | "unlinkedHeight" | "wallHeight">
   & Pick<Render, "attachedTest" | "inside" | "roomAt"> & Pick<typeof import("./stairs"), "resolveStairDirection"> & Pick<typeof import("./wall-colour"), "wallColourMap" | "wallEdgeKey">
   & Pick<Solids, "bodyOf" | "bodyPlacement" | "FURNITURE_SOLID" | "FRAME_PROUD" | "FRAME_WIDTH" | "KERB_HIGH" | "KERB_OUT" | "OPENING_FILL" | "OPENING_FRAMED" | "RADIATOR_DEEP" | "SPEAKER_HEIGHT" | "SPEAKER_SIDE" | "TV_HEIGHT" | "TV_THICK" | "TV_WIDTH" | "UNLINKED_BASE" | "WELL_DEPTH" | "pieceDevice" | "stairBlocks" | "turnAbout" | "tvPlacement" | "within">
-  & Pick<Schema, "DEVICE_TYPES" | "ROOM_KINDS" | "WALL_KINDS"> & Pick<typeof import("./tree"), "treeShape"> & Pick<typeof import("./car"), "carParts" | "carSpec"> & Pick<typeof import("./furniture-paint"), "furniturePaint"> & Pick<typeof import("./polygon"), "worktopFrame" | "worktopPts">; // B54.2
+  & Pick<Schema, "DEVICE_TYPES" | "ROOM_KINDS" | "WALL_KINDS"> & Pick<typeof import("./tree"), "treeShape"> & Pick<typeof import("./car"), "carParts" | "carSpec"> & Pick<typeof import("./furniture-paint"), "furniturePaint"> & Pick<typeof import("./polygon"), "worktopFrame" | "worktopPts"> & Pick<typeof import("./roof-wing"), "wingRoofGeometry" | "roofElevationAt">; // B54.2 / S101
 
 /**
  * A vertical extrusion of a polygon from `z0` to `z1` (every box is one), or a single point (a device with no body of its own).
@@ -85,7 +85,7 @@ const JOINT_TOLERANCE = 1;
 
 /** The scene builder, bound to the helpers of core it needs. The 3D chunk builds one per view; `core/scene.ts` binds the real ones for the tests. */
 export function makeBuildScene(d: SceneDeps): (floor: Floor, opts?: SceneOpts) => Scene {
-  const { deviceZ, doorSpan, edgeHeight, floorHeight, floorSlab, furnitureBottom, furnitureHeight, openingSpan, radiatorSpan, roomHeight, unlinkedHeight, wallHeight, attachedTest, inside, resolveStairDirection, roomAt, bodyOf, bodyPlacement, FURNITURE_SOLID, KERB_HIGH, FRAME_PROUD, FRAME_WIDTH, KERB_OUT, OPENING_FILL, OPENING_FRAMED, RADIATOR_DEEP, SPEAKER_HEIGHT, SPEAKER_SIDE, TV_HEIGHT, TV_THICK, TV_WIDTH, UNLINKED_BASE, WELL_DEPTH, pieceDevice, stairBlocks, turnAbout, tvPlacement, within, furnitureBlocks, DEVICE_TYPES, ROOM_KINDS, WALL_KINDS, treeShape, carParts, carSpec, wallColourMap, wallEdgeKey } = d;
+  const { deviceZ, doorSpan, edgeHeight, floorHeight, floorSlab, furnitureBottom, furnitureHeight, openingSpan, radiatorSpan, roomHeight, unlinkedHeight, wallHeight, attachedTest, inside, resolveStairDirection, roomAt, bodyOf, bodyPlacement, FURNITURE_SOLID, KERB_HIGH, FRAME_PROUD, FRAME_WIDTH, KERB_OUT, OPENING_FILL, OPENING_FRAMED, RADIATOR_DEEP, SPEAKER_HEIGHT, SPEAKER_SIDE, TV_HEIGHT, TV_THICK, TV_WIDTH, UNLINKED_BASE, WELL_DEPTH, pieceDevice, stairBlocks, turnAbout, tvPlacement, within, furnitureBlocks, DEVICE_TYPES, ROOM_KINDS, WALL_KINDS, treeShape, carParts, carSpec, wallColourMap, wallEdgeKey, wingRoofGeometry, roofElevationAt } = d;
   const { furniturePaint, darkenedHex: darkHex, worktopFrame, worktopPts } = d; // B53.4, B54.2
   const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
   const isPt = (p: unknown): p is Pt => Array.isArray(p) && fin(p[0]) && fin(p[1]);
@@ -292,58 +292,31 @@ export function makeBuildScene(d: SceneDeps): (floor: Floor, opts?: SceneOpts) =
       add("room", `room:${i}`, r.kind, { type: "prism", base: p, z0, z1: z0 + ROOM_THICKNESS, ...holesIn(p) }, { room: i }, paint);
     }));
 
-    // S92 / S95: Smooth lofted roof planes (no stepped pyramid), supporting multi-wing angled roof polygons + flat terrace sections + variable wallHeight.
+    // S92 / S95 / S101: Per-wing editable smooth lofted roof planes + crisp ridge caps + variable wallHeight.
     if (isObj(f.roof)) piece(() => {
       const rf = f.roof as NonNullable<Floor["roof"]>, out = ring(f.outline);
-      const paint: Paint = { role: "roof", ...(typeof rf.color === "string" ? { color: rf.color } : {}) };
-      const wallH = fin(rf.wallHeight) ? Math.max(0, Math.min(250, rf.wallHeight)) : 0;
-      const pitch = fin(rf.pitch) ? Math.max(0, Math.min(60, rf.pitch)) : rf.shape === "flat" ? 0 : rf.shape === "shed" ? 15 : 30;
-      const roofWings: { id: string; poly: Pt[]; autoAxis: boolean }[] = [];
+      const roofWings: { id: string; poly: Pt[]; wingRoof?: Floor["rooms"][number]["roof"] }[] = [];
       rooms.forEach((r, i) => {
         const p = rings[i];
-        if (p && isObj(r) && (r.kind === "room" || r.kind === "structure")) roofWings.push({ id: `wing:${i}`, poly: p, autoAxis: true });
+        if (!p || !isObj(r)) return;
+        if (r.roof || r.kind === "room" || r.kind === "structure") roofWings.push({ id: `wing:${i}`, poly: p, wingRoof: r.roof });
       });
-      if (!roofWings.length && out) roofWings.push({ id: "main", poly: out, autoAxis: false });
-      const longestAxis = (poly: Pt[]): [number, number] => {
-        let bestL = 0, ax: [number, number] = [1, 0];
-        for (let i = 0; i < poly.length; i++) {
-          const a = poly[i], b = poly[(i + 1) % poly.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
-          if (l > bestL) { bestL = l; ax = [dx / l, dy / l]; }
-        }
-        return ax;
-      };
+      if (!roofWings.length && out) roofWings.push({ id: "main", poly: out });
       for (const wing of roofWings) {
         const poly = wing.poly;
-        if (wallH > 0) add("wall", `roof:${wing.id}:wall`, "external", { type: "prism", base: poly, z0: 0, z1: wallH }, {}, { role: "wall-external" });
-        const [ux, uy]: [number, number] = wing.autoAxis ? longestAxis(poly) : rf.ridge === 90 ? [0, 1] : [1, 0];
-        const nx = -uy, ny = ux;
-        const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length, cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
-        const us = poly.map((p) => (p[0] - cx) * ux + (p[1] - cy) * uy);
-        const ts = poly.map((p) => (p[0] - cx) * nx + (p[1] - cy) * ny);
-        const uMin = Math.min(...us), uMax = Math.max(...us), tMin = Math.min(...ts), tMax = Math.max(...ts);
-        const span = Math.max(40, tMax - tMin), len = Math.max(40, uMax - uMin);
-        const peak = rf.shape === "flat" ? 14 : Math.min(350, Math.max(20, Math.round((span / (rf.shape === "shed" ? 1 : 2)) * Math.tan((pitch * Math.PI) / 180))));
-        if (rf.shape === "flat") {
-          add("floor", `roof:${wing.id}:flat`, "roof", { type: "prism", base: poly, z0: wallH, z1: wallH + peak }, {}, paint);
+        const g = wingRoofGeometry(poly, wing.wingRoof, rf);
+        const col = typeof wing.wingRoof?.color === "string" ? wing.wingRoof.color : typeof rf.color === "string" ? rf.color : undefined;
+        const paint: Paint = { role: "roof", ...(col ? { color: col } : {}) };
+        const ridgePaint: Paint = { role: "roof", ...(col ? { color: darkHex(col) } : {}) };
+        if (g.wallH > 0) add("wall", `roof:${wing.id}:wall`, "external", { type: "prism", base: poly, z0: 0, z1: g.wallH }, {}, { role: "wall-external" });
+        if (g.shape === "flat") {
+          add("floor", `roof:${wing.id}:flat`, "roof", { type: "prism", base: poly, z0: g.wallH, z1: g.wallH + g.peak }, {}, paint);
         } else {
-          const tMid = (tMin + tMax) / 2, uMid = (uMin + uMax) / 2;
-          const hipInset = Math.min(span * 0.45, len * 0.35);
-          const top: Pt[] = poly.map((_, k) => {
-            let u = us[k], t = ts[k];
-            if (rf.shape === "gable") {
-              t = tMid + (t - tMid) * 0.02;
-            } else if (rf.shape === "hip") {
-              t = tMid + (t - tMid) * 0.02;
-              const du = u - uMid;
-              const shrink = Math.max(0.05, Math.abs(du) - hipInset);
-              u = uMid + Math.sign(du) * shrink;
-            } else {
-              // shed: slope linearly up toward tMax
-              t = tMax - (tMax - t) * 0.02;
-            }
-            return [cx + u * ux + t * nx, cy + u * uy + t * ny];
+          add("floor", `roof:${wing.id}:${g.shape}`, "roof", { type: "loft", base: poly, top: g.topPts, z0: g.wallH, z1: g.wallH + g.peak }, {}, paint);
+          g.ridges.forEach(([a, b], ri) => {
+            const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            if (l > 4) add("floor", `roof:${wing.id}:ridge:${ri}`, "roof", { type: "prism", base: slab(a, b, 0, l, 8), z0: g.wallH + g.peak - 2, z1: g.wallH + g.peak + 6 }, {}, ridgePaint);
           });
-          add("floor", `roof:${wing.id}:${rf.shape}`, "roof", { type: "loft", base: poly, top, z0: wallH, z1: wallH + peak }, {}, paint);
         }
       }
     });
@@ -446,7 +419,10 @@ export function makeBuildScene(d: SceneDeps): (floor: Floor, opts?: SceneOpts) =
       if (!isObj(m0)) return;
       const m = worktopFrame(m0);
       if ( !has(FURNITURE_SOLID, m.symbol) || ![m.x, m.y, m.rot, m.w, m.h].every(fin) || !(m.w > 0) || !(m.h > 0)) return;
-      const z0 = furnitureBottom(m as never), c: Pt = [m.x, m.y], pole = FURNITURE_SOLID[m.symbol as FurnitureSymbol] === "pole";
+      const c: Pt = [m.x, m.y], pole = FURNITURE_SOLID[m.symbol as FurnitureSymbol] === "pole";
+      const isRoofFix = m.symbol === "skylight" || m.symbol === "solar-panel" || m.symbol === "chimney" || m.symbol === "roof-vent";
+      const roofZ = isObj(f.roof) && isRoofFix && m.z === undefined ? roofElevationAt(f, c) : null;
+      const z0 = roofZ !== null ? roofZ : furnitureBottom(m as never);
       // A tree is a trunk to treeShape's trunk top, and a crown (the viewer's) above it; any other piece stands to its height.
       const tree = pole ? treeShape(m as never) : null, h = z0 + (tree ? tree.trunkTop : furnitureHeight(m as never));
       const half = pole ? [TRUNK_SIDE / 2, TRUNK_SIDE / 2] : [m.w / 2, m.h / 2];
@@ -455,7 +431,8 @@ export function makeBuildScene(d: SceneDeps): (floor: Floor, opts?: SceneOpts) =
       // A linked tv, speaker or computer (`pieceDevice`) carries its entity and its own colour: the viewer recolours it by state and hands a tap on it to the gesture code.
       const linked = pieceDevice(m as never);
       if (m.symbol === "car") { carSolids(m, i, z0, linked?.entity, add); return; }
-      const ref: SolidRef = { index: i, id: text(m.id), size: [m.w, m.h], ...(tree ? { crown: { z0: z0 + tree.crownBottom, z1: z0 + tree.crownTop, rot: m.rot } } : {}), ...(linked ? { entity: linked.entity } : {}) };
+      const entity = linked?.entity ?? (m.symbol === "solar-panel" && typeof m.entity === "string" && m.entity ? m.entity : undefined);
+      const ref: SolidRef = { index: i, id: text(m.id), size: [m.w, m.h], ...(tree ? { crown: { z0: z0 + tree.crownBottom, z1: z0 + tree.crownTop, rot: m.rot } } : {}), ...(entity ? { entity } : {}) };
       const role = linked && !(linked as { sym?: unknown }).sym ? "furniture-linked" : `furniture-${m.symbol}`;
       // B53.4: the piece's colour, or its texture's base colour; undefined keeps the palette's role. A dark block takes it 20 % darker.
       const paintHex = furniturePaint(m as never);

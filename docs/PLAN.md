@@ -5171,3 +5171,9 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 ## Sprint 100 — Roof & outdoor polish
 
 - [x] **S100.1** Added 3D room air-quality and smoke warning badges (`src/core/live-build.ts`, `src/card/three/overlay.ts`), live HA solar production readout & highlight on `solar-panel` roof fixtures in 2D and 3D (`src/core/render.ts`, `src/card/three/view3d.ts`, `overlay.ts`), and Brave Browser fallback in `scripts/demo-gif.mjs` and `scripts/replay-gif.mjs`.
+
+---
+
+## Sprint 101 — Per-wing editable roofs & auto-seated roof fixtures
+
+- [x] **S101.1** Added per-wing `Room.roof` (`src/core/schema.ts`, `src/core/roof-wing.ts`), Studio Roof wing panel & draggable amber ridge handles (`src/editor/panels.ts`, `editor-overlay.ts`, `editor-pointer.ts`), 2D/3D per-wing sloped lofts with ridge caps, auto-seated roof fixtures (`roofElevationAt`), and fixed 3D solar-panel `ref.entity` badges.
