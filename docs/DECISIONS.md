@@ -2,6 +2,11 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-11-28: Dreame vacuum live position & cleaning trail via 2-point calibration (S103)
+
+1. Added `VacuumMapCal` (`Device.vacuumMap` in `src/core/schema.ts`, validated by `vacuumMapProblem`) and `src/core/vacuum-map.ts` (`parseMapPt`, `projectVacuumPt`, `vacuumLiveAt`) supporting `camera.*_map` attributes (`vacuum_position`, `charger_position`, `path`, `map_id`/`map_name`), 2-point similarity calibration (scale + rotation + translation), zero-config dock fallback, multi-floor map filtering, and uniform trail decimation capped at `200` points.
+2. Wired live vacuum movement and `.vac-trail` dashed polyline in 2D (`src/core/render.ts`), live 3D `at` position (`src/core/live-build.ts` via `liveDeps`), and a **Vacuum map (Dreame)** calibration section in Studio's device panel (`src/editor/panels.ts`).
+
 ## 2026-11-28: Multi-wing roof floor in demo home and README 3D roof shot (S102)
 
 1. Added the 4th level `roof` ("Roof") to `demo/home.json` with a hip north wing (custom `topPts`), gable west wing, flat roof terrace section, auto-seated solar panels (`sensor.demo_roof_solar_1`, `sensor.demo_roof_solar_2`), skylight, chimney, and roof vent.

@@ -8,7 +8,7 @@ import { DOOR_KINDS, FLOOR_COLOURS, wallColourMap, wallEdgeKey, TEXTURES, FURNIT
 import { BADGE_KINDS, CAR_MODELS, DEVICE_BODIES, ENERGY_KINDS, ENERGY_SHOWS, LAMP_BOUNDS, LAMP_KINDS, MAX_CAR_ATTACHED, MIN_MOISTURE, ROOF_SHAPES, ROOM_CORNERS, isEntityId, isLinkable, strictEntity, validate, type BadgeKind, type RoofShape } from "../core/schema";
 import { LAMP_DEFAULTS, bodyOf, furniturePaintable } from "../core";
 import { boxOf, rectPts } from "../core/polygon";
-import type { CatalogEntry, Device, DeviceBody, DeviceType, Door, EdgeKind, EnergyKind, EnergyShow, Floor, Furniture, LampKind, StairDirection, HaBoxRow, HaData, Room, RoomKind, WallKind } from "../core";
+import type { CatalogEntry, Device, DeviceBody, DeviceType, Door, EdgeKind, EnergyKind, EnergyShow, Floor, Furniture, LampKind, Pt, StairDirection, HaBoxRow, HaData, Room, RoomKind, WallKind } from "../core";
 import { bindLights, lockDevices, removeDevices } from "./bulk";
 import { setRoomList, type RoomSensorField, movePointAll, openingToWall, resizeSegment, roundStairs, rotateSegment, setSecondEnd, stairsAt, wallToOpening } from "./ops";
 import { polyPts, ptOf, type EditorState, type Sel } from "./state";
@@ -1209,6 +1209,7 @@ function devicePanel(c: PanelCtx, i: number) {
     ${d.type === "plug" ? powerField(c, i) : nothing}
     ${d.type === "person" ? roomSensorField(c, i) : nothing}
     ${d.type === "radar" ? targetsField(c, i) : nothing}
+    ${d.type === "vacuum" ? vacuumMapField(c, i) : nothing}
     ${hasLinks ? heading("Links") : nothing}
     ${d.type === "light" ? boundField(c, i) : nothing}
     ${attachToRoomField(c, i)}
@@ -1323,6 +1324,48 @@ function viewField(c: PanelCtx, i: number) {
  * ordered by device name; the tier's device-less entities keep the tier's own label, in a trailing optgroup). Within
  * a device's optgroup, a config/diagnostic entity (`cat`) sorts after the device's other entities.
  */
+function vacuumMapField(c: PanelCtx, i: number) {
+  const d = c.st.f.devices[i];
+  if (!d || d.type !== "vacuum" || !("x" in d)) return nothing;
+  const vm = d.vacuumMap;
+  const cal = vm?.cal ?? { m1: [0, 0] as Pt, p1: [Math.round(d.x), Math.round(d.y)] as Pt, m2: [1000, 0] as Pt, p2: [Math.round(d.x + 100), Math.round(d.y)] as Pt };
+  const setVm = (fn: (cur: NonNullable<Device["vacuumMap"]>) => void) => c.commit((f) => {
+    const dev = f.devices[i];
+    if (!dev || dev.type !== "vacuum") return;
+    if (!dev.vacuumMap) return;
+    fn(dev.vacuumMap);
+  });
+  const setCal = (key: "m1" | "p1" | "m2" | "p2", axis: 0 | 1, val: number) => setVm((v) => {
+    const cur = v.cal ?? { m1: [...cal.m1] as Pt, p1: [...cal.p1] as Pt, m2: [...cal.m2] as Pt, p2: [...cal.p2] as Pt };
+    cur[key][axis] = Math.round(val * 10) / 10;
+    v.cal = cur;
+  });
+  return html`
+    ${heading("Vacuum map (Dreame)")}
+    ${entityField(c, "vmapcam", "map camera", vm?.camera, "(none)", (v) => c.commit((f) => {
+      const dev = f.devices[i];
+      if (!dev) return;
+      if (!v) delete dev.vacuumMap;
+      else dev.vacuumMap = { ...(dev.vacuumMap ?? {}), camera: v };
+    }), "camera")}
+    ${vm ? html`
+      ${text("map id / name (optional)", "vmapid", vm.mapId ?? "", (v) => setVm((o) => { if (v.trim()) o.mapId = v.trim(); else delete o.mapId; }))}
+      <label class="chk"><input type="checkbox" .checked=${vm.showTrail !== false} @change=${(e: Event) => setVm((o) => { o.showTrail = (e.target as HTMLInputElement).checked; })}> Show cleaning trail</label>
+      ${hint("2-point calibration: map coordinates (m1, m2) to plan cm (p1, p2). Leave empty to anchor charger_position at the vacuum dock.")}
+      <div class="grid2">
+        ${number(c, "Map P1 X", "vm1x", cal.m1[0], (v) => setCal("m1", 0, v))}
+        ${number(c, "Map P1 Y", "vm1y", cal.m1[1], (v) => setCal("m1", 1, v))}
+        ${number(c, "Plan P1 X", "vp1x", cal.p1[0], (v) => setCal("p1", 0, v))}
+        ${number(c, "Plan P1 Y", "vp1y", cal.p1[1], (v) => setCal("p1", 1, v))}
+        ${number(c, "Map P2 X", "vm2x", cal.m2[0], (v) => setCal("m2", 0, v))}
+        ${number(c, "Map P2 Y", "vm2y", cal.m2[1], (v) => setCal("m2", 1, v))}
+        ${number(c, "Plan P2 X", "vp2x", cal.p2[0], (v) => setCal("p2", 0, v))}
+        ${number(c, "Plan P2 Y", "vp2y", cal.p2[1], (v) => setCal("p2", 1, v))}
+      </div>
+    ` : nothing}
+  `;
+}
+
 function deviceEntity(c: PanelCtx, i: number) {
   const d = c.st.f.devices[i], ha = c.st.ha;
   const set = (v: string) => c.commit((f) => { f.devices[i].entity = v.trim(); });

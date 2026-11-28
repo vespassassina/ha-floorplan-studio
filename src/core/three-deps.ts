@@ -22,6 +22,7 @@ import { linkedStatus } from "./link";
 import { roomHazards } from "./air-quality";
 import { wattsOf } from "./power";
 import { wingRoofGeometry, roofElevationAt } from "./roof-wing";
+import { vacuumLiveAt } from "./vacuum-map";
 import type { LiveDeps } from "./live-build";
 import type { SceneDeps } from "./scene-build";
 
@@ -33,7 +34,7 @@ export const sceneDeps: SceneDeps = {
   DEVICE_TYPES, ROOM_KINDS, WALL_KINDS, treeShape, carParts, carSpec, wallColourMap, wallEdgeKey, furniturePaint, worktopFrame, worktopPts, wingRoofGeometry, roofElevationAt,
 };
 export const liveDeps: LiveDeps = {
-  acMode, attachedTest, classOf, deviceMarkup, heatedRooms, lightFill, lightOpacity, MOTION_PULSE_S, MOTION_PULSES, motionRooms, personRoom, pieceDevice, bodyAir, pieceOn, polyCentre, roomAt, roomReadout, ROOM_OWNS, doorStateOf, fxScale, carStatus, linkedStatus, thumbBox, thumbUrl, roomHazards, wattsOf,
+  acMode, attachedTest, classOf, deviceMarkup, heatedRooms, lightFill, lightOpacity, MOTION_PULSE_S, MOTION_PULSES, motionRooms, personRoom, pieceDevice, bodyAir, pieceOn, polyCentre, roomAt, roomReadout, ROOM_OWNS, doorStateOf, fxScale, carStatus, linkedStatus, thumbBox, thumbUrl, roomHazards, wattsOf, vacuumLiveAt,
 };
 export const textureDeps = { texture: textureTile };
 export type TextureDeps = typeof textureDeps;

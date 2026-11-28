@@ -13,7 +13,7 @@ import type { Device, Floor, Furniture, Pt } from "./schema";
 type Render = typeof import("./render");
 export type LiveDeps = Pick<Render, "acMode" | "attachedTest" | "heatedRooms" | "classOf" | "deviceMarkup" | "lightFill" | "lightOpacity" | "MOTION_PULSE_S" | "MOTION_PULSES" | "motionRooms" | "personRoom" | "pieceOn" | "polyCentre" | "roomAt" | "roomReadout" | "ROOM_OWNS">
   & Pick<typeof import("./camera-thumb"), "thumbBox" | "thumbUrl"> & Pick<typeof import("./solids"), "pieceDevice" | "bodyAir"> & Pick<typeof import("./car-status"), "carStatus"> & Pick<typeof import("./link"), "linkedStatus"> & Pick<typeof import("./door-state"), "doorStateOf"> & Pick<typeof import("./schema"), "fxScale">
-  & Pick<typeof import("./air-quality"), "roomHazards"> & Pick<typeof import("./power"), "wattsOf">;
+  & Pick<typeof import("./air-quality"), "roomHazards"> & Pick<typeof import("./power"), "wattsOf"> & Pick<typeof import("./vacuum-map"), "vacuumLiveAt">;
 
 export interface LiveLight { device: number; room: number; at: Pt; /** The lamp's own CSS colour, or null for the theme's light colour. */ rgb: string | null; /** 0..1 */ level: number; /** S14.3: the lamp's effect size as a fraction; absent at 100 %, so a layout that never sets it gives the same JSON as before. */ scale?: number; /** S62: optional lamp kind & emission parameters. */ lamp?: Device["lamp"] & { rot?: number } }
 export interface LiveDevice {
@@ -63,7 +63,7 @@ export interface Live3D {
 
 /** `liveOf`, bound to the 2D plan's helpers. The 3D chunk builds one per view; `core/live.ts` binds the real ones for the tests. */
 export function makeLiveOf(d: LiveDeps): (floor: Floor, o: RenderOpts, now: number) => Live3D {
-  const { acMode, attachedTest, heatedRooms, classOf, deviceMarkup, lightFill, lightOpacity, MOTION_PULSE_S, MOTION_PULSES, motionRooms, personRoom, pieceDevice, bodyAir, pieceOn, polyCentre, roomAt, roomReadout, ROOM_OWNS, doorStateOf, fxScale, carStatus, thumbBox, thumbUrl, linkedStatus, roomHazards, wattsOf } = d;
+  const { acMode, attachedTest, heatedRooms, classOf, deviceMarkup, lightFill, lightOpacity, MOTION_PULSE_S, MOTION_PULSES, motionRooms, personRoom, pieceDevice, bodyAir, pieceOn, polyCentre, roomAt, roomReadout, ROOM_OWNS, doorStateOf, fxScale, carStatus, thumbBox, thumbUrl, linkedStatus, roomHazards, wattsOf, vacuumLiveAt } = d;
   const isPt = (p: unknown): p is Pt => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
   const ringOf = (r: { pts?: unknown } | null | undefined): Pt[] | null => (r && Array.isArray(r.pts) && r.pts.length >= 3 && r.pts.every(isPt) ? (r.pts as Pt[]) : null);
   const list = <T>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
@@ -92,8 +92,10 @@ export function makeLiveOf(d: LiveDeps): (floor: Floor, o: RenderOpts, now: numb
           value = bad ? "–" : (d.entity && o.formatState?.(d.entity)) || s.state + (typeof s.attributes.unit_of_measurement === "string" ? `\u202F${s.attributes.unit_of_measurement}` : ""); // S23.1: as render.ts
         }
         const where = d.type === "person" ? personRoom(d, rooms, o) : -1, ring = where >= 0 ? ringOf(rooms[where]) : null;
+        const vacPos = d.type === "vacuum" && d.vacuumMap ? vacuumLiveAt(d, o.state).pos : null;
+        const moveAt = ring ? polyCentre(ring) : vacPos;
         const ct = o.camThumb, url = ct && ct.on === true && d.type === "camera" && !ct.failed?.has(d.entity) ? thumbUrl(o.state?.[d.entity], ct.bust) : null;
-        out[i] = { type: String(d.type), klass: `dev dev-${d.type}${ac}${bound} ${cls}`, style: style.join(";"), icon, name: String(d.name ?? d.id ?? ""), value, state: base, playing: (d.type === "speaker" || d.type === "media") && s?.state === "playing", ...(ring ? { at: polyCentre(ring) } : {}), ...(url ? { thumb: { url, ...thumbBox([0, 0], ct!, 1) } } : {}) };
+        out[i] = { type: String(d.type), klass: `dev dev-${d.type}${ac}${bound} ${cls}`, style: style.join(";"), icon, name: String(d.name ?? d.id ?? ""), value, state: base, playing: (d.type === "speaker" || d.type === "media") && s?.state === "playing", ...(moveAt ? { at: moveAt } : {}), ...(url ? { thumb: { url, ...thumbBox([0, 0], ct!, 1) } } : {}) };
         if (d.type === "light" && base === "on") {
           const st = o.state?.[d.entity];
           const rot = typeof d.rot === "number" && Number.isFinite(d.rot) ? d.rot : undefined;

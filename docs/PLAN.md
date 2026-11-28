@@ -5183,3 +5183,9 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 ## Sprint 102 — Demo home roof floor & 3D roof README screenshot
 
 - [x] **S102.1** Added multi-wing editable `roof` floor to `demo/home.json` + solar states to `demo/home-states.json`, updated `tests/core/demo-home.test.ts`, generated `docs/img/card-roof-3d.png`, and added it to `README.md`.
+
+---
+
+## Sprint 103 — Dreame vacuum live position & cleaning trail
+
+- [x] **S103.1** Added `Device.vacuumMap` (`src/core/schema.ts`), 2-point similarity calibration & trail projection (`src/core/vacuum-map.ts`), 2D live movement + `.vac-trail` polyline (`src/core/render.ts`), 3D live `at` position (`src/core/live-build.ts`), Studio Vacuum map calibration panel (`src/editor/panels.ts`), and unit tests (`tests/core/vacuum-map.test.ts`).
