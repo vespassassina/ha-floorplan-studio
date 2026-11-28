@@ -3,6 +3,7 @@ export { isAirQualityBad, isSmokeDetected, roomHazards } from "./air-quality";
 export type { RoomHazard } from "./air-quality";
 export { defaultRoofTop, ridgeHandlesOf, wingRoofGeometry, roofElevationAt } from "./roof-wing";
 export type { RidgeHandle, WingRoofGeom } from "./roof-wing";
+export { MAX_VACUUM_TRAIL_PTS, parseMapPt, projectVacuumPt, vacuumLiveAt } from "./vacuum-map";
 export { TEXTURES, TEXTURE_IDS, texturePatterns } from "./textures";
 export { furniturePaint, furniturePaintable } from "./furniture-paint";
 export type { Texture } from "./textures";

@@ -207,7 +207,29 @@ export const LAMP_BOUNDS = {
 export const OTHER_ICONS = ["value"] as const;
 export type OtherIcon = (typeof OTHER_ICONS)[number];
 
-export type Device = { id: string; type: DeviceType; entity: string; name?: string; view?: string; bound?: string; trvs?: string[]; tempSensors?: string[]; linked?: string[]; airSensors?: string[]; room?: string; targets?: { x: string; y: string }[]; rot?: number; motion?: string; power?: string; z?: number; fx?: number; locked?: boolean; underfloor?: true; whiteOnly?: true; body?: DeviceBody; lamp?: LampSpec; icon?: OtherIcon } & ({ x: number; y: number } | { a: Pt; b: Pt });
+/** S103: Dreame / Xiaomi vacuum live position and cleaning trail from `camera.*_map` via 2-point calibration. */
+export interface VacuumMapCal {
+  camera: string;
+  mapId?: string;
+  cal?: { m1: Pt; p1: Pt; m2: Pt; p2: Pt };
+  showTrail?: boolean;
+}
+export function vacuumMapProblem(v: unknown): string | null {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return "must be an object";
+  const o = v as Record<string, unknown>;
+  if (typeof o.camera !== "string" || !isEntityId(o.camera)) return "camera must be an entity id like camera.dreame_map";
+  if (o.mapId !== undefined && typeof o.mapId !== "string") return "mapId must be text";
+  if (o.showTrail !== undefined && typeof o.showTrail !== "boolean") return "showTrail must be true or false";
+  if (o.cal !== undefined) {
+    if (typeof o.cal !== "object" || o.cal === null || Array.isArray(o.cal)) return "cal must be an object with m1, p1, m2, p2";
+    const c = o.cal as Record<string, unknown>;
+    const okPt = (p: unknown) => Array.isArray(p) && p.length === 2 && typeof p[0] === "number" && Number.isFinite(p[0]) && typeof p[1] === "number" && Number.isFinite(p[1]);
+    if (!okPt(c.m1) || !okPt(c.p1) || !okPt(c.m2) || !okPt(c.p2)) return "cal.m1, p1, m2, p2 must be finite [x, y] pairs";
+  }
+  return null;
+}
+
+export type Device = { id: string; type: DeviceType; entity: string; name?: string; view?: string; bound?: string; trvs?: string[]; tempSensors?: string[]; linked?: string[]; airSensors?: string[]; room?: string; targets?: { x: string; y: string }[]; rot?: number; motion?: string; power?: string; z?: number; fx?: number; locked?: boolean; underfloor?: true; whiteOnly?: true; body?: DeviceBody; lamp?: LampSpec; icon?: OtherIcon; vacuumMap?: VacuumMapCal } & ({ x: number; y: number } | { a: Pt; b: Pt });
 /**
  * S35.1: the car models, in the order the Studio lists them. `model`, `color` (`#rrggbb`) and `attached` (at most
  * `MAX_CAR_ATTACHED` entity ids) exist on a furniture piece with symbol `car` only; `entity` is then the car's main
@@ -682,6 +704,10 @@ export function validate(x: unknown): { ok: true; layout: Layout } | { ok: false
           if (d.type !== "light") errors.push(`${at} ${d.id} bound is only allowed on a light`);
           if (d.bound === d.entity) errors.push(`${at} ${d.id} bound must differ from entity`);
         }
+      }
+      if (d.vacuumMap !== undefined) {
+        if (d.type !== "vacuum") errors.push(`${at} ${d.id} vacuumMap is only allowed on a vacuum`);
+        else { const why = vacuumMapProblem(d.vacuumMap); if (why) errors.push(`${at} ${d.id} vacuumMap ${why}`); }
       }
       for (const [k, ok, msg] of [["underfloor", d.type === "climate" || d.type === "heater", "climate or heater"], ["whiteOnly", d.type === "light", "light"]] as const) {
         const v = (d as Record<string, unknown>)[k];
