@@ -5165,3 +5165,9 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 ## Sprint 99 — Demo home upgrade, screenshots, and README refresh
 
 - [x] **S99.1** Upgraded `demo/home.json` and `demo/home-states.json` across ground and first floors with carport, extensible awnings, garden house, hedges, coloured fence, street lamp, air quality & smoke sensors, and 4-quadrant room badges; regenerated `docs/img/*.png` + added `card-outdoor-2-5d.png` and `card-first-floor.png`; updated `README.md`.
+
+---
+
+## Sprint 100 — Roof & outdoor polish
+
+- [x] **S100.1** Added 3D room air-quality and smoke warning badges (`src/core/live-build.ts`, `src/card/three/overlay.ts`), live HA solar production readout & highlight on `solar-panel` roof fixtures in 2D and 3D (`src/core/render.ts`, `src/card/three/view3d.ts`, `overlay.ts`), and Brave Browser fallback in `scripts/demo-gif.mjs` and `scripts/replay-gif.mjs`.

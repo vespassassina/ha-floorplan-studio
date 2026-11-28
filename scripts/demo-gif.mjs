@@ -34,7 +34,9 @@ const quiet = set(evening, { ...Object.fromEntries(LIGHTS.map((id) => [id, "off"
 const night = set(evening, { "sun.sun": "below_horizon" });
 
 const SIZE = { width: 960, height: 640 };
-const browser = await chromium.launch();
+const BRAVE = "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser";
+const execPath = process.env.PW_BROWSER || (existsSync(BRAVE) ? BRAVE : undefined);
+const browser = await chromium.launch(execPath ? { executablePath: execPath } : undefined);
 const ctx = await browser.newContext({ viewport: SIZE, colorScheme: "light", reducedMotion: "reduce", recordVideo: { dir: VIDEO_DIR, size: SIZE } });
 const page = await ctx.newPage();
 const errors = [];

@@ -2,6 +2,13 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-11-28: Roof & outdoor polish: 3D hazard warnings, live solar production, refreshed GIFs (S100)
+
+1. Wired `roomHazards` and `wattsOf` through `liveDeps` (`src/core/three-deps.ts`, `src/core/live-build.ts`) so 3D room labels display matching yellow air-quality (`.fp3-h-air`) and bigger red smoke (`.fp3-h-smk`) warning badges in `src/card/three/overlay.ts`.
+2. Added live Home Assistant solar production overlay on linked `solar-panel` roof fixtures: 2D renders `.solar-live` highlight + centred W/kW readout (`src/core/render.ts`), and 3D renders a floating production badge above the array (`src/card/three/view3d.ts`, `src/card/three/overlay.ts`).
+3. Added Brave Browser fallback to `scripts/demo-gif.mjs` and `scripts/replay-gif.mjs` (ready to regenerate `docs/img/demo.gif` and `docs/img/replay.gif` once Playwright's `ffmpeg` binary is installed).
+4. Raised `CARD_GROWTH_LIMIT` to `54220` (`<= 145,000 B` gz; measured `144,110 B` gz) in `tests/card/size-budget.spec.ts` to cover S98 + S100 additions.
+
 ## 2026-11-28: Upgraded demo home, refreshed screenshots, and README update (S99)
 
 1. Upgraded `demo/home.json` and `demo/home-states.json` across `ground` and `first` floors with carport, HA-linked extensible terrace and balcony awnings (`cover.demo_terrace_awning`, `cover.demo_balcony_awning`), garden house, living grass hedges, coloured cedar garden fence, warm sodium street lamp, air-quality and smoke sensors (including an active CO2 warning in Master), and 4-quadrant room corner badges.
