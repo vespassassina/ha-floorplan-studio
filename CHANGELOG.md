@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.65.0 - 2026-11-29
+
+Freehand roof spine/hip planar graph, always-on 3D roof preview, Clear all, and attic roof covering toggle (Sprint 104):
+
+- **Freehand roof spine & hip lines (S104):** Draw arbitrary roof top spines (L-shaped, T-shaped, or multi-segment ridges) and hip/corner lines connecting spine endpoints to outer roof corners (`Draw spine (ridge)` / `Draw hip / corner` with vertex snapping), with explicit `Spine height (cm)` (`20–500 cm`). A planar half-edge face builder (`src/core/roof-graph.ts`) turns the perimeter, spines, and hip lines into exact 3D sloped planes while skipping flat `terrace` / `flat` sections.
+- **Always-on 3D roof preview & Clear all (S104):** Editing a roof floor now opens a docked `320×210 px` live 3D corner preview by default (`3D preview: On/Off`, `Hide`, and `Full 3D` controls) and adds a one-click undoable **Clear all** button to wipe the roof floor and start fresh.
+- **Attic / storage rooms & roof covering toggle (S104):** Added `Show roof covering in 3D` (`RoofSpec.showCover`, default `true`); turning it off hides the 3D roof shell so interior attic/storage rooms, custom wall heights, lights, sensors, and furniture are visible and interactive inside the roof floor.
+
 ## 0.64.0 - 2026-11-29
 
 Per-wing editable roofs, auto-seated roof fixtures, 3D hazard warnings & live solar kW badges, Dreame vacuum live position & cleaning trail, and demo home roof floor (Sprints 100–103):
