@@ -25,6 +25,7 @@ import { carLook, carTop, type CarLook } from "./car";
 import { attentionDevices, type AttentionSource } from "./attention";
 import { isAirQualityBad, isSmokeDetected, roomHazards } from "./air-quality";
 import { wingRoofGeometry } from "./roof-wing";
+import { resolvedRoofLines } from "./roof-graph";
 import { vacuumLiveAt } from "./vacuum-map";
 // S24.R: the one rule for what Layers leaves out; the Studio's pick asks it too.
 import { devsHave, layerHides, type LayerId, type PlanSel } from "./layers";
@@ -1177,14 +1178,14 @@ export function renderFloor(f: Floor, o: RenderOpts): string {
   const rings = f.rooms.map(ring), areas = rings.map((p) => (p ? ringArea(p) : 0));
   const roofRidges: string[] = [];
   if (f.roof && f.roof.showCover !== false && f.outline.length >= 3) {
-    const rf = f.roof;
-    if (Array.isArray(rf.ridges) && rf.ridges.length > 0) {
+    const rf = f.roof, gl = resolvedRoofLines(rf);
+    if (gl.ridges.length > 0 || gl.hips.length > 0 || gl.ridgePts.length > 0) {
       const col = typeof rf.color === "string" && COLOR.test(rf.color) ? ` style="fill:${rf.color}"` : "";
       out.push(`<polygon class="roof-surf" data-roof="graph"${col} points="${pts(f.outline)}"/>`);
-      const rPath = rf.ridges.map((s) => `M${num(s.a[0])} ${num(s.a[1])}L${num(s.b[0])} ${num(s.b[1])}`).join("");
-      const hPath = (rf.hips ?? []).map((s) => `M${num(s.a[0])} ${num(s.a[1])}L${num(s.b[0])} ${num(s.b[1])}`).join("");
-      if (hPath) roofRidges.push(`<path class="roof-ridge" d="${hPath}"/>`);
-      if (rPath) roofRidges.push(`<path class="roof-ridge" style="stroke:var(--fp-warn);stroke-width:3;stroke-opacity:.9" d="${rPath}"/>`);
+      const rPath = gl.ridges.map((s) => `M${num(s.a[0])} ${num(s.a[1])}L${num(s.b[0])} ${num(s.b[1])}`).join("");
+      const hPath = gl.hips.map((s) => `M${num(s.a[0])} ${num(s.a[1])}L${num(s.b[0])} ${num(s.b[1])}`).join("");
+      if (hPath) roofRidges.push(`<path class="roof-ridge" style="stroke:#f59e0b;stroke-width:2.5;stroke-opacity:.9;stroke-linecap:round" d="${hPath}"/>`);
+      if (rPath) roofRidges.push(`<path class="roof-ridge" style="stroke:#e05252;stroke-width:4.5;stroke-opacity:.95;stroke-linecap:round" d="${rPath}"/>`);
     } else {
       const drawWing = (poly: Pt[], wingRoof?: Floor["rooms"][number]["roof"]) => {
         const g = wingRoofGeometry(poly, wingRoof, rf);

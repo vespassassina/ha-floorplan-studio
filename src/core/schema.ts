@@ -300,6 +300,12 @@ export interface RoofSpec {
   ridges?: RoofRidge[];
   /** S104: freehand hip/valley/corner line segments connecting ridge to outer corners. */
   hips?: { a: Pt; b: Pt }[];
+  /** S106: interactive red ridge points (open graph connected by `ridgeEdges`). */
+  ridgePts?: Pt[];
+  /** S106: index pairs into `ridgePts` forming the ridge polyline/tree. */
+  ridgeEdges?: [number, number][];
+  /** S106: interactive orange hip edge points on the roof border (auto-connected to nearest ridge point). */
+  hipPts?: Pt[];
   /** S104: whether the 3D roof shell covers the floor (default true; false exposes attic/storage rooms). */
   showCover?: boolean;
 }
@@ -567,6 +573,17 @@ export function validate(x: unknown): { ok: true; layout: Layout } | { ok: false
         if (rf.hips !== undefined) {
           if (!Array.isArray(rf.hips) || rf.hips.length > 200) errors.push(`${at} roof.hips must be an array of at most 200 segments`);
           else if (!rf.hips.every((s) => isObj(s) && isPt(s.a) && isPt(s.b))) errors.push(`${at} roof.hips entries need a, b points`);
+        }
+        if (rf.ridgePts !== undefined) {
+          if (!Array.isArray(rf.ridgePts) || rf.ridgePts.length > 100 || !rf.ridgePts.every(isPt)) errors.push(`${at} roof.ridgePts must be an array of at most 100 [x, y] points`);
+        }
+        if (rf.ridgeEdges !== undefined) {
+          const n = Array.isArray(rf.ridgePts) ? rf.ridgePts.length : 0;
+          if (!Array.isArray(rf.ridgeEdges) || rf.ridgeEdges.length > 150 || !rf.ridgeEdges.every((e) => Array.isArray(e) && e.length === 2 && Number.isInteger(e[0]) && Number.isInteger(e[1]) && e[0] >= 0 && e[0] < n && e[1] >= 0 && e[1] < n && e[0] !== e[1]))
+            errors.push(`${at} roof.ridgeEdges must be [i, j] index pairs into roof.ridgePts`);
+        }
+        if (rf.hipPts !== undefined) {
+          if (!Array.isArray(rf.hipPts) || rf.hipPts.length > 200 || !rf.hipPts.every(isPt)) errors.push(`${at} roof.hipPts must be an array of at most 200 [x, y] points`);
         }
       }
     }

@@ -1,6 +1,6 @@
 // S104: Planar roof graph face extractor — turns an arbitrary roof perimeter + drawn ridge (spine) lines +
 // hip/corner lines into exact 3D sloped polygon faces, excluding flat roof sections.
-import type { Pt, RoofRidge } from "./schema";
+import type { Pt, RoofRidge, RoofSpec } from "./schema";
 
 export type Pt3 = [number, number, number];
 export interface RoofFace3D { pts: Pt3[] }
@@ -40,6 +40,7 @@ export function buildRoofFaces(
   wallH: number,
   defaultRidgeH: number,
   flatPolys: Pt[][] = [],
+  extraRidgePts: Pt[] = [],
 ): RoofFace3D[] {
   if (outline.length < 3 || !ridges.length) return [];
   const verts: { x: number; y: number; z: number; ridge: boolean }[] = [];
@@ -70,6 +71,7 @@ export function buildRoofFaces(
   for (let i = 0; i < outIdx.length; i++) addEdge(outIdx[i], outIdx[(i + 1) % outIdx.length]);
 
   // 2. Ridge (spine) vertices at wallH + (r.h ?? defaultRidgeH)
+  for (const rp of extraRidgePts) addVert(rp, wallH + defaultRidgeH, true);
   for (const r of ridges) {
     const rh = fin(r.h) ? Math.max(20, Math.min(500, r.h)) : defaultRidgeH;
     const u = addVert(r.a, wallH + rh, true);
@@ -166,4 +168,126 @@ export function buildRoofFaces(
     if (outFaces.length >= MAX_FACES) break;
   }
   return outFaces;
+}
+
+/** S106: index of the nearest ridge point to `p`, or -1 if none. */
+export function nearestRidgeIndex(ridgePts: Pt[], p: Pt): number {
+  let best = -1, bestD = Infinity;
+  for (let i = 0; i < ridgePts.length; i++) {
+    const d = Math.hypot(ridgePts[i][0] - p[0], ridgePts[i][1] - p[1]);
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  return best;
+}
+
+/** S106: snaps `p` to the nearest outline corner (within `cornerSnap` cm) or projects it onto the nearest outline edge. */
+export function snapToOutline(outline: Pt[], p: Pt, cornerSnap = 25): Pt {
+  if (!outline.length) return [Math.round(p[0]), Math.round(p[1])];
+  let bestCorner: Pt | null = null, bestCd = cornerSnap;
+  for (const v of outline) {
+    const d = Math.hypot(v[0] - p[0], v[1] - p[1]);
+    if (d <= bestCd) { bestCd = d; bestCorner = [v[0], v[1]]; }
+  }
+  if (bestCorner) return bestCorner;
+  let bestPt: Pt = [outline[0][0], outline[0][1]], bestD = Infinity;
+  for (let i = 0; i < outline.length; i++) {
+    const a = outline[i], b = outline[(i + 1) % outline.length];
+    const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+    const t = l2 > 1e-6 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+    const q: Pt = [Math.round(a[0] + t * dx), Math.round(a[1] + t * dy)];
+    const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (d < bestD) { bestD = d; bestPt = q; }
+  }
+  return bestPt;
+}
+
+/** S106: seeds a default 4-sided hip roof (2 red ridge points + 4 orange hip edge points on the outline corners). */
+export function seedDefaultRoofGraph(outline: Pt[]): { ridgePts: Pt[]; ridgeEdges: [number, number][]; hipPts: Pt[] } {
+  if (outline.length < 3) return { ridgePts: [], ridgeEdges: [], hipPts: [] };
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const [x, y] of outline) {
+    if (x < minX) minX = x; if (y < minY) minY = y;
+    if (x > maxX) maxX = x; if (y > maxY) maxY = y;
+  }
+  const w = maxX - minX, h = maxY - minY, cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  const ridgePts: Pt[] = w >= h
+    ? [[Math.round(minX + w * 0.25), Math.round(cy)], [Math.round(maxX - w * 0.25), Math.round(cy)]]
+    : [[Math.round(cx), Math.round(minY + h * 0.25)], [Math.round(cx), Math.round(maxY - h * 0.25)]];
+  const ridgeEdges: [number, number][] = [[0, 1]];
+  // Pick the 4 corners (exact outline corners if rectangular, else the outline vertices nearest the 4 bbox corners).
+  const hipPts: Pt[] = [];
+  if (outline.length === 4) {
+    for (const v of outline) hipPts.push([v[0], v[1]]);
+  } else {
+    const targets: Pt[] = [[minX, minY], [maxX, minY], [maxX, maxY], [minX, maxY]];
+    for (const tgt of targets) {
+      let best = outline[0], bd = Infinity;
+      for (const v of outline) {
+        const d = Math.hypot(v[0] - tgt[0], v[1] - tgt[1]);
+        if (d < bd) { bd = d; best = v; }
+      }
+      if (!hipPts.some((q) => Math.hypot(q[0] - best[0], q[1] - best[1]) < 4)) hipPts.push([best[0], best[1]]);
+    }
+  }
+  return { ridgePts, ridgeEdges, hipPts };
+}
+
+/** S106: adds a red ridge point and connects it to the nearest existing ridge point. */
+export function addRidgePoint(rf: RoofSpec, p: Pt): number {
+  const pts = rf.ridgePts ?? (rf.ridgePts = []);
+  const edges = rf.ridgeEdges ?? (rf.ridgeEdges = []);
+  const pt: Pt = [Math.round(p[0]), Math.round(p[1])];
+  const near = nearestRidgeIndex(pts, pt);
+  const idx = pts.length;
+  pts.push(pt);
+  if (near >= 0) edges.push([near, idx]);
+  return idx;
+}
+
+/** S106: adds an orange hip edge point snapped onto the roof outline border. */
+export function addHipPoint(rf: RoofSpec, outline: Pt[], p: Pt): number {
+  const hips = rf.hipPts ?? (rf.hipPts = []);
+  const pt = snapToOutline(outline, p);
+  hips.push(pt);
+  return hips.length - 1;
+}
+
+/** S106: removes a red ridge point and any connected ridge edges, re-indexing remaining edges. */
+export function removeRidgePoint(rf: RoofSpec, idx: number): void {
+  if (!rf.ridgePts || idx < 0 || idx >= rf.ridgePts.length) return;
+  rf.ridgePts.splice(idx, 1);
+  if (rf.ridgeEdges) {
+    rf.ridgeEdges = rf.ridgeEdges
+      .filter(([a, b]) => a !== idx && b !== idx)
+      .map(([a, b]): [number, number] => [a > idx ? a - 1 : a, b > idx ? b - 1 : b]);
+  }
+  if (!rf.ridgePts.length) { delete rf.ridgePts; delete rf.ridgeEdges; }
+}
+
+/** S106: removes an orange hip edge point. */
+export function removeHipPoint(rf: RoofSpec, idx: number): void {
+  if (!rf.hipPts || idx < 0 || idx >= rf.hipPts.length) return;
+  rf.hipPts.splice(idx, 1);
+  if (!rf.hipPts.length) delete rf.hipPts;
+}
+
+/** S106: resolves `RoofSpec` point graph (`ridgePts`/`ridgeEdges`/`hipPts`) + legacy `ridges`/`hips` into concrete segments. */
+export function resolvedRoofLines(rf: RoofSpec): { ridges: RoofRidge[]; hips: { a: Pt; b: Pt }[]; ridgePts: Pt[] } {
+  const ridges: RoofRidge[] = [];
+  const hips: { a: Pt; b: Pt }[] = [];
+  const ridgePts = Array.isArray(rf.ridgePts) ? rf.ridgePts : [];
+  if (ridgePts.length && Array.isArray(rf.ridgeEdges)) {
+    for (const [i, j] of rf.ridgeEdges) {
+      if (ridgePts[i] && ridgePts[j]) ridges.push({ a: ridgePts[i], b: ridgePts[j] });
+    }
+  }
+  if (Array.isArray(rf.ridges)) ridges.push(...rf.ridges);
+  if (ridgePts.length && Array.isArray(rf.hipPts)) {
+    for (const hp of rf.hipPts) {
+      const ni = nearestRidgeIndex(ridgePts, hp);
+      if (ni >= 0) hips.push({ a: ridgePts[ni], b: hp });
+    }
+  }
+  if (Array.isArray(rf.hips)) hips.push(...rf.hips);
+  return { ridges, hips, ridgePts };
 }

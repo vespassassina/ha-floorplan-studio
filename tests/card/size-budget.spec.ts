@@ -127,7 +127,7 @@ test("a language chunk imports nothing: it is data", () => {
 
 // S38.0 (docs/DECISIONS.md, 2026-10-27): the Edit-card form is a chunk of its own (floorplan-studio-form-<hash>.js), fetched by import()
 // from getConfigElement(). Home Assistant loads the form only when someone edits the card, so no viewer pays for it in the card file.
-const FORM_CHUNK_LIMIT = 30000; // S94: measured 29,051 (roof + air_quality/smoke schema validation). Was 29,000 (S62), 28,000 (B53.13), 26,000 (S38.0)
+const FORM_CHUNK_LIMIT = 31000; // S106: measured 30,097 (roof ridgePts/ridgeEdges/hipPts schema validation; DECISIONS). Was 30,000 (S94), 29,000 (S62), 28,000 (B53.13), 26,000 (S38.0)
 const formChunks = () => readdirSync("dist").filter((f) => /^floorplan-studio-form-.+\.js$/.test(f));
 
 test("the card file does not hold the Edit-card form: its element name and a label of its markup are only in the form chunk", () => {

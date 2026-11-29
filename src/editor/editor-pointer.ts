@@ -1,4 +1,4 @@
-import { dist, edgePoint, edgeRooms, wingRoofGeometry, worktopIndex, worktopPts, worktopShift, type Floor, insertPoint, LAMP_BOUNDS, nearestEdge, polys, type Pt, rotateAbout, snapped, snapPoint, stitch, type WallKind } from "../core";
+import { addHipPoint, addRidgePoint, dist, edgePoint, edgeRooms, removeHipPoint, removeRidgePoint, snapToOutline, wingRoofGeometry, worktopIndex, worktopPts, worktopShift, type Floor, insertPoint, LAMP_BOUNDS, nearestEdge, polys, type Pt, rotateAbout, snapped, snapPoint, stitch, type WallKind } from "../core";
 import { type LooseRef, polyPts, ptOf, type PtRef, type Sel } from "./state";
 import { type Drag, type Hit, HOST, mirrorOnWall, round } from "./editor-kit";
 import { type Corner, furnitureNear, gridRound, looseEnds, movePointAll, pivotOnArc, pointsNear, scaleFurniture, segmentAt, snapRoomTo } from "./ops";
@@ -44,6 +44,10 @@ function hitOf(el: Element | null): Hit {
   if (lh) { const [i, mode] = (lh.getAttribute("data-lh") ?? "").split(":"); return { k: "lamph", i: +i, mode: mode as "strip" | "ceiling" | "flood" }; }
   const rh = el.closest("[data-rh]");
   if (rh) { const [i, hi] = (rh.getAttribute("data-rh") ?? "").split(":"); return { k: "roofh", i: +i, hi: +hi }; }
+  const rrp = el.closest("[data-rrp]");
+  if (rrp) return { k: "rrp", i: +(rrp.getAttribute("data-rrp") ?? -1) };
+  const rhp = el.closest("[data-rhp]");
+  if (rhp) return { k: "rhp", i: +(rhp.getAttribute("data-rhp") ?? -1) };
   const d = el.closest("[data-d]");
   if (d) return { k: "door", i: +(d.getAttribute("data-d") ?? -1) };
   // An opening line has no data attribute (core draws it, the card must not change): it is the n-th `line.opening` of the plan.
@@ -133,6 +137,19 @@ export const onDown = (ed: FloorplanStudioEditor, ev: PointerEvent) => {
   const capture = () => { try { svg.setPointerCapture(ev.pointerId); } catch { /* synthetic pointer */ } };
   if (ev.button === 1 || ev.button === 2 || ev.ctrlKey || ev.metaKey) {
     ev.preventDefault();
+    if (ev.button === 2 || ev.ctrlKey) {
+      const h0 = hitOf(ev.target as Element);
+      if (h0.k === "rrp" && f.roof?.ridgePts?.[h0.i]) {
+        ed.commit((fl) => { if (fl.roof) removeRidgePoint(fl.roof, h0.i); });
+        ed.status = "Removed ridge point (Ctrl+Z to undo)";
+        return;
+      }
+      if (h0.k === "rhp" && f.roof?.hipPts?.[h0.i]) {
+        ed.commit((fl) => { if (fl.roof) removeHipPoint(fl.roof, h0.i); });
+        ed.status = "Removed hip edge point (Ctrl+Z to undo)";
+        return;
+      }
+    }
     ed.drag = { type: "pan", sx: ev.clientX, sy: ev.clientY, v: { ...st.view }, button: ev.button, moved: false, ctrl: ev.ctrlKey };
     capture();
     return;
@@ -170,6 +187,17 @@ export const onDown = (ed: FloorplanStudioEditor, ev: PointerEvent) => {
   if (ed.finished) { if (sameDouble(ed, ev) && ed.finished.presses === 0) ed.finished.presses = 1; else ed.finished = null; }
   // The edge reach (8 px) goes first: a thin tv lying flush on a wall must not swallow it with its own padded box.
   let hit = hitOf(ev.target as Element);
+  if (ed.roofAddMode && f.roof && hit.k !== "rrp" && hit.k !== "rhp") {
+    const mode = ed.roofAddMode;
+    const pt: Pt = ev.altKey ? round(p) : [gridRound(p[0], st.snapGrid), gridRound(p[1], st.snapGrid)];
+    ed.commit((fl) => {
+      if (!fl.roof) return;
+      if (mode === "ridge") addRidgePoint(fl.roof, pt);
+      else addHipPoint(fl.roof, fl.outline, p);
+    });
+    ed.status = mode === "ridge" ? "Added red ridge point (connected to nearest ridge). Click again or press Esc." : "Added orange hip edge point (connected to nearest ridge). Click again or press Esc.";
+    return;
+  }
   if (hit.k === "bg" || hit.k === "room" || hit.k === "stairs") hit = edgeNear(ed, p) ?? hit;
   hit = padFurniture(ed, hit, p);
   const base = structuredClone(f);
@@ -267,6 +295,16 @@ export const onDown = (ed: FloorplanStudioEditor, ev: PointerEvent) => {
       const br = baseWithTop.rooms[hit.i];
       br.roof = { ...(br.roof ?? { shape: wg.shape }), topPts: wg.topPts.map((q) => [q[0], q[1]] as Pt) };
       ed.drag = { type: "roofh", base: baseWithTop, i: hit.i, indices: h.indices, moved: false };
+      break;
+    }
+    case "rrp": {
+      if (!f.roof?.ridgePts?.[hit.i]) break;
+      ed.drag = { type: "rrp", base, i: hit.i, moved: false };
+      break;
+    }
+    case "rhp": {
+      if (!f.roof?.hipPts?.[hit.i]) break;
+      ed.drag = { type: "rhp", base, i: hit.i, moved: false };
       break;
     }
     case "unl": {
@@ -551,6 +589,22 @@ export const onMove = (ed: FloorplanStudioEditor, ev: PointerEvent) => {
       g = structuredClone(d.base);
       const tp = g.rooms[d.i].roof!.topPts!;
       for (const idx of d.indices) if (tp[idx]) tp[idx] = [to[0], to[1]];
+      break;
+    }
+    case "rrp": {
+      if (!d.base.roof?.ridgePts?.[d.i]) break;
+      const to: Pt = alt ? round(p) : [gridRound(p[0], st.snapGrid), gridRound(p[1], st.snapGrid)];
+      begin(ed, d);
+      g = structuredClone(d.base);
+      g.roof!.ridgePts![d.i] = [to[0], to[1]];
+      break;
+    }
+    case "rhp": {
+      if (!d.base.roof?.hipPts?.[d.i]) break;
+      const to = snapToOutline(d.base.outline, p, alt ? 0 : 25);
+      begin(ed, d);
+      g = structuredClone(d.base);
+      g.roof!.hipPts![d.i] = [to[0], to[1]];
       break;
     }
     case "room": {
