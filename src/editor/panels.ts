@@ -417,16 +417,20 @@ function houseEnergyPanel(c: PanelCtx) {
 const ROOF_PRESETS: readonly [string, string][] = [["Terracotta", "#9c523b"], ["Slate", "#4a4e57"], ["Anthracite", "#2f3238"], ["Copper", "#5f7d6e"]];
 function roofFloorPanel(c: PanelCtx) {
   const rf = c.st.f.roof;
-  if (!rf) return html`<p>${button("froofOn", "Convert to roof floor", () => c.commit((f) => { f.stairs = []; f.owk = f.outline.map(() => "none"); f.roof = { shape: "hip", pitch: 30, ridge: 0, overhang: 40, wallHeight: 0, ridgeHeight: 180, color: "#5a5d64" }; }))}</p>`;
+  if (!rf) return html`<p>${button("froofOn", "Convert to roof floor", () => c.commit((f) => { f.stairs = []; f.owk = f.outline.map(() => "none"); delete f.owc; f.roof = { shape: "hip", pitch: 30, ridge: 0, overhang: 40, wallHeight: 0, ridgeHeight: 180, color: "#5a5d64" }; }))}</p>`;
   const set = (patch: Partial<NonNullable<Floor["roof"]>>) => c.commit((f) => { if (f.roof) f.roof = { ...f.roof, ...patch }; });
   const hasLines = (rf.ridges?.length ?? 0) > 0 || (rf.hips?.length ?? 0) > 0;
   return html`
     <div class="row">
       ${c.toggleRoofPreview ? button("froof3d", `3D preview: ${c.roofPreview !== false ? "On" : "Off"}`, () => c.toggleRoofPreview!()) : nothing}
-      ${button("froofClear", "Clear all", () => c.commit((f) => {
-        f.rooms = []; f.walls = []; f.doors = []; f.openings = []; f.extras = []; f.furniture = []; f.devices = []; f.unlinked = [];
-        if (f.roof) { delete f.roof.ridges; delete f.roof.hips; }
-      }), "warn")}
+      ${button("froofClear", "Clear all", () => {
+        c.commit((f) => {
+          f.outline = []; delete f.owk; delete f.owc;
+          f.rooms = []; f.walls = []; f.doors = []; f.openings = []; f.extras = []; f.furniture = []; f.devices = []; f.unlinked = []; f.stairs = [];
+          if (f.roof) { delete f.roof.ridges; delete f.roof.hips; }
+        });
+        c.say("Roof floor cleared. Trace the roof outline (Draw > Outline) to start.");
+      }, "warn")}
     </div>
     <label class="chk"><input id="froofCover" type="checkbox" .checked=${rf.showCover !== false} @change=${(e: Event) => set({ showCover: (e.target as HTMLInputElement).checked })}> Show roof covering in 3D</label>
     ${hint("Uncheck to inspect attic / storage rooms and devices inside the roof.")}

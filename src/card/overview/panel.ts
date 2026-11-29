@@ -480,12 +480,15 @@ export function make(d: OverviewDeps) {
     // S31.5: from 640 px it is the side sheet (a cell of the grid, a 52 px rail when folded); S31.8: under it, the bottom sheet.
     const side = c._frame === "side";
     const name = summary ? summary.name || scope.unnamed : t("Overview");
+    const allLightIds = [...new Set(Object.values(c._layout.floors).flatMap((fl) => floorSummary(fl, state, opts).offEntities))];
+    const noLightsOn = c._replayGuard().replaying() || allLightIds.length === 0;
+    const lightsOffBtn = html`<button type="button" class="fp-alloff fp-ov-lights-off" ?disabled=${noLightsOn} title=${t(ALL_OFF_TITLE)} @click=${() => allOff(c, allLightIds)}>${t("Lights off")}</button>`;
     const content = () => summary
       ? roomSection(c, summary, html`<div class="fp-filter"><span>${c._roomFilter ? scope.activeHere : t("Active everywhere")}</span><button type="button" class="fp-show-all" @click=${() => { c._roomFilter = !c._roomFilter; c.requestUpdate(); }}>${c._roomFilter ? t("Show all") : scope.onlyHere}</button></div>
                   <div class="fp-filtered">${list}</div>`, scope)
       : html`${glanceSection(c, state, items, attn, all)}
                   <div class="fp-ov-search" data-slot="search"><fp-search .entries=${searchEntries(c)} .first=${c._favSet} label=${t("Search the plan")} placeholder=${t("Search rooms and devices")} @fp-pick=${(e: CustomEvent<SearchEntry>) => onSearchPick(c, e)}></fp-search></div>
-                  <div class="fp-ov-scopes">${floorOffButton(c)}${many ? html`<button type="button" class="fp-ov-scope" aria-pressed=${c._overviewAll ? "true" : "false"} @click=${() => toggleOverviewAll(c)}>${t("All floors")}</button>` : nothing}${!c._kiosk() ? html`<button type="button" class="fp-ov-legend" @click=${() => openLegend(c)}>${t("Legend")}</button>` : nothing}</div>
+                  <div class="fp-ov-scopes">${lightsOffBtn}${floorOffButton(c)}${many ? html`<button type="button" class="fp-ov-scope" aria-pressed=${c._overviewAll ? "true" : "false"} @click=${() => toggleOverviewAll(c)}>${t("All floors")}</button>` : nothing}${!c._kiosk() ? html`<button type="button" class="fp-ov-legend" @click=${() => openLegend(c)}>${t("Legend")}</button>` : nothing}</div>
                   <div class="fp-ov-layers" data-slot="layers">${layerNote(c)}</div>
                   ${favouriteSection(c)}${list}`;
     if (!side) return bottomSheet(c, name, crumb, summary !== null, chips(c, items, attn.items.length), content);
