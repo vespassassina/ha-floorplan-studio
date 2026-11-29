@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.65.1 - 2026-11-29
+
+Roof `owc` validation fix, roof `Clear all` outline wipe, and Overview `Lights off` + red floor-off button (Sprint 105):
+
+- **Roof `owc` mismatch fix:** `Add roof floor` and `Convert to roof floor` now clear `owc` when replacing the outline, and `migrate()` automatically drops mismatched `owc` arrays on load so existing layouts open cleanly.
+- **Roof `Clear all` fix:** `Clear all` on a roof floor now wipes the outline, edge kinds/colours, stairs, rooms, walls, doors, openings, fixtures, devices, and ridge/hip lines in one undoable step.
+- **Overview `Lights off` & red `Turn off on this floor…`:** Added a safe one-click **Lights off** button in Overview that turns off all lights (and bound lamp relays) across all floors, and styled **Turn off on this floor…** in red (`--fp-danger`) to highlight the full-floor dialog.
+
 ## 0.65.0 - 2026-11-29
 
 Freehand roof spine/hip planar graph, always-on 3D roof preview, Clear all, and attic roof covering toggle (Sprint 104):
