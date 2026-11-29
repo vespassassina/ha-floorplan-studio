@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.66.0 - 2026-11-29
+
+Interactive red ridge points and orange hip edge points for arbitrary roof shapes (Sprint 106):
+
+- **Red ridge points & thicker red ridge lines:** Roof floors now support interactive draggable **red ridge points** (`RoofSpec.ridgePts` / `ridgeEdges`) connected by a thicker red line (`#e05252`). Adding a new ridge point via **`+ Ridge point (red)`** automatically connects it to the nearest existing ridge point so L-shaped, T-shaped, Y-shaped, or arbitrary ridges take one click per bend.
+- **Orange hip edge points snapped to border:** Interactive **orange hip points** (`RoofSpec.hipPts`) snap along the roof outline border and automatically connect to their nearest red ridge point with an orange hip line (`#f59e0b`), including inner valley corners on L-shaped roofs.
+- **Default 4-sided hip seed & direct editing:** Creating/converting a roof floor, tracing a roof outline, or clicking **`Reset 4-sided hip`** automatically seeds 2 red ridge points and 4 orange hip edge points. Drag any dot to shape the roof with live 3D preview updates, or right-click any dot to delete it.
+
 ## 0.65.1 - 2026-11-29
 
 Roof `owc` validation fix, roof `Clear all` outline wipe, and Overview `Lights off` + red floor-off button (Sprint 105):
