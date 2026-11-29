@@ -183,3 +183,24 @@ export function loftTriangles(base: unknown, top: unknown, z0: number, z1: numbe
   }
   return out.position.length > before;
 }
+
+/** S104: arbitrary 3D sloped roof facet (`[planX, planY, z][]`), double-sided with exact upward & downward face normals. */
+export function faceTriangles(pts3: unknown, out: Triangles): boolean {
+  if (!Array.isArray(pts3) || pts3.length < 3) return false;
+  const p = pts3 as [number, number, number][];
+  if (!p.every((q) => Array.isArray(q) && q.length === 3 && q.every((v) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= LIMIT))) return false;
+  const before = out.position.length;
+  const at = (q: [number, number, number]) => [q[0], q[2], q[1]];
+  const p0 = at(p[0]);
+  for (let i = 1; i + 1 < p.length; i++) {
+    const p1 = at(p[i]), p2 = at(p[i + 1]);
+    const u = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], v = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+    const nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0], len = Math.hypot(nx, ny, nz);
+    if (!(len > 1e-9)) continue;
+    const s = ny < 0 ? -1 : 1; // outer roof face points upward (+Y in three)
+    const n = [(s * nx) / len, (s * ny) / len, (s * nz) / len];
+    emit(out, p0, p1, p2, n);
+    emit(out, p0, p2, p1, [-n[0], -n[1], -n[2]]);
+  }
+  return out.position.length > before;
+}

@@ -22,6 +22,7 @@ import { linkedStatus } from "./link";
 import { roomHazards } from "./air-quality";
 import { wattsOf } from "./power";
 import { wingRoofGeometry, roofElevationAt } from "./roof-wing";
+import { buildRoofFaces } from "./roof-graph";
 import { vacuumLiveAt } from "./vacuum-map";
 import type { LiveDeps } from "./live-build";
 import type { SceneDeps } from "./scene-build";
@@ -31,7 +32,7 @@ export const sceneDeps: SceneDeps = {
   attachedTest, inside, resolveStairDirection, roomAt,
   bodyOf, bodyPlacement, FURNITURE_SOLID, KERB_HIGH, FRAME_PROUD, FRAME_WIDTH, KERB_OUT, OPENING_FILL, OPENING_FRAMED, RADIATOR_DEEP, SPEAKER_HEIGHT, SPEAKER_SIDE, TV_HEIGHT, TV_THICK, TV_WIDTH, UNLINKED_BASE, WELL_DEPTH,
   pieceDevice, stairBlocks, turnAbout, tvPlacement, within, furnitureBlocks, darkenedHex,
-  DEVICE_TYPES, ROOM_KINDS, WALL_KINDS, treeShape, carParts, carSpec, wallColourMap, wallEdgeKey, furniturePaint, worktopFrame, worktopPts, wingRoofGeometry, roofElevationAt,
+  DEVICE_TYPES, ROOM_KINDS, WALL_KINDS, treeShape, carParts, carSpec, wallColourMap, wallEdgeKey, furniturePaint, worktopFrame, worktopPts, wingRoofGeometry, roofElevationAt, buildRoofFaces,
 };
 export const liveDeps: LiveDeps = {
   acMode, attachedTest, classOf, deviceMarkup, heatedRooms, lightFill, lightOpacity, MOTION_PULSE_S, MOTION_PULSES, motionRooms, personRoom, pieceDevice, bodyAir, pieceOn, polyCentre, roomAt, roomReadout, ROOM_OWNS, doorStateOf, fxScale, carStatus, linkedStatus, thumbBox, thumbUrl, roomHazards, wattsOf, vacuumLiveAt,

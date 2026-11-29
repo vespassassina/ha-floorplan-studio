@@ -85,6 +85,11 @@ export interface PanelCtx {
   createArea?: (roomIndex: number) => void;
   /** S4.2: start drawing a room for an HA area no room uses yet. */
   drawArea(area: { id: string; name: string }): void;
+  /** S104: start drawing a roof spine (ridge) or hip/corner line. */
+  drawRoofLine?: (kind: "ridge" | "hip") => void;
+  /** S104: live 3D roof preview state (on by default on roof floors) and toggle. */
+  roofPreview?: boolean;
+  toggleRoofPreview?: () => void;
   /** S4.15: place the unplaced entities of room `roomIndex`'s HA area; S8.1: opens a popup to pick which. */
   placeArea(roomIndex: number): void;
   /** S17.3: opens the scene designer on scene `id` of room `roomIndex` (null: a new scene). */
@@ -412,10 +417,31 @@ function houseEnergyPanel(c: PanelCtx) {
 const ROOF_PRESETS: readonly [string, string][] = [["Terracotta", "#9c523b"], ["Slate", "#4a4e57"], ["Anthracite", "#2f3238"], ["Copper", "#5f7d6e"]];
 function roofFloorPanel(c: PanelCtx) {
   const rf = c.st.f.roof;
-  if (!rf) return html`<p>${button("froofOn", "Convert to roof floor", () => c.commit((f) => { f.stairs = []; f.owk = f.outline.map(() => "none"); f.roof = { shape: "hip", pitch: 30, ridge: 0, overhang: 40, wallHeight: 0, color: "#5a5d64" }; }))}</p>`;
+  if (!rf) return html`<p>${button("froofOn", "Convert to roof floor", () => c.commit((f) => { f.stairs = []; f.owk = f.outline.map(() => "none"); f.roof = { shape: "hip", pitch: 30, ridge: 0, overhang: 40, wallHeight: 0, ridgeHeight: 180, color: "#5a5d64" }; }))}</p>`;
   const set = (patch: Partial<NonNullable<Floor["roof"]>>) => c.commit((f) => { if (f.roof) f.roof = { ...f.roof, ...patch }; });
+  const hasLines = (rf.ridges?.length ?? 0) > 0 || (rf.hips?.length ?? 0) > 0;
   return html`
-    <label for="froofShape">roof shape</label><select id="froofShape" .value=${live(rf.shape)} @change=${(e: Event) => set({ shape: val(e) as RoofShape })}>
+    <div class="row">
+      ${c.toggleRoofPreview ? button("froof3d", `3D preview: ${c.roofPreview !== false ? "On" : "Off"}`, () => c.toggleRoofPreview!()) : nothing}
+      ${button("froofClear", "Clear all", () => c.commit((f) => {
+        f.rooms = []; f.walls = []; f.doors = []; f.openings = []; f.extras = []; f.furniture = []; f.devices = []; f.unlinked = [];
+        if (f.roof) { delete f.roof.ridges; delete f.roof.hips; }
+      }), "warn")}
+    </div>
+    <label class="chk"><input id="froofCover" type="checkbox" .checked=${rf.showCover !== false} @change=${(e: Event) => set({ showCover: (e.target as HTMLInputElement).checked })}> Show roof covering in 3D</label>
+    ${hint("Uncheck to inspect attic / storage rooms and devices inside the roof.")}
+    <div class="grid2">
+      <div>${number(c, "spine height (cm)", "froofRidgeH", rf.ridgeHeight ?? 180, (n) => set({ ridgeHeight: Math.max(20, Math.min(500, Math.round(n))) }))}</div>
+      <div>${number(c, "wall under roof (cm)", "froofWallH", rf.wallHeight ?? 0, (n) => set({ wallHeight: Math.max(0, Math.min(250, Math.round(n))) }))}</div>
+    </div>
+    ${c.drawRoofLine ? html`
+      <div class="row">
+        ${button("froofDrawRidge", "Draw spine (ridge)", () => c.drawRoofLine!("ridge"))}
+        ${button("froofDrawHip", "Draw hip / corner", () => c.drawRoofLine!("hip"))}
+      </div>
+      ${hasLines ? html`<p class="hint fit">${rf.ridges?.length ?? 0} spine, ${rf.hips?.length ?? 0} hip lines · <button class="btn" id="froofClrLines" @click=${() => c.commit((f) => { if (f.roof) { delete f.roof.ridges; delete f.roof.hips; } })}>Clear lines</button></p>` : nothing}
+    ` : nothing}
+    <label for="froofShape">default wing shape</label><select id="froofShape" .value=${live(rf.shape)} @change=${(e: Event) => set({ shape: val(e) as RoofShape })}>
       ${ROOF_SHAPES.map((s) => html`<option value=${s} ?selected=${s === rf.shape}>${s[0].toUpperCase() + s.slice(1)}</option>`)}
     </select>
     ${rf.shape !== "flat" ? html`<div class="grid2">
@@ -425,8 +451,6 @@ function roofFloorPanel(c: PanelCtx) {
         <option value="90" ?selected=${rf.ridge === 90}>Vertical (90°)</option>
       </select></div>
     </div>` : nothing}
-    ${number(c, "wall under roof (cm)", "froofWallH", rf.wallHeight ?? 0, (n) => set({ wallHeight: Math.max(0, Math.min(250, Math.round(n))) }))}
-    ${hint("Draw Room shapes on a roof floor for angled multi-wing sections, and Terrace shapes for flat roof parts.")}
     <label for="froofCol">roof colour</label><div class="rotrow">${ROOF_PRESETS.map(([n, hex]) => html`<button class="btn" type="button" title=${`${n} (${hex})`} aria-pressed=${String(rf.color === hex)} @click=${() => set({ color: hex })}>${n}</button>`)}<input id="froofCol" type="color" .value=${live(rf.color ?? "#5a5d64")} @change=${(e: Event) => set({ color: val(e) })}></div>
     <p>${button("froofOff", "Remove roof mode", () => c.commit((f) => { delete f.roof; }))}</p>`;
 }

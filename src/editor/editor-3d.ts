@@ -223,7 +223,7 @@ export class Studio3D {
 
   /** Keeps the 3D view and overlay synchronized with the editor's floor, theme, selection and live state. */
   sync(immediate = false): void {
-    if (!this.ed.open3d) {
+    if (!this.ed.any3d) {
       if (this.view || this.hostEl) this.dispose();
       return;
     }
@@ -240,7 +240,7 @@ export class Studio3D {
             () => {
               this.loading = false;
               this.error = "";
-              if (this.ed.open3d) this.ed.requestUpdate();
+              if (this.ed.any3d) this.ed.requestUpdate();
             },
             (err) => {
               this.loading = false;

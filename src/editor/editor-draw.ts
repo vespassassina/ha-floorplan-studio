@@ -43,7 +43,10 @@ export function stopDraw(ed: FloorplanStudioEditor, status = "Drawing cancelled"
 /** A snapped point for draw mode. A zone snaps to the grid only: its corners never join other shapes (S1.8). */
 export function snapDraw(ed: FloorplanStudioEditor, d: Draw, p: Pt, alt: boolean): Pt {
   ed.rayAim = null;
-  const s = snapCorner(ed, ed.st.f, p, NOWHERE, NO_REF, alt, d.points, d.kind === "zone" || d.kind === "worktop");
+  const roofPts: Pt[] = (d.kind === "ridge" || d.kind === "hip") && ed.st.f.roof
+    ? [...(ed.st.f.roof.ridges ?? []).flatMap((r) => [r.a, r.b]), ...(ed.st.f.roof.hips ?? []).flatMap((h) => [h.a, h.b])]
+    : [];
+  const s = snapCorner(ed, ed.st.f, p, NOWHERE, NO_REF, alt, [...d.points, ...roofPts], d.kind === "zone" || d.kind === "worktop");
   // S26.12: after a first point the segment goes on the nearest 15 degree ray, unless a corner caught the pointer (asked of the
   // corner search itself: a corner can sit on the plain grid point, so comparing coordinates cannot tell), an alignment with an
   // earlier point did (then the point is not the plain grid one), or Alt is held.

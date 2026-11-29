@@ -9,7 +9,7 @@ import { CylinderGeometry, DirectionalLight, type Material, BufferAttribute, Buf
 import { CUT_WALL_HEIGHT, ICON_MARGIN, makeBuildScene, type Scene as Plan3D, type Solid, type SceneDeps } from "../../core/scene-build";
 import { makeLiveOf, type Live3D, type LiveDeps } from "../../core/live-build";
 import type { RenderOpts } from "../../core/render";
-import { loftTriangles, prismTriangles, type Triangles } from "./mesh";
+import { faceTriangles, loftTriangles, prismTriangles, type Triangles } from "./mesh";
 import { lowerWalls, wallBodies, wallZ, type WallBody, type Walls } from "./cut";
 import { Orbit } from "./orbit";
 import { glide } from "./frame3d";
@@ -495,6 +495,7 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
       const casts = s.kind !== "room" && s.kind !== "floor";
       const p = paintOf(s.paint.role, s.paint.color), flat = group(`${p.colour.getHexString()}|${p.opacity}|${casts ? 1 : 0}`, p.colour, p.opacity, casts);
       if (s.shape.type === "loft") { loftTriangles(s.shape.base, s.shape.top, z[0], z[1], flat.tris); continue; }
+      if (s.shape.type === "face") { faceTriangles(s.shape.pts, flat.tris); continue; }
       const tile = textured && s.paint.texture !== undefined ? opts.deps.texture(s.paint.texture, s.paint.textureRot, s.paint.textureScale) : null;
       if (!tile) { prismTriangles(s.shape.base, z[0], z[1], flat.tris, s.shape.holes); continue; }
       const all: Triangles = { position: [], normal: [] };
@@ -753,6 +754,7 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
       if (!isPiece(s) || s.shape.type === "point" || typeof s.ref.index !== "number") continue;
       const tris: Triangles = { position: [], normal: [] };
       if (s.shape.type === "loft") loftTriangles(s.shape.base, s.shape.top, s.shape.z0, s.shape.z1, tris);
+      if (s.shape.type === "face") faceTriangles(s.shape.pts, tris);
       else prismTriangles(s.shape.base, s.shape.z0, s.shape.z1, tris);
       const geo = new BufferGeometry();
       geo.setAttribute("position", new BufferAttribute(new Float32Array(tris.position), 3));

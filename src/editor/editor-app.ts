@@ -82,6 +82,7 @@ export class FloorplanStudioEditor extends LitElement {
     haListLoading: { state: true },
     haListErr: { state: true },
     open3d: { state: true },
+    roofPreview: { state: true },
   };
   declare floor: string;
   /** S37.3: where the "too narrow" message sends the person: the host (the panel) sets it to the dashboard. Unset on the standalone page, which has none. */
@@ -106,6 +107,9 @@ export class FloorplanStudioEditor extends LitElement {
   declare haListLoading: boolean;
   declare haListErr: string;
   declare open3d: boolean;
+  declare roofPreview: boolean;
+  get showMini3d(): boolean { return !this.open3d && !!this.st.f.roof && this.roofPreview; }
+  get any3d(): boolean { return this.open3d || this.showMini3d; }
   studio3d = new Studio3D(this);
 
   st = new EditorState();
@@ -220,6 +224,7 @@ export class FloorplanStudioEditor extends LitElement {
     this.haListLoading = false;
     this.haListErr = "";
     this.open3d = false;
+    this.roofPreview = true;
   }
 
   /** What Home Assistant has (floors, areas, entities), set by the host. With it the name fields are dropdowns and linked names are refreshed once, without an undo step. */
@@ -506,6 +511,8 @@ export class FloorplanStudioEditor extends LitElement {
     /* S58.1: 3D view replaces the canvas; toggle back to 2D via the same top button */
     .canvas.in3d>svg,.canvas.in3d>.zoom{display:none}
     .pane3d{width:100%;height:100%;position:relative;overflow:hidden;background:var(--fp-bg)}
+    .pane3d.mini3d{position:absolute;right:12px;bottom:38px;width:320px;height:210px;border:1px solid var(--fp-idle);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.35);z-index:8}
+    .pane3d.mini3d .stage3d,.pane3d.mini3d .ov3d{inset:0;height:100%}
     .stage3d{position:absolute;inset:0 0 24px 0}
     .ov3d{position:absolute;inset:0 0 24px 0;width:100%;height:calc(100% - 24px);pointer-events:none;overflow:hidden;cursor:default}
     .ov3d .w3d{fill:none;stroke:var(--fp-window);stroke-width:1.75;pointer-events:none}
@@ -732,7 +739,7 @@ export class FloorplanStudioEditor extends LitElement {
   rotateItem = (on: "furniture" | "unlinked", i: number, rot: number, phase: "live" | "commit") => rotateItem(this, on, i, rot, phase); // editor-changes.ts
   scaleTexture = (on: "rooms" | "stairs" | "furniture", i: number, scale: number, phase: "live" | "commit") => scaleTexture(this, on, i, scale, phase); // editor-changes.ts
   ctx(): PanelCtx {
-    return { st: this.st, tempUnit: this.tempUnit, commit: this.commit, attachEntity: this.attachEntity, attachToRoom: this.attachToRoom, paint: (on, i, p) => { if (this.st.paint(on, i, p)) this.changed(); else this.refused(); }, edited: (ok) => { if (ok) this.changed(); else this.refused(); }, rotateTexture: this.rotateTexture, rotateItem: this.rotateItem, scaleTexture: this.scaleTexture, select: this.select, say: (m) => { this.status = m; this.requestUpdate(); }, refresh: () => this.requestUpdate(), help: () => { if (!this.st.helpOpen) this.toggleHelp(); }, areaDiff: (i) => { const a = areaDiff(this, i); return a ? { name: a.name } : null; }, moveArea: (i) => void offerAreaMove(this, i, true), createArea: this.writer && this.st.ha ? (i) => void createArea(this, i) : undefined, drawArea: (a) => { startDraw(this, "room", "wall", a); if (this.draw) this.status = `Drawing a room for ${a.name}. ${DRAW_HINT}`; }, placeArea: (i) => openPlace(this, i), designScene: (i, id) => openScene(this, i, id), makeLight: this.writer && this.st.ha ? (i) => void makeLight(this, i) : undefined, createGroup: this.writer && this.st.ha ? (is, kind, name) => void createGroup(this, is, kind, name) : undefined, controlsAutomation: this.writer ? (i, targets) => void controlsAutomation(this, i, targets) : undefined, scheduleAutomation: this.writer ? (i, on, off) => void scheduleAutomation(this, i, on, off) : undefined, linkMotion: this.writer && this.st.ha ? (i, motionEntity, minutes) => void motionAutomation(this, motionEntity, this.st.f.devices[i].entity, minutes, i) : undefined, moreInfo: (id) => moreInfo(this, id), runScene: this.writer ? (id) => void runScene(this, id) : undefined, addToArea: this.writer ? (i, id) => void addToArea(this, i, id) : undefined, floors: { rename: (k, t) => renameFloor(this, k, t), move: (k, d) => moveFloor(this, k, d), remove: (k) => deleteFloor(this, k) } };
+    return { st: this.st, tempUnit: this.tempUnit, commit: this.commit, attachEntity: this.attachEntity, attachToRoom: this.attachToRoom, paint: (on, i, p) => { if (this.st.paint(on, i, p)) this.changed(); else this.refused(); }, edited: (ok) => { if (ok) this.changed(); else this.refused(); }, rotateTexture: this.rotateTexture, rotateItem: this.rotateItem, scaleTexture: this.scaleTexture, select: this.select, say: (m) => { this.status = m; this.requestUpdate(); }, refresh: () => this.requestUpdate(), help: () => { if (!this.st.helpOpen) this.toggleHelp(); }, areaDiff: (i) => { const a = areaDiff(this, i); return a ? { name: a.name } : null; }, moveArea: (i) => void offerAreaMove(this, i, true), createArea: this.writer && this.st.ha ? (i) => void createArea(this, i) : undefined, drawArea: (a) => { startDraw(this, "room", "wall", a); if (this.draw) this.status = `Drawing a room for ${a.name}. ${DRAW_HINT}`; }, drawRoofLine: (k) => { startDraw(this, k); if (this.draw) this.status = k === "ridge" ? "Click points for roof spine (ridge), double-click or Enter to finish." : "Click spine point and outer roof corner for hip line."; }, roofPreview: this.roofPreview, toggleRoofPreview: () => { this.roofPreview = !this.roofPreview; this.requestUpdate(); }, placeArea: (i) => openPlace(this, i), designScene: (i, id) => openScene(this, i, id), makeLight: this.writer && this.st.ha ? (i) => void makeLight(this, i) : undefined, createGroup: this.writer && this.st.ha ? (is, kind, name) => void createGroup(this, is, kind, name) : undefined, controlsAutomation: this.writer ? (i, targets) => void controlsAutomation(this, i, targets) : undefined, scheduleAutomation: this.writer ? (i, on, off) => void scheduleAutomation(this, i, on, off) : undefined, linkMotion: this.writer && this.st.ha ? (i, motionEntity, minutes) => void motionAutomation(this, motionEntity, this.st.f.devices[i].entity, minutes, i) : undefined, moreInfo: (id) => moreInfo(this, id), runScene: this.writer ? (id) => void runScene(this, id) : undefined, addToArea: this.writer ? (i, id) => void addToArea(this, i, id) : undefined, floors: { rename: (k, t) => renameFloor(this, k, t), move: (k, d) => moveFloor(this, k, d), remove: (k) => deleteFloor(this, k) } };
   }
 
   // ---- pointer -------------------------------------------------------------
@@ -1054,13 +1061,18 @@ export class FloorplanStudioEditor extends LitElement {
             <button class="btn" id="vrotr" title="Rotate view right" aria-label="Rotate view right" @click=${() => turnBy(this, ROTATION_STEP)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d=${UI_ICONS.rotateRight} fill="currentColor"/></svg></button>
           </div>
           ${toolPaletteView(this)}
-          ${this.open3d ? html`
-            <div class="pane3d" id="pane3d" @contextmenu=${(e: MouseEvent) => { e.preventDefault(); this.studio3d.openCtxAt(e.clientX, e.clientY); }}>
+          ${this.any3d ? html`
+            <div class=${`pane3d${this.showMini3d ? " mini3d" : ""}`} id="pane3d" @contextmenu=${(e: MouseEvent) => { e.preventDefault(); this.studio3d.openCtxAt(e.clientX, e.clientY); }}>
               <div class="stage3d" id="stage3d"></div>
               <svg class="ov3d" id="ov3d" aria-hidden="true"></svg>
               <div class="bar3d">
-                <button class="btn" id="walls3d" title="Cycle 3D walls: Cut / Low / Full" @click=${() => this.studio3d.cycleWalls()}>Walls: ${this.studio3d.walls}</button>
-                <button class="btn" id="reset3d" title="Reset 3D camera" @click=${() => this.studio3d.resetCamera()}>Reset</button>
+                ${this.showMini3d ? html`
+                  <button class="btn" id="expand3d" title="Open full 3D view" @click=${() => { this.open3d = true; }}>Full 3D</button>
+                  <button class="btn" id="hide3d" title="Hide 3D roof preview" @click=${() => { this.roofPreview = false; }}>Hide</button>
+                ` : html`
+                  <button class="btn" id="walls3d" title="Cycle 3D walls: Cut / Low / Full" @click=${() => this.studio3d.cycleWalls()}>Walls: ${this.studio3d.walls}</button>
+                  <button class="btn" id="reset3d" title="Reset 3D camera" @click=${() => this.studio3d.resetCamera()}>Reset</button>
+                `}
               </div>
               ${!this.studio3d.view && (this.studio3d.error || this.studio3d.loading) ? html`<div class="err3d" id="err3d">${this.studio3d.error || "Loading 3D preview…"}</div>` : nothing}
             </div>
