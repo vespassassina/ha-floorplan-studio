@@ -2,6 +2,13 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-11-29: Freehand roof spine/hip planar graph, always-on 3D roof preview, Clear all, and attic roof toggle (S104)
+
+1. Extended `RoofSpec` (`src/core/schema.ts`) with `ridgeHeight` (`20..500 cm`), `ridges` (`{ a, b, h? }[]`), `hips` (`{ a, b }[]`), and `showCover` (boolean, default `true`).
+2. Added `src/core/roof-graph.ts` (`buildRoofFaces`) implementing planar half-edge face extraction from perimeter + drawn spine/ridge lines + hip/corner lines (excluding flat areas), plus `{ type: "face", pts }` 3D solid support in `src/core/scene-build.ts`, `src/card/three/mesh.ts` (`faceTriangles`), and `src/card/three/view3d.ts`.
+3. Added always-on docked live 3D roof preview (`roofPreview = true` by default on roof floors, with `3D preview: On/Off` and `Hide`/`Full 3D` controls), **Clear all**, **Show roof covering in 3D** (for attic/storage rooms with lights/sensors), **Spine height (cm)**, and **Draw spine (ridge)** / **Draw hip / corner** tools in Studio (`src/editor/editor-app.ts`, `editor-3d.ts`, `panels.ts`, `draw.ts`, `editor-draw.ts`).
+4. Raised `CARD_GROWTH_LIMIT` in `tests/card/size-budget.spec.ts` from `56220` (`<= 147,000` gz) to `58220` (`<= 149,000` gz; measured `147,944` gz) to cover `roof-graph.ts` and 2D roof spine/hip rendering.
+
 ## 2026-11-28: Dreame vacuum live position & cleaning trail via 2-point calibration (S103)
 
 1. Added `VacuumMapCal` (`Device.vacuumMap` in `src/core/schema.ts`, validated by `vacuumMapProblem`) and `src/core/vacuum-map.ts` (`parseMapPt`, `projectVacuumPt`, `vacuumLiveAt`) supporting `camera.*_map` attributes (`vacuum_position`, `charger_position`, `path`, `map_id`/`map_name`), 2-point similarity calibration (scale + rotation + translation), zero-config dock fallback, multi-floor map filtering, and uniform trail decimation capped at `200` points.

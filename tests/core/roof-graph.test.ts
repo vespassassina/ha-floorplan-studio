@@ -1,0 +1,98 @@
+import { describe, it, expect } from "vitest";
+import { buildRoofFaces } from "../../src/core/roof-graph";
+import { buildScene } from "../../src/core/scene";
+import { renderFloor } from "../../src/core/render";
+import { faceTriangles } from "../../src/card/three/mesh";
+import { applyShape } from "../../src/editor/draw";
+import { validate, type Floor, type Layout, type Pt } from "../../src/core/schema";
+
+const rect = (x: number, y: number, w: number, h: number): Pt[] => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+
+describe("S104: planar roof graph (spine ridges + hips), attic toggle, and 3D face mesh", () => {
+  it("extracts exact 3D sloped pyramid & side faces from a perimeter + L-ridge + hip corner lines, skipping flat sections", () => {
+    const outline = rect(0, 0, 1000, 800);
+    // Simple hip roof: central ridge from (250,400) to (750,400) with 4 hip lines to the 4 corners -> 4 faces (2 triangles, 2 trapezoids)
+    const ridges = [{ a: [250, 400] as Pt, b: [750, 400] as Pt }];
+    const hips = [
+      { a: [250, 400] as Pt, b: [0, 0] as Pt },
+      { a: [250, 400] as Pt, b: [0, 800] as Pt },
+      { a: [750, 400] as Pt, b: [1000, 0] as Pt },
+      { a: [750, 400] as Pt, b: [1000, 800] as Pt },
+    ];
+    const faces = buildRoofFaces(outline, ridges, hips, 40, 180);
+    expect(faces).toHaveLength(4);
+    for (const fc of faces) {
+      const zs = fc.pts.map((p) => p[2]);
+      expect(Math.min(...zs)).toBe(40);
+      expect(Math.max(...zs)).toBe(220);
+      const tris = { position: [] as number[], normal: [] as number[] };
+      expect(faceTriangles(fc.pts, tris)).toBe(true);
+      expect(tris.position.length).toBeGreaterThanOrEqual(18); // double-sided
+    }
+
+    // Flat section excludes any face whose centroid falls inside it
+    const withFlat = buildRoofFaces(outline, ridges, hips, 40, 180, [rect(0, 400, 1000, 400)]);
+    expect(withFlat.length).toBeLessThan(4);
+  });
+
+  it("builds 3D face solids when roof.ridges is present and hides the shell when showCover is false", () => {
+    const floor: Floor = {
+      title: "Roof",
+      outline: rect(0, 0, 1000, 800),
+      owk: ["none", "none", "none", "none"],
+      roof: {
+        shape: "hip",
+        wallHeight: 30,
+        ridgeHeight: 200,
+        color: "#7a4a38",
+        ridges: [{ a: [250, 400], b: [750, 400] }],
+        hips: [
+          { a: [250, 400], b: [0, 0] },
+          { a: [250, 400], b: [0, 800] },
+          { a: [750, 400], b: [1000, 0] },
+          { a: [750, 400], b: [1000, 800] },
+        ],
+      },
+      rooms: [
+        { id: "attic1", name: "Storage", area: "", kind: "room", pts: rect(200, 200, 600, 400), wk: ["wall", "wall", "wall", "wall"] },
+      ],
+      walls: [], stairs: [], doors: [], openings: [], extras: [], furniture: [],
+      devices: [{ id: "l1", type: "light", entity: "light.attic", label: "Attic light", x: 500, y: 400 }],
+      unlinked: [],
+    } as unknown as Floor;
+
+    // Validate schema
+    const layout: Layout = { version: 2, name: "Test", scale: 1, north: 0, floor: "roof", order: ["roof"], floors: { roof: floor } } as unknown as Layout;
+    const v = validate(layout);
+    expect(v.ok ? [] : v.errors).toEqual([]);
+
+    // Default showCover = true: roof face solids + ridge cap + attic light
+    const scOn = buildScene(floor);
+    expect(scOn.solids.filter((s) => s.shape.type === "face")).toHaveLength(4);
+    expect(scOn.solids.some((s) => s.id === "roof:spine:0")).toBe(true);
+    expect(scOn.solids.some((s) => s.kind === "device" && s.ref.entity === "light.attic")).toBe(true);
+
+    // 2D render draws graph surface + spine/hips
+    const svgOn = renderFloor(floor, { scale: 1 });
+    expect(svgOn).toContain('data-roof="graph"');
+
+    // showCover = false: hides roof shell so attic storage room & light are open in 3D
+    const openFloor: Floor = { ...floor, roof: { ...floor.roof!, showCover: false } };
+    const scOff = buildScene(openFloor);
+    expect(scOff.solids.filter((s) => s.shape.type === "face")).toHaveLength(0);
+    expect(scOff.solids.some((s) => s.kind === "wall")).toBe(true);
+    expect(scOff.solids.some((s) => s.kind === "device" && s.ref.entity === "light.attic")).toBe(true);
+  });
+
+  it("supports drawing spine (ridge) and hip lines via applyShape", () => {
+    const base: Floor = {
+      title: "Roof", outline: rect(0, 0, 800, 600), owk: ["none", "none", "none", "none"],
+      roof: { shape: "hip", ridgeHeight: 180 },
+      rooms: [], walls: [], stairs: [], doors: [], openings: [], extras: [], furniture: [], devices: [], unlinked: [],
+    } as unknown as Floor;
+    const r1 = applyShape(base, "roof", { kind: "ridge", wall: "wall", pts: [[200, 200], [600, 200], [600, 450]] });
+    expect(r1.floor.roof?.ridges).toHaveLength(2);
+    const r2 = applyShape(r1.floor, "roof", { kind: "hip", wall: "wall", pts: [[200, 200], [0, 0]] });
+    expect(r2.floor.roof?.hips).toHaveLength(1);
+  });
+});

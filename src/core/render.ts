@@ -1176,19 +1176,28 @@ export function renderFloor(f: Floor, o: RenderOpts): string {
   const ringArea = (p: Pt[]) => Math.abs(p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2;
   const rings = f.rooms.map(ring), areas = rings.map((p) => (p ? ringArea(p) : 0));
   const roofRidges: string[] = [];
-  if (f.roof && f.outline.length >= 3) {
+  if (f.roof && f.roof.showCover !== false && f.outline.length >= 3) {
     const rf = f.roof;
-    const drawWing = (poly: Pt[], wingRoof?: Floor["rooms"][number]["roof"]) => {
-      const g = wingRoofGeometry(poly, wingRoof, rf);
-      const colHex = typeof wingRoof?.color === "string" && COLOR.test(wingRoof.color) ? wingRoof.color : typeof rf.color === "string" && COLOR.test(rf.color) ? rf.color : "";
-      const col = colHex ? ` style="fill:${colHex}"` : "";
-      const segs = [...g.ridges, ...g.hips].map(([a, b]) => `M${num(a[0])} ${num(a[1])}L${num(b[0])} ${num(b[1])}`).join("");
-      out.push(`<polygon class="roof-surf" data-roof="${esc(g.shape)}"${col} points="${pts(poly)}"/>`);
-      if (segs) roofRidges.push(`<path class="roof-ridge" d="${segs}"/>`);
-    };
-    const wings = f.rooms.filter((r, idx) => rings[idx] && (r.roof || r.kind === "room" || r.kind === "structure"));
-    if (wings.length) wings.forEach((r) => drawWing(r.pts, r.roof));
-    else drawWing(f.outline);
+    if (Array.isArray(rf.ridges) && rf.ridges.length > 0) {
+      const col = typeof rf.color === "string" && COLOR.test(rf.color) ? ` style="fill:${rf.color}"` : "";
+      out.push(`<polygon class="roof-surf" data-roof="graph"${col} points="${pts(f.outline)}"/>`);
+      const rPath = rf.ridges.map((s) => `M${num(s.a[0])} ${num(s.a[1])}L${num(s.b[0])} ${num(s.b[1])}`).join("");
+      const hPath = (rf.hips ?? []).map((s) => `M${num(s.a[0])} ${num(s.a[1])}L${num(s.b[0])} ${num(s.b[1])}`).join("");
+      if (hPath) roofRidges.push(`<path class="roof-ridge" d="${hPath}"/>`);
+      if (rPath) roofRidges.push(`<path class="roof-ridge" style="stroke:var(--fp-warn);stroke-width:3;stroke-opacity:.9" d="${rPath}"/>`);
+    } else {
+      const drawWing = (poly: Pt[], wingRoof?: Floor["rooms"][number]["roof"]) => {
+        const g = wingRoofGeometry(poly, wingRoof, rf);
+        const colHex = typeof wingRoof?.color === "string" && COLOR.test(wingRoof.color) ? wingRoof.color : typeof rf.color === "string" && COLOR.test(rf.color) ? rf.color : "";
+        const col = colHex ? ` style="fill:${colHex}"` : "";
+        const segs = [...g.ridges, ...g.hips].map(([a, b]) => `M${num(a[0])} ${num(a[1])}L${num(b[0])} ${num(b[1])}`).join("");
+        out.push(`<polygon class="roof-surf" data-roof="${esc(g.shape)}"${col} points="${pts(poly)}"/>`);
+        if (segs) roofRidges.push(`<path class="roof-ridge" d="${segs}"/>`);
+      };
+      const wings = f.rooms.filter((r, idx) => rings[idx] && (r.roof || r.kind === "room" || r.kind === "structure"));
+      if (wings.length) wings.forEach((r) => drawWing(r.pts, r.roof));
+      else drawWing(f.outline);
+    }
   }
   const depth = rings.map((p, i) => (p ? rings.reduce((n, q, j) => n + +(j !== i && !!q && areas[j] > areas[i] && p.every((v) => inside(v, q))), 0) : 0));
   [...f.rooms.keys()].sort((a, b) => +(f.rooms[a].kind === "zone") - +(f.rooms[b].kind === "zone") || depth[a] - depth[b]).forEach((i) => {

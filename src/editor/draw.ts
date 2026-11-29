@@ -8,15 +8,15 @@ import { newId, slug, type Sel } from "./state";
 // function that turns the finished shape into a new floor. The editor only
 // feeds it snapped points and draws what it reports.
 
-export type DrawKind = "room" | "zone" | "water" | "outline" | "wall" | "opening" | "extra" | "worktop";
+export type DrawKind = "room" | "zone" | "water" | "outline" | "wall" | "opening" | "extra" | "worktop" | "ridge" | "hip";
 /** S4.2: the HA area a room or zone is drawn for, from "Areas not on the plan". */
 export interface AreaPreset { id: string; name: string }
 export interface Shape { kind: DrawKind; wall: WallKind; pts: Pt[]; area?: AreaPreset }
 export type ClickResult = "add" | "ignore" | "finish";
 
 const POLYGONS: readonly DrawKind[] = ["room", "zone", "water", "outline", "worktop"];
-/** A single segment: the second click finishes it. Walls chain instead. */
-const SEGMENTS: readonly DrawKind[] = ["opening", "extra"];
+/** A single segment: the second click finishes it. Walls and roof ridges chain instead. */
+const SEGMENTS: readonly DrawKind[] = ["opening", "extra", "hip"];
 const MAX_TYPED_CM = 10000;
 const MAX_TYPED_CHARS = 8;
 const SAME = 1; // cm: a click this close to the last point is the second click of a double-click
@@ -168,6 +168,18 @@ export function applyShape(f: Floor, floor: string, s: Shape): { floor: Floor; s
       const h = kind === "zone" ? g : loop.pts.reduce((x, p) => stitch(x, p), g);
       return { floor: h, sel, note };
     }
+  } else if (s.kind === "ridge") {
+    g.roof = g.roof ?? { shape: "hip", ridgeHeight: 180, wallHeight: 0 };
+    const list = g.roof.ridges ? [...g.roof.ridges] : [];
+    for (let i = 1; i < pts.length; i++) list.push({ a: pts[i - 1], b: [pts[i][0], pts[i][1]] });
+    g.roof.ridges = list;
+    return { floor: g, sel: null, note: `Added ${pts.length - 1} ridge line${pts.length > 2 ? "s" : ""}` };
+  } else if (s.kind === "hip") {
+    g.roof = g.roof ?? { shape: "hip", ridgeHeight: 180, wallHeight: 0 };
+    const list = g.roof.hips ? [...g.roof.hips] : [];
+    list.push({ a: pts[0], b: pts[1] });
+    g.roof.hips = list;
+    return { floor: g, sel: null, note: "Added roof hip / corner line" };
   } else if (s.kind === "opening") {
     g.openings.push({ id: newId(g, floor, "opening"), a: pts[0], b: pts[1] });
     sel = { t: "opening", i: g.openings.length - 1 };

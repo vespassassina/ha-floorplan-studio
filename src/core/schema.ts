@@ -284,8 +284,25 @@ export interface Trace { src: string; x: number; y: number; w: number; rot: numb
  *  and Unlinked; `height` and `sill` on a Door or Opening (a window defaults to 120 high from 90, a slit window to 60 high, its head 40 under the ceiling of its wall); `z` on a Device is its mount height. `offset` (S27.2, cm, x right and y down) is where the floor sits in the house: a point's place in the house is its stored point plus the offset. Stored coordinates never change; absent means [0, 0], and writers delete the key at [0, 0]. `rotation` (S29.1, degrees, clockwise on screen with y pointing down, from -180 to 180) turns the floor about its stored origin [0, 0] before the offset: a stored point p sits in the house at R(rotation) · p + offset. Absent means 0, and writers delete the key at 0. */
 export const ROOF_SHAPES = ["gable", "hip", "shed", "flat"] as const;
 export type RoofShape = (typeof ROOF_SHAPES)[number];
-/** S92: optional roof floor definition. When present, the floor renders a roof surface with shape/ridge/pitch/overhang in 2D and 3D; terrace rooms drawn on top become flat roof sections. */
-export interface RoofSpec { shape: RoofShape; pitch?: number; ridge?: 0 | 90; color?: string; overhang?: number; /** S95: optional knee-wall height under the roof eaves in cm (0..250, default 0 = no wall). */ wallHeight?: number }
+export interface RoofRidge { a: Pt; b: Pt; /** Optional per-spine ridge height above eaves in cm (20..500). */ h?: number }
+/** S92 / S95 / S104: optional roof floor definition. Supports auto shape, per-wing Room.roof, and freehand ridge/hip planar graph. */
+export interface RoofSpec {
+  shape: RoofShape;
+  pitch?: number;
+  ridge?: 0 | 90;
+  color?: string;
+  overhang?: number;
+  /** S95: optional knee-wall height under the roof eaves in cm (0..250, default 0 = no wall). */
+  wallHeight?: number;
+  /** S104: explicit spine/ridge height above eaves in cm (20..500, default 180). */
+  ridgeHeight?: number;
+  /** S104: freehand spine/ridge line segments. */
+  ridges?: RoofRidge[];
+  /** S104: freehand hip/valley/corner line segments connecting ridge to outer corners. */
+  hips?: { a: Pt; b: Pt }[];
+  /** S104: whether the 3D roof shell covers the floor (default true; false exposes attic/storage rooms). */
+  showCover?: boolean;
+}
 
 export interface Floor {
   ha?: string; height?: number; slab?: number; offset?: [number, number]; rotation?: number; roof?: RoofSpec; title: string; outline: Pt[]; owk?: EdgeKind[]; /** B53.9: a colour per outline edge, parallel to `owk`; null is the layout's or the theme's. */ owc?: (string | null)[]; rooms: Room[]; walls: Wall[]; stairs: Stairs[]; doors: Door[];
@@ -541,6 +558,16 @@ export function validate(x: unknown): { ok: true; layout: Layout } | { ok: false
         if (rf.color !== undefined && !(typeof rf.color === "string" && /^#[0-9a-fA-F]{6}$/.test(rf.color))) errors.push(`${at} roof.color must be #rrggbb`);
         if (rf.overhang !== undefined && !(fin(rf.overhang) && rf.overhang >= 0 && rf.overhang <= 150)) errors.push(`${at} roof.overhang must be 0..150`);
         if (rf.wallHeight !== undefined && !(fin(rf.wallHeight) && rf.wallHeight >= 0 && rf.wallHeight <= 250)) errors.push(`${at} roof.wallHeight must be 0..250`);
+        if (rf.ridgeHeight !== undefined && !(fin(rf.ridgeHeight) && rf.ridgeHeight >= 20 && rf.ridgeHeight <= 500)) errors.push(`${at} roof.ridgeHeight must be 20..500`);
+        if (rf.showCover !== undefined && typeof rf.showCover !== "boolean") errors.push(`${at} roof.showCover must be true or false`);
+        if (rf.ridges !== undefined) {
+          if (!Array.isArray(rf.ridges) || rf.ridges.length > 100) errors.push(`${at} roof.ridges must be an array of at most 100 segments`);
+          else if (!rf.ridges.every((s) => isObj(s) && isPt(s.a) && isPt(s.b) && (s.h === undefined || (fin(s.h) && s.h >= 20 && s.h <= 500)))) errors.push(`${at} roof.ridges entries need a, b points and optional h (20..500)`);
+        }
+        if (rf.hips !== undefined) {
+          if (!Array.isArray(rf.hips) || rf.hips.length > 200) errors.push(`${at} roof.hips must be an array of at most 200 segments`);
+          else if (!rf.hips.every((s) => isObj(s) && isPt(s.a) && isPt(s.b))) errors.push(`${at} roof.hips entries need a, b points`);
+        }
       }
     }
     if (farCoordinate(f)) errors.push(`${at} a coordinate lies further than ${COORD_LIMIT} cm (100 km) from the origin; keep every point within +-${COORD_LIMIT} cm`);
