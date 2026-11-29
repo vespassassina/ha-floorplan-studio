@@ -5,6 +5,7 @@ import { renderFloor } from "../../src/core/render";
 import { faceTriangles } from "../../src/card/three/mesh";
 import { applyShape } from "../../src/editor/draw";
 import { validate, type Floor, type Layout, type Pt } from "../../src/core/schema";
+import { migrate } from "../../src/core/migrate";
 
 const rect = (x: number, y: number, w: number, h: number): Pt[] => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
 
@@ -94,5 +95,24 @@ describe("S104: planar roof graph (spine ridges + hips), attic toggle, and 3D fa
     expect(r1.floor.roof?.ridges).toHaveLength(2);
     const r2 = applyShape(r1.floor, "roof", { kind: "hip", wall: "wall", pts: [[200, 200], [0, 0]] });
     expect(r2.floor.roof?.hips).toHaveLength(1);
+  });
+
+  it("drops mismatched owc on migrate so a roof floor whose outline changed still validates", () => {
+    const broken = {
+      version: 2, name: "Test", scale: 1, north: 0, floor: "roof", order: ["roof"],
+      floors: {
+        roof: {
+          title: "Roof",
+          outline: [[0, 0], [500, 0], [500, 300], [800, 300], [800, 600], [0, 600]],
+          owc: ["#ffffff", null, null, null], // wrong length (4 vs 6)
+          roof: { shape: "hip" },
+          rooms: [], walls: [], stairs: [], doors: [], openings: [], extras: [], furniture: [], devices: [], unlinked: [],
+        },
+      },
+    };
+    const migrated = migrate(broken);
+    expect(migrated.floors.roof.owc).toBeUndefined();
+    const v = validate(migrated);
+    expect(v.ok ? [] : v.errors).toEqual([]);
   });
 });

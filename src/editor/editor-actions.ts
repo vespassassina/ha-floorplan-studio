@@ -138,6 +138,7 @@ export function addRoofFloor(ed: FloorplanStudioEditor, overhang = 40) {
         return [Math.round(x + (dx / d) * overhang), Math.round(y + (dy / d) * overhang)];
       });
       f.owk = f.outline.map(() => "none");
+      delete f.owc;
     }
   });
   ed.st.setGhostFloor(true);
