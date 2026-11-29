@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.64.0 - 2026-11-29
+
+Per-wing editable roofs, auto-seated roof fixtures, 3D hazard warnings & live solar kW badges, Dreame vacuum live position & cleaning trail, and demo home roof floor (Sprints 100–103):
+
+- **3D hazard warnings & live solar production (S100):** Wired `roomHazards` into 3D room overlays (yellow air-quality and bigger red smoke warning badges) and added live HA solar production overlay (`W` / `kW` readout and highlight in 2D, floating `⚡` production badge in 3D) on linked `solar-panel` roof fixtures.
+- **Per-wing editable roofs & auto-seated roof fixtures (S101):** Added per-wing `Room.roof` (`flat`, `gable`, `hip`, `shed`, pitch, explicit height, ridge direction, tile colour, wall height, and editable `topPts`), a Studio **Roof wing** panel with draggable amber ridge handles (`data-rh`), crisp 3D ridge caps on sloped wings, and automatic slope elevation (`roofElevationAt`) for `skylight`, `solar-panel`, `chimney`, and `roof-vent` fixtures.
+- **Demo home roof floor & README 3D roof shot (S102):** Added a 4th `roof` level to `demo/home.json` (hip north wing, gable west wing, flat roof terrace, live solar panels, skylight, chimney, roof vent) and added `docs/img/card-roof-3d.png` to `README.md`.
+- **Dreame vacuum live position & cleaning trail (S103):** Added `Device.vacuumMap` (`camera.*_map`, optional `mapId` for multi-floor filtering, `showTrail`, and 2-point similarity calibration with `charger_position` dock fallback), live vacuum movement + dashed `.vac-trail` polyline in 2D, live 3D position, and a Studio **Vacuum map (Dreame)** calibration panel.
+
 ## 0.63.0 - 2026-11-28
 
 Air quality & smoke sensors, smooth lofted multi-wing roofs, Align to floor above, unclipped smooth street light spill, 4-quadrant room badges, and upgraded demo home & README (Sprints 94–99):
