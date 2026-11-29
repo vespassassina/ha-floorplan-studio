@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildRoofFaces } from "../../src/core/roof-graph";
+import { addHipPoint, addRidgePoint, buildRoofFaces, removeHipPoint, removeRidgePoint, resolvedRoofLines, seedDefaultRoofGraph } from "../../src/core/roof-graph";
 import { buildScene } from "../../src/core/scene";
 import { renderFloor } from "../../src/core/render";
 import { faceTriangles } from "../../src/card/three/mesh";
@@ -114,5 +114,49 @@ describe("S104: planar roof graph (spine ridges + hips), attic toggle, and 3D fa
     expect(migrated.floors.roof.owc).toBeUndefined();
     const v = validate(migrated);
     expect(v.ok ? [] : v.errors).toEqual([]);
+  });
+
+  it("S106: seeds 2 red ridge + 4 orange hip points and builds exact 6-face L-shaped roof via addRidgePoint/addHipPoint", () => {
+    // 1. Default 4-sided rectangular hip roof seed
+    const box = rect(0, 0, 1000, 600);
+    const seed = seedDefaultRoofGraph(box);
+    expect(seed.ridgePts).toHaveLength(2);
+    expect(seed.ridgeEdges).toEqual([[0, 1]]);
+    expect(seed.hipPts).toHaveLength(4);
+    const seedLines = resolvedRoofLines({ shape: "hip", ...seed });
+    expect(seedLines.ridges).toHaveLength(1);
+    expect(seedLines.hips).toHaveLength(4);
+    expect(buildRoofFaces(box, seedLines.ridges, seedLines.hips, 0, 180, [], seedLines.ridgePts)).toHaveLength(4);
+
+    // 2. L-shaped roof with L-shaped ridge + 6 corner hip points (including inner valley corner)
+    const lOutline: Pt[] = [[0, 0], [1000, 0], [1000, 400], [400, 400], [400, 1000], [0, 1000]];
+    const rf: NonNullable<Floor["roof"]> = { shape: "hip", ridgeHeight: 200, wallHeight: 0 };
+    addRidgePoint(rf, [200, 200]); // R0 (L corner)
+    addRidgePoint(rf, [800, 200]); // R1 (connects to R0)
+    addRidgePoint(rf, [200, 800]); // R2 (nearest is R0 -> forms L-shaped ridge!)
+    expect(rf.ridgeEdges).toEqual([[0, 1], [0, 2]]);
+    for (const c of lOutline) addHipPoint(rf, lOutline, c);
+    expect(rf.hipPts).toHaveLength(6);
+
+    const floor: Floor = {
+      title: "L-Roof", outline: lOutline, owk: lOutline.map(() => "none"), roof: rf,
+      rooms: [], walls: [], stairs: [], doors: [], openings: [], extras: [], furniture: [], devices: [], unlinked: [],
+    } as unknown as Floor;
+    const layout: Layout = { version: 2, name: "L-Roof", scale: 1, north: 0, floor: "roof", order: ["roof"], floors: { roof: floor } } as unknown as Layout;
+    const vr = validate(layout);
+    expect(vr.ok ? [] : vr.errors).toEqual([]);
+
+    const sc = buildScene(floor);
+    expect(sc.solids.filter((s) => s.shape.type === "face")).toHaveLength(6);
+    const svg = renderFloor(floor, { scale: 1 });
+    expect(svg).toContain("#e05252"); // thicker red ridge
+    expect(svg).toContain("#f59e0b"); // orange hips
+
+    // 3. Remove points cleanly re-indexes edges
+    removeRidgePoint(rf, 1);
+    expect(rf.ridgePts).toHaveLength(2);
+    expect(rf.ridgeEdges).toEqual([[0, 1]]);
+    removeHipPoint(rf, 0);
+    expect(rf.hipPts).toHaveLength(5);
   });
 });

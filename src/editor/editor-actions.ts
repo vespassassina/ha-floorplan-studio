@@ -1,5 +1,5 @@
 import { stopDraw } from "./editor-draw";
-import { type DeviceType, type Pt, type WallColourKey, rotateAbout } from "../core";
+import { type DeviceType, type Pt, type WallColourKey, rotateAbout, seedDefaultRoofGraph } from "../core";
 import { applyLinks, linkScopeFor, linkSuggestions } from "./bulk";
 import { roomMiddle, spawnInView, spawnPoint } from "./ops";
 import { floorDone } from "./editor-ha";
@@ -139,6 +139,8 @@ export function addRoofFloor(ed: FloorplanStudioEditor, overhang = 40) {
       });
       f.owk = f.outline.map(() => "none");
       delete f.owc;
+      const g = seedDefaultRoofGraph(f.outline);
+      f.roof = { ...f.roof, ridgeHeight: 180, ...g };
     }
   });
   ed.st.setGhostFloor(true);

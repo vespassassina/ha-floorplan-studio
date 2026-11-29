@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-11-29: Interactive red ridge points & orange hip edge points for arbitrary roof shapes (S106)
+
+1. Extended `RoofSpec` (`src/core/schema.ts`) with `ridgePts?: Pt[]`, `ridgeEdges?: [number, number][]`, and `hipPts?: Pt[]` so users can shape any L/T/Y/multi-wing roof by placing and dragging red ridge points (auto-connecting to the nearest existing ridge point with a thicker red `#e05252` line) and orange hip edge points (snapped onto the roof outline border and auto-connecting to the nearest ridge point with an orange `#f59e0b` line).
+2. Default seeding (`seedDefaultRoofGraph` in `src/core/roof-graph.ts`) adds 2 red ridge points + 4 orange hip edge points automatically when creating/converting a roof floor or tracing a roof outline.
+3. Raised `FORM_CHUNK_LIMIT` in `tests/card/size-budget.spec.ts` from `30000` to `31000` gz (measured `30097` gz) to cover the new `RoofSpec` schema validation.
+
 ## 2026-11-29: Freehand roof spine/hip planar graph, always-on 3D roof preview, Clear all, and attic roof toggle (S104)
 
 1. Extended `RoofSpec` (`src/core/schema.ts`) with `ridgeHeight` (`20..500 cm`), `ridges` (`{ a, b, h? }[]`), `hips` (`{ a, b }[]`), and `showCover` (boolean, default `true`).

@@ -1,4 +1,4 @@
-import { dist, stitch, worktopPtsProblem, WORKTOP_MAX_PTS } from "../core";
+import { dist, seedDefaultRoofGraph, stitch, worktopPtsProblem, WORKTOP_MAX_PTS } from "../core";
 import { boxOf } from "../core/polygon";
 import type { EdgeKind, Floor, Pt, RoomKind, WallKind } from "../core";
 import { closedLoop, MAX_RING } from "./ops";
@@ -142,9 +142,13 @@ export function applyShape(f: Floor, floor: string, s: Shape): { floor: Floor; s
     // owk must track the outline point for point (Opus review): kept when the redraw has the same
     // point count as before (the old kinds still line up corner for corner), external otherwise, since
     // a reshaped outline has no way to know which old edge a new one corresponds to.
-    g.owk = g.owk && g.owk.length === pts.length ? g.owk : pts.map((): EdgeKind => "external");
+    g.owk = g.roof ? pts.map((): EdgeKind => "none") : g.owk && g.owk.length === pts.length ? g.owk : pts.map((): EdgeKind => "external");
     if (g.owc && g.owc.length !== pts.length) delete g.owc; // B53.9: colours follow like the kinds, or go
     g.outline = pts;
+    if (g.roof && !(g.roof.ridgePts?.length || g.roof.ridges?.length)) {
+      const seed = seedDefaultRoofGraph(pts);
+      g.roof = { ...g.roof, ...seed };
+    }
     sel = { t: "edge", poly: "o", i: 0 };
   } else if (s.kind === "room" || s.kind === "zone" || s.kind === "water") {
     const name = s.area?.name ?? `New ${s.kind}`, dotted = s.kind !== "room";

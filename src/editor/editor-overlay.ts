@@ -113,6 +113,14 @@ export function planOverlay(ed: FloorplanStudioEditor, k: number): string {
       });
     }
   }
+  if (f.roof && f.roof.showCover !== false) {
+    (f.roof.hipPts ?? []).forEach((p, i) => {
+      o.push(`<circle class="h h-rhp" data-rhp="${i}" cx="${num(p[0])}" cy="${num(p[1])}" r="${num(6 * k)}" style="fill:#f59e0b;stroke:#fff;stroke-width:${num(1.5 * k)}"><title>Hip edge point ${i + 1} (drag along border, right-click to delete)</title></circle>`);
+    });
+    (f.roof.ridgePts ?? []).forEach((p, i) => {
+      o.push(`<circle class="h h-rrp" data-rrp="${i}" cx="${num(p[0])}" cy="${num(p[1])}" r="${num(6.5 * k)}" style="fill:#e05252;stroke:#fff;stroke-width:${num(1.5 * k)}"><title>Ridge point ${i + 1} (drag to move, right-click to delete)</title></circle>`);
+    });
+  }
   if (s?.t === "dev") {
     const dv = f.devices[s.i];
     if (dv?.type === "light" && dv.lamp && "x" in dv) {

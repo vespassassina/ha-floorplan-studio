@@ -3,7 +3,7 @@ import { live } from "./live-keep";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 import { repeat } from "lit/directives/repeat.js";
 import { DEVICE_TYPE_LABELS, DEFAULT_FLOOR_HEIGHT, drawsEffect, FX_MAX, FX_MIN, DEFAULT_SLAB, deviceZDefault, FURNITURE_HEIGHTS, FURNITURE_Z, UNLINKED_BASE, furnitureHeight, carSpec, carTop, unlinkedHeight, MAX_HEIGHT, ROOM_OWNS, UNLINKED_HEIGHTS, wallHeight, doorCeiling, doorSpan, entitiesForType, groupKind, inside, mainEntitiesByDevice, placedEntities, roomHaBox, typeForEntity, UI_ICONS } from "../core";
-import { worktopIndex, worktopPts, worktopTurn, STAIR_DIRECTIONS, STAIR_DIRECTION_LABELS, areaChoices, floorsAroundKey, resolveStairDirection, defaultRoofTop } from "../core";
+import { worktopIndex, worktopPts, worktopTurn, STAIR_DIRECTIONS, STAIR_DIRECTION_LABELS, areaChoices, floorsAroundKey, resolveStairDirection, defaultRoofTop, seedDefaultRoofGraph } from "../core";
 import { DOOR_KINDS, FLOOR_COLOURS, wallColourMap, wallEdgeKey, TEXTURES, FURNITURE_SYMBOLS, ROOM_KINDS, STAIR_SHAPES, WALL_KINDS, EDGE_KINDS, dist, edgeRooms, deleteEdge, onEdge, insertPoint, removePoint, rotatePoly, setEdgeKind, snapped, stairSteps } from "../core";
 import { BADGE_KINDS, CAR_MODELS, DEVICE_BODIES, ENERGY_KINDS, ENERGY_SHOWS, LAMP_BOUNDS, LAMP_KINDS, MAX_CAR_ATTACHED, MIN_MOISTURE, ROOF_SHAPES, ROOM_CORNERS, isEntityId, isLinkable, strictEntity, validate, type BadgeKind, type RoofShape } from "../core/schema";
 import { LAMP_DEFAULTS, bodyOf, furniturePaintable } from "../core";
@@ -90,6 +90,9 @@ export interface PanelCtx {
   /** S104: live 3D roof preview state (on by default on roof floors) and toggle. */
   roofPreview?: boolean;
   toggleRoofPreview?: () => void;
+  /** S106: click-to-add mode for red ridge points or orange hip edge points. */
+  roofAddMode?: "ridge" | "hip" | null;
+  setRoofAddMode?: (mode: "ridge" | "hip" | null) => void;
   /** S4.15: place the unplaced entities of room `roomIndex`'s HA area; S8.1: opens a popup to pick which. */
   placeArea(roomIndex: number): void;
   /** S17.3: opens the scene designer on scene `id` of room `roomIndex` (null: a new scene). */
@@ -417,17 +420,19 @@ function houseEnergyPanel(c: PanelCtx) {
 const ROOF_PRESETS: readonly [string, string][] = [["Terracotta", "#9c523b"], ["Slate", "#4a4e57"], ["Anthracite", "#2f3238"], ["Copper", "#5f7d6e"]];
 function roofFloorPanel(c: PanelCtx) {
   const rf = c.st.f.roof;
-  if (!rf) return html`<p>${button("froofOn", "Convert to roof floor", () => c.commit((f) => { f.stairs = []; f.owk = f.outline.map(() => "none"); delete f.owc; f.roof = { shape: "hip", pitch: 30, ridge: 0, overhang: 40, wallHeight: 0, ridgeHeight: 180, color: "#5a5d64" }; }))}</p>`;
+  if (!rf) return html`<p>${button("froofOn", "Convert to roof floor", () => c.commit((f) => { f.stairs = []; f.owk = f.outline.map(() => "none"); delete f.owc; const seed = seedDefaultRoofGraph(f.outline); f.roof = { shape: "hip", pitch: 30, ridge: 0, overhang: 40, wallHeight: 0, ridgeHeight: 180, color: "#5a5d64", ...seed }; }))}</p>`;
   const set = (patch: Partial<NonNullable<Floor["roof"]>>) => c.commit((f) => { if (f.roof) f.roof = { ...f.roof, ...patch }; });
-  const hasLines = (rf.ridges?.length ?? 0) > 0 || (rf.hips?.length ?? 0) > 0;
+  const rCount = rf.ridgePts?.length ?? 0, hCount = rf.hipPts?.length ?? 0;
+  const hasAny = rCount > 0 || hCount > 0 || (rf.ridges?.length ?? 0) > 0 || (rf.hips?.length ?? 0) > 0;
   return html`
     <div class="row">
       ${c.toggleRoofPreview ? button("froof3d", `3D preview: ${c.roofPreview !== false ? "On" : "Off"}`, () => c.toggleRoofPreview!()) : nothing}
       ${button("froofClear", "Clear all", () => {
+        c.setRoofAddMode?.(null);
         c.commit((f) => {
           f.outline = []; delete f.owk; delete f.owc;
           f.rooms = []; f.walls = []; f.doors = []; f.openings = []; f.extras = []; f.furniture = []; f.devices = []; f.unlinked = []; f.stairs = [];
-          if (f.roof) { delete f.roof.ridges; delete f.roof.hips; }
+          if (f.roof) { delete f.roof.ridges; delete f.roof.hips; delete f.roof.ridgePts; delete f.roof.ridgeEdges; delete f.roof.hipPts; }
         });
         c.say("Roof floor cleared. Trace the roof outline (Draw > Outline) to start.");
       }, "warn")}
@@ -438,12 +443,23 @@ function roofFloorPanel(c: PanelCtx) {
       <div>${number(c, "spine height (cm)", "froofRidgeH", rf.ridgeHeight ?? 180, (n) => set({ ridgeHeight: Math.max(20, Math.min(500, Math.round(n))) }))}</div>
       <div>${number(c, "wall under roof (cm)", "froofWallH", rf.wallHeight ?? 0, (n) => set({ wallHeight: Math.max(0, Math.min(250, Math.round(n))) }))}</div>
     </div>
-    ${c.drawRoofLine ? html`
+    ${c.setRoofAddMode ? html`
       <div class="row">
-        ${button("froofDrawRidge", "Draw spine (ridge)", () => c.drawRoofLine!("ridge"))}
-        ${button("froofDrawHip", "Draw hip / corner", () => c.drawRoofLine!("hip"))}
+        <button class="btn" id="froofAddRidge" aria-pressed=${String(c.roofAddMode === "ridge")} style=${c.roofAddMode === "ridge" ? "border-color:#e05252;color:#e05252;font-weight:600" : ""} @click=${() => c.setRoofAddMode!("ridge")}>+ Ridge point (red)</button>
+        <button class="btn" id="froofAddHip" aria-pressed=${String(c.roofAddMode === "hip")} style=${c.roofAddMode === "hip" ? "border-color:#f59e0b;color:#f59e0b;font-weight:600" : ""} @click=${() => c.setRoofAddMode!("hip")}>+ Hip point (orange)</button>
       </div>
-      ${hasLines ? html`<p class="hint fit">${rf.ridges?.length ?? 0} spine, ${rf.hips?.length ?? 0} hip lines · <button class="btn" id="froofClrLines" @click=${() => c.commit((f) => { if (f.roof) { delete f.roof.ridges; delete f.roof.hips; } })}>Clear lines</button></p>` : nothing}
+      <div class="row">
+        ${button("froofSeed", "Reset 4-sided hip", () => c.commit((f) => {
+          if (!f.roof || f.outline.length < 3) return;
+          const seed = seedDefaultRoofGraph(f.outline);
+          delete f.roof.ridges; delete f.roof.hips;
+          f.roof = { ...f.roof, ...seed };
+        }))}
+        ${hasAny ? button("froofClrLines", "Clear points", () => c.commit((f) => {
+          if (f.roof) { delete f.roof.ridges; delete f.roof.hips; delete f.roof.ridgePts; delete f.roof.ridgeEdges; delete f.roof.hipPts; }
+        })) : nothing}
+      </div>
+      ${hint(`${rCount} red ridge, ${hCount} orange hip points. Drag dots to shape, right-click a dot to delete.`)}
     ` : nothing}
     <label for="froofShape">default wing shape</label><select id="froofShape" .value=${live(rf.shape)} @change=${(e: Event) => set({ shape: val(e) as RoofShape })}>
       ${ROOF_SHAPES.map((s) => html`<option value=${s} ?selected=${s === rf.shape}>${s[0].toUpperCase() + s.slice(1)}</option>`)}
