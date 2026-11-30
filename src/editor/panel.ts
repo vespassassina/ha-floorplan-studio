@@ -342,14 +342,16 @@ export class FloorplanStudioPanel extends LitElement {
     const editor = guard([this.loadId], () => this.layout
       ? html`<floorplan-studio-editor dashboard-href="/" .layout=${this.layout} .demo=${demoLayout} .haDark=${dark} @save-request=${this.onSave}></floorplan-studio-editor>`
       : html`<floorplan-studio-editor dashboard-href="/" .demo=${demoLayout} .firstRun=${true} .haDark=${dark} @save-request=${this.onSave}></floorplan-studio-editor>`); // S37.1: nothing stored, so the editor offers its three first choices
-    return html`${this.bar()}${this.banner()}${this.draftBanner()}${this.conflictBanner()}${editor}`;
+    return html`${this.bar()}<div class="notices">${this.banner()}${this.draftBanner()}${this.conflictBanner()}</div>${editor}`;
   }
 
   static styles = css`
     :host { display: flex; flex-direction: column; font: 14px/1.4 system-ui, sans-serif; box-sizing: border-box; height: 100%; min-height: 100%; padding: 8px 12px; background: ${unsafeCSS(panelVar("background"))}; color: ${unsafeCSS(panelVar("text"))}; }
     floorplan-studio-editor { flex: 1 1 auto; min-height: 0; }
     .msg { padding: 24px; }
-    .update { margin: 0 0 8px; padding: 8px 12px; border-radius: 6px; background: ${unsafeCSS(panelVar("accent"))}; color: ${unsafeCSS(panelVar("accentText"))}; }
+    .notices { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; gap: 6px; max-width: min(680px, calc(100vw - 32px)); pointer-events: none; }
+    .notices:empty { display: none; }
+    .update { pointer-events: auto; margin: 0; padding: 8px 12px; border-radius: 8px; background: ${unsafeCSS(panelVar("accent"))}; color: ${unsafeCSS(panelVar("accentText"))}; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
     .bar { display: flex; align-items: center; gap: 8px; margin: -8px -12px 8px; padding: 4px 8px; font-weight: 600; }
     .bar .menu { background: none; border: 0; font-size: 20px; color: inherit; }
     .update a { color: inherit; margin-left: 8px; }

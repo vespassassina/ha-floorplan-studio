@@ -559,7 +559,7 @@ export class FloorplanStudioEditor extends LitElement {
   `,
     inspectorCss,
     css`
-    .errors{border:1px solid var(--fp-motion);border-radius:4px;padding:6px 10px;margin:6px 0}
+    .errors{position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:60;max-width:min(640px,calc(100vw - 32px));max-height:60vh;overflow:auto;background:var(--fp-bg);border:1px solid var(--fp-motion);border-radius:8px;padding:10px 14px;margin:0;box-shadow:0 6px 20px rgba(0,0,0,.35)}
     .errors ul{margin:4px 0;padding-left:18px}
     .banner{position:absolute;bottom:40px;left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:10px;max-width:min(40em,calc(100% - 24px));padding:8px 8px 8px 14px;border:1px solid;border-radius:6px;font-size:.9em;box-shadow:0 2px 10px rgba(0,0,0,.25);pointer-events:none}
     .banner.info{background:#e8f1fb;color:#123a63;border-color:#6c9bd1}
