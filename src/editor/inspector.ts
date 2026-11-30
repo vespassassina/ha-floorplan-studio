@@ -47,7 +47,7 @@ export const inspectorCss = css`
     .imode-head{display:flex;align-items:center;gap:8px;padding:0 0 6px;font-weight:600}
     .imode-head button{width:auto;padding:0 8px;font-size:1.2em;line-height:1.6}
     .imode p{margin:8px 0 0;font-size:13px}
-    .imode .rows{max-height:max(120px, calc(var(--fp-editor-height,calc(100vh - 150px)) - 380px))}
+    .imode .rows{max-height:max(120px, calc(var(--fp-editor-height,calc(100dvh - 64px)) - 380px))}
     .imodes{border-bottom:1px solid var(--fp-idle)}
     /* S29.9: the Align panel's Move cross, Turn pair and step choices. Plain buttons in rows that wrap; 44 px targets on a coarse pointer. */
     .align-panel .al-cross{display:grid;grid-template-columns:repeat(3,minmax(36px,1fr));gap:4px;margin:6px 0}
@@ -61,7 +61,7 @@ export const inspectorCss = css`
     .imodes .tab:disabled{opacity:.4;cursor:default}
     /* S22.6: the aside is its own scroll container, as tall as the canvas beside it (same height rule, same floor), so
        a long room panel scrolls inside it and the plan stays put; before, it grew the page and scrolling it moved the plan away. */
-    aside{display:flex;flex-direction:column;gap:8px;overflow:auto;max-height:max(420px, var(--fp-editor-height,calc(100vh - 150px)))}
+    aside{display:flex;flex-direction:column;gap:8px;overflow:auto;max-height:max(420px, var(--fp-editor-height,calc(100dvh - 64px)))}
     aside label{display:block;font-size:.85em;margin-top:4px;opacity:.8}
     aside input:not([type=checkbox]),aside select{width:100%;box-sizing:border-box}
     /* S10.1: fp-combo sizes itself (its own :host rule); margin-top here only matches the spacing a select/input

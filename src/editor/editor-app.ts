@@ -457,7 +457,7 @@ export class FloorplanStudioEditor extends LitElement {
     /* S24.5: the left column (Outline; S24.6 Layers), the plan, the panel. The column only changes the plan's width:
        same top, same height, and the view keeps its centre and zoom. */
     .ed{display:grid;grid-template-columns:auto minmax(0,1fr) 300px;gap:12px;align-items:start}
-    .side{display:flex;flex-direction:column;box-sizing:border-box;height:var(--fp-editor-height,calc(100vh - 150px));min-height:420px;border:1px solid var(--fp-idle);background:var(--fp-bg)}
+    .side{display:flex;flex-direction:column;box-sizing:border-box;height:var(--fp-editor-height,calc(100dvh - 64px));min-height:420px;border:1px solid var(--fp-idle);background:var(--fp-bg)}
     .side.open{width:260px}
     .side.shut{width:36px}
     .side-head{display:flex;align-items:center;gap:6px;padding:4px;flex:none}
@@ -495,7 +495,7 @@ export class FloorplanStudioEditor extends LitElement {
     .statusbar{pointer-events:none}
     .sb-ramp{display:inline-block;width:5em;height:.7em;border-radius:3px;border:1px solid var(--fp-idle)}
     .statusbar .btn{padding:0 8px;font-size:12px;pointer-events:auto}
-    .canvas{position:relative;border:1px solid var(--fp-idle);height:var(--fp-editor-height,calc(100vh - 150px));min-height:420px;touch-action:none;background:var(--fp-bg)}
+    .canvas{position:relative;border:1px solid var(--fp-idle);height:var(--fp-editor-height,calc(100dvh - 64px));min-height:420px;touch-action:none;background:var(--fp-bg)}
     .zoom{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:4px;z-index:2}
     .zoom .btn{width:24px;height:24px;padding:0;text-align:center;line-height:1;font-size:13px}
     .zoom .btn svg{width:16px;height:16px;display:block;margin:0 auto}

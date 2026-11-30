@@ -6,9 +6,6 @@ import {
   mdiDoor,
   mdiWindowClosedVariant,
   mdiRuler,
-  mdiCubeOutline,
-  mdiFullscreen,
-  mdiFullscreenExit,
   mdiDragHorizontalVariant,
   mdiChevronUp,
   mdiChevronDown,
@@ -93,8 +90,6 @@ export function toolPaletteView(h: FloorplanStudioEditor) {
       <button type="button" class="tool-btn" data-tool="door" title="Add door" @click=${() => h.addDoor("door", 90)}>${ico(mdiDoor)}</button>
       <button type="button" class="tool-btn" data-tool="window" title="Add window" @click=${() => h.addDoor("window", 120)}>${ico(mdiWindowClosedVariant)}</button>
       <button type="button" class="tool-btn" data-tool="ruler" aria-pressed=${h.ruler ? "true" : "false"} title="Ruler (M)" @click=${() => h.toggleRuler()}>${ico(mdiRuler)}</button>
-      <button type="button" class="tool-btn" data-tool="3d" aria-pressed=${h.open3d ? "true" : "false"} title="Toggle 3D preview" @click=${() => h.toggle3d()}>${ico(mdiCubeOutline)}</button>
-      <button type="button" class="tool-btn" data-tool="fullscreen" aria-pressed=${h.fullscreenOn ? "true" : "false"} title="Toggle fullscreen (F)" @click=${() => h.toggleFullscreen()}>${ico(h.fullscreenOn ? mdiFullscreenExit : mdiFullscreen)}</button>
     `}
   </div>`;
 }
