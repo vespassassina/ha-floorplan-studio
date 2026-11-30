@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.67.0 - 2026-11-30
+
+Rebuilt roof creation with custom overhang, Studio full-height canvas & icon top bar, floating top notices, and card 3D vertical angle controls (Sprints 107–109):
+
+- **Roof creation from scratch & clean ridge/hip editing (S107):** Creating a **Roof** floor above the top floor uses true outward polygon edge-normal offsetting (`offsetOutline`, default `40 cm`, configurable `0–150 cm`) so L-shaped and non-convex perimeters expand cleanly with no auto-generated roof. Removed overlapping legacy wing handles on roof floors, rendered thick red ridge lines and orange hip lines directly in the Studio overlay (always visible on top), and added **Connect ridge** (`Shift+click` two red dots) to link or unlink any two ridge points.
+- **Full-height Studio canvas, floating notices & icon top bar (S108):** Removed the blank space below the Studio canvas (`calc(100dvh - 64px)` + flex panel host), floated top update/draft/conflict and error banners at `z-index: 60` so they never push the canvas down, moved **Fullscreen** and **3D** out of the floating canvas palette into the top bar / **View** menu, and made **3D**, **Help**, **Undo**, and **Redo** icon-only buttons with tooltips.
+- **Card 3D vertical angle controls (S109):** Added **Tilt up (`▲`)** and **Tilt down (`▼`)** vertical pitch buttons to the card's 3D view stack (`View3D.tiltBy` / `Orbit.pitchBy`), persisted per floor.
+
 ## 0.66.0 - 2026-11-29
 
 Interactive red ridge points and orange hip edge points for arbitrary roof shapes (Sprint 106):
