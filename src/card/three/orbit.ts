@@ -196,6 +196,13 @@ export class Orbit {
     if ((fin(dx) && dx !== 0) || (fin(dy) && dy !== 0)) this.framed = false;
   }
 
+  /** S109: tilts the camera vertically by `deltaRad` radians (negative = higher/top-down, positive = lower/horizon). */
+  pitchBy(deltaRad: number): void {
+    if (!fin(deltaRad) || deltaRad === 0) return;
+    this.polar = clamp(this.polar + deltaRad, MIN_POLAR, MAX_POLAR);
+    this.framed = false;
+  }
+
   /** `factor` below 1 comes closer, above 1 goes back. Clamped to the house's own range; junk changes nothing. */
   zoom(factor: number): void {
     if (!(fin(factor) && factor > 0)) return;

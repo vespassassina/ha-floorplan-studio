@@ -448,4 +448,19 @@ describe("Orbit state and restore: the camera a floor is left with (S14.4)", () 
     o.reset();
     expect(o.state()).toEqual(first);
   });
+
+  it("S109: pitchBy tilts the vertical polar angle within [MIN_POLAR, MAX_POLAR] and ignores NaN/0", () => {
+    const o = make();
+    const p0 = o.polar;
+    o.pitchBy(-0.15);
+    expect(o.polar).toBeCloseTo(p0 - 0.15, 6);
+    o.pitchBy(0.3);
+    expect(o.polar).toBeCloseTo(p0 + 0.15, 6);
+    o.pitchBy(-99);
+    expect(o.polar).toBe(MIN_POLAR);
+    o.pitchBy(99);
+    expect(o.polar).toBe(MAX_POLAR);
+    o.pitchBy(NaN);
+    expect(o.polar).toBe(MAX_POLAR);
+  });
 });

@@ -86,6 +86,8 @@ export interface View3D {
   setLive(floor: unknown, o: RenderOpts, now: number): void;
   /** Back to the first camera. */
   reset(): void;
+  /** S109: tilts the 3D camera vertically by `deltaRad` radians (negative = higher/top-down, positive = lower/horizon). */
+  tiltBy(deltaRad: number): void;
   /** Where the camera stands now, to be stored per floor (S14.4). */
   camera(): CameraState;
   /** Puts the camera back where `camera()` once said, bounded by what a drag could reach; junk changes nothing. Call it after `setFloor`, which frames the floor first. */
@@ -1233,6 +1235,7 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
       try { applyLive(); } catch (e) { debugOnce("3D view: the live state could not be drawn; the last one stays on screen", e); }
     },
     reset() { stopGlide(false); orbit.reset(); want(); },
+    tiltBy(deltaRad) { stopGlide(false); orbit.pitchBy(deltaRad); opts.onCamera?.(); want(); },
     camera: () => orbit.state(),
     setCamera(c) { stopGlide(false); orbit.restore(c); want(); },
     get dragged() { return dragged; },
