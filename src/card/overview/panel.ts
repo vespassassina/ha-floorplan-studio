@@ -272,6 +272,7 @@ export function make(d: OverviewDeps) {
           ${c._frame === "side" ? nothing : html`<button type="button" class="fp-room-clear" aria-label=${scope.clear} @click=${() => pickRoom(c, null)}>×</button>`}
         </div>
         <dl class="fp-room-facts">${facts.filter(([, v]) => v).map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
+        ${roomAirGauge(c, s)}
         ${s.offEntities.length || scope === FLOOR_SCOPE || histBtn !== nothing ? html`<div class="fp-alloff-row">${s.offEntities.length ? html`<button type="button" class="fp-alloff" aria-label=${t("Lights off in {name}", { name: s.name || scope.unnamed })} title=${c._layout ? allOffTitle(c._layout.floors, c._floorKey() ?? "", s) : t(ALL_OFF_TITLE)} @click=${() => allOff(c, s.offEntities)}>${t("Lights off")}</button>` : nothing}${scope === FLOOR_SCOPE ? floorOffButton(c) : nothing}${histBtn}</div>` : nothing}
         ${scenesBlock(c)}
         ${active}
@@ -392,13 +393,76 @@ export function make(d: OverviewDeps) {
    *
    *  S11.3, S20.2: with a room or floor picked, its section comes first and the list below is cut to its entities
    *  (`filterToRoom`) until "Show all", which lists every floor. The panel stays open while a room is picked. */
-  /** S74: compact Home Glance KPI strip at the top of the Overview: lights, open openings, climate, power, water, gas, and monetary cost. */
+  /** S111: Air quality gauge + 3 main KPIs (CO2, HVOC, PM) from room-attached `airQuality` sensors and `air_quality` devices. */
+  function airGaugeTile(ids: string[], state: Record<string, { state: string; attributes: Record<string, unknown> }> | undefined) {
+    if (!ids.length || !state) return nothing;
+    let co2: { n: number; u: string } | null = null;
+    let voc: { n: number; u: string } | null = null;
+    let pm: { n: number; u: string } | null = null;
+    let worst = 0; // 0 = good, 1 = fair, 2 = poor
+    const bump = (lvl: number) => { if (lvl > worst) worst = lvl; };
+    const fmt = (v: { n: number; u: string } | null) => (!v ? "—" : `${v.n >= 10 ? Math.round(v.n) : Math.round(v.n * 100) / 100}${v.u ? ` ${v.u}` : ""}`);
+    for (const id of new Set(ids)) {
+      const s = state[id];
+      if (!s || typeof s.state !== "string") continue;
+      const raw = s.state.trim().toLowerCase();
+      if (!raw || raw === "unavailable" || raw === "unknown") continue;
+      if (/^(poor|very_poor|bad|unhealthy|hazardous|danger|high)$/.test(raw)) { bump(2); continue; }
+      if (/^(fair|moderate|medium)$/.test(raw)) { bump(1); continue; }
+      const n = Number(raw);
+      if (!Number.isFinite(n)) continue;
+      const dc = String(s.attributes?.device_class ?? "").toLowerCase();
+      const u = String(s.attributes?.unit_of_measurement ?? "");
+      const ul = u.toLowerCase(), il = id.toLowerCase();
+      const has = (k: string) => dc.includes(k) || il.includes(k);
+      if (has("carbon_dioxide") || has("co2")) {
+        if (!co2 || n > co2.n) co2 = { n, u: u || "ppm" };
+        bump(n >= 1200 ? 2 : n >= 800 ? 1 : 0);
+      } else if (has("volatile_organic") || has("hvoc") || has("tvoc") || has("voc") || has("formaldehyde") || has("hcho")) {
+        if (!voc || n > voc.n) voc = { n, u: u || "ppb" };
+        bump(ul.includes("mg") ? (n >= 1 ? 2 : n >= 0.3 ? 1 : 0) : (n >= 500 ? 2 : n >= 250 ? 1 : 0));
+      } else if (has("pm25") || has("pm2_5") || has("pm2") || has("pm10") || has("pm1") || has("pmi") || has("pm5")) {
+        if (!pm || n > pm.n) pm = { n, u: u || "µg/m³" };
+        bump(n >= 35 ? 2 : n >= 15 ? 1 : 0);
+      }
+    }
+    const colorVar = worst >= 2 ? "--fp-danger" : worst === 1 ? "--fp-warn" : "--fp-on";
+    const status = worst >= 2 ? "Poor" : worst === 1 ? "Fair" : "Good";
+    const pct = worst >= 2 ? 22 : worst === 1 ? 58 : 92;
+    return html`<div class="fp-gl-tile fp-gl-air" style="--fp-gl-c:var(${colorVar})">
+      <div class="fp-gl-top"><span style="display:inline-flex;align-items:center;gap:4px;min-width:0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d=${DEVICE_ICONS.air_quality}></path></svg><span class="fp-gl-lbl">${t("Air quality")}</span></span><span class="fp-gl-air-st">${status}</span></div>
+      <div class="fp-gl-bar"><span style="width:${pct}%"></span></div>
+      <div class="fp-aq-kpis">
+        <div class="fp-aq-k"><span class="fp-aq-kl">CO₂</span><span class="fp-aq-kv">${fmt(co2)}</span></div>
+        <div class="fp-aq-k"><span class="fp-aq-kl">HVOC</span><span class="fp-aq-kv">${fmt(voc)}</span></div>
+        <div class="fp-aq-k"><span class="fp-aq-kl">PM</span><span class="fp-aq-kv">${fmt(pm)}</span></div>
+      </div>
+    </div>`;
+  }
+
+  function roomAirGauge(c: FloorplanStudioCard, s: RoomSummary) {
+    const f = c._floor(), at = picked(c);
+    if (!f) return nothing;
+    const ids: string[] = [];
+    const rm = at !== null ? f.rooms[at] : null;
+    if (rm?.airQuality) ids.push(...rm.airQuality);
+    if (at === null) for (const r of f.rooms ?? []) if (r.airQuality) ids.push(...r.airQuality);
+    for (const d of s.devices) {
+      if (d.type !== "air_quality") continue;
+      ids.push(d.entity);
+      const dev = f.devices.find((x) => x.entity === d.entity);
+      if (dev && "airSensors" in dev && Array.isArray(dev.airSensors)) ids.push(...dev.airSensors);
+    }
+    return airGaugeTile(ids, overviewStates(c));
+  }
+
+  /** S74: compact Home Glance KPI strip at the top of the Overview: lights, open openings, climate, power, water, gas, air quality, and monetary cost. */
   function glanceSection(c: FloorplanStudioCard, state: Record<string, { state: string; attributes: Record<string, unknown> }> | undefined, items: ActiveDevice[], attn: Attention, all: boolean) {
     if (!c._layout || !state) return nothing;
     const shown = c._floorKey();
     const fls = all ? Object.values(c._layout.floors) : shown && c._layout.floors[shown] ? [c._layout.floors[shown]] : [];
     let totalLights = 0, powerW = 0, hasPower = false, water = 0, hasWater = false, waterUnit = "", gas = 0, hasGas = false, gasUnit = "", cost = 0, hasCost = false, costUnit = "";
-    const temps: number[] = [];
+    const temps: number[] = [], airIds: string[] = [];
     let tempUnit = "°C";
     const seen = new Set<string>();
     const readNum = (id: string | undefined) => {
@@ -413,6 +477,10 @@ export function make(d: OverviewDeps) {
     for (const fl of fls) {
       for (const dev of fl.devices ?? []) {
         if (dev.type === "light") totalLights++;
+        if (dev.type === "air_quality") {
+          if (dev.entity) airIds.push(dev.entity);
+          if (Array.isArray(dev.airSensors)) airIds.push(...dev.airSensors);
+        }
         if (dev.type === "power_meter" || dev.type === "plug") {
           const r = readNum(dev.type === "plug" ? dev.power : dev.entity);
           if (r && (r.dc === "power" || r.u === "W" || r.u === "kW")) { powerW += r.u === "kW" ? r.n * 1000 : r.n; hasPower = true; }
@@ -422,6 +490,7 @@ export function make(d: OverviewDeps) {
         for (const id of rm.temps ?? []) { const r = readNum(id); if (r) { temps.push(r.n); if (r.u) tempUnit = r.u; } }
         for (const id of rm.power ?? []) { const r = readNum(id); if (r) { powerW += r.u === "kW" ? r.n * 1000 : r.n; hasPower = true; } }
         for (const id of rm.water ?? []) { const r = readNum(id); if (r) { water += r.n; hasWater = true; if (r.u) waterUnit = r.u; } }
+        if (Array.isArray(rm.airQuality)) airIds.push(...rm.airQuality);
       }
     }
     for (const [id, s] of Object.entries(state)) {
@@ -445,6 +514,7 @@ export function make(d: OverviewDeps) {
       temps.length ? tile(DEVICE_ICONS.temp, t("Temperature"), temps.length > 1 && Math.min(...temps) !== Math.max(...temps) ? `${Math.min(...temps).toFixed(1)}–${Math.max(...temps).toFixed(1)}${tempUnit}` : `${temps[0].toFixed(1)}${tempUnit}`, "--fp-dev-climate") : nothing,
       hasWater ? tile(DEVICE_ICONS.humidity, t("Water"), `${Math.round(water * 100) / 100}${waterUnit ? ` ${waterUnit}` : ""}`, "--fp-plant-thirsty") : nothing,
       hasGas ? tile(DEVICE_ICONS.boiler, t("Gas"), `${Math.round(gas * 100) / 100}${gasUnit ? ` ${gasUnit}` : ""}`, "--fp-dev-heater") : nothing,
+      airIds.length ? airGaugeTile(airIds, state) : nothing,
     ];
     return html`<div class="fp-glance" role="group" aria-label=${t("Overview")}>${tiles}</div>`;
   }

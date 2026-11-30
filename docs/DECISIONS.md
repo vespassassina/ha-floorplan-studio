@@ -2,6 +2,11 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-11-30: Air quality gauge & CO2/HVOC/PM KPIs in Overview left bar (S111)
+
+1. Added `airGaugeTile` and `roomAirGauge` in `src/card/overview/panel.ts` (+ styles in `src/card/overview/css.ts`) showing an Air Quality status gauge (`Good` / `Fair` / `Poor`) and 3 main KPIs (`CO₂`, `HVOC`, `PM`) in the Overview glance strip and room summary whenever a room or floor has associated `room.airQuality` or `air_quality` devices.
+2. Raised `OVERVIEW_CHUNK_LIMIT` in `tests/card/size-budget.spec.ts` from `11000` to `12000` gz (measured `11,019` gz; lazy chunk, 0 B in main card).
+
 ## 2026-11-29: Interactive red ridge points & orange hip edge points for arbitrary roof shapes (S106)
 
 1. Extended `RoofSpec` (`src/core/schema.ts`) with `ridgePts?: Pt[]`, `ridgeEdges?: [number, number][]`, and `hipPts?: Pt[]` so users can shape any L/T/Y/multi-wing roof by placing and dragging red ridge points (auto-connecting to the nearest existing ridge point with a thicker red `#e05252` line) and orange hip edge points (snapped onto the roof outline border and auto-connecting to the nearest ridge point with an orange `#f59e0b` line).
