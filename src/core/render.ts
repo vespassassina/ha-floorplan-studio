@@ -1177,16 +1177,16 @@ export function renderFloor(f: Floor, o: RenderOpts): string {
   const ringArea = (p: Pt[]) => Math.abs(p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0)) / 2;
   const rings = f.rooms.map(ring), areas = rings.map((p) => (p ? ringArea(p) : 0));
   const roofRidges: string[] = [];
-  if (f.roof && f.roof.showCover !== false && f.outline.length >= 3) {
+  if (f.roof && f.roof.showCover !== false) {
     const rf = f.roof, gl = resolvedRoofLines(rf);
     if (gl.ridges.length > 0 || gl.hips.length > 0 || gl.ridgePts.length > 0) {
       const col = typeof rf.color === "string" && COLOR.test(rf.color) ? ` style="fill:${rf.color}"` : "";
-      out.push(`<polygon class="roof-surf" data-roof="graph"${col} points="${pts(f.outline)}"/>`);
+      if (f.outline.length >= 3) out.push(`<polygon class="roof-surf" data-roof="graph"${col} points="${pts(f.outline)}"/>`);
       const rPath = gl.ridges.map((s) => `M${num(s.a[0])} ${num(s.a[1])}L${num(s.b[0])} ${num(s.b[1])}`).join("");
       const hPath = gl.hips.map((s) => `M${num(s.a[0])} ${num(s.a[1])}L${num(s.b[0])} ${num(s.b[1])}`).join("");
       if (hPath) roofRidges.push(`<path class="roof-ridge" style="stroke:#f59e0b;stroke-width:2.5;stroke-opacity:.9;stroke-linecap:round" d="${hPath}"/>`);
       if (rPath) roofRidges.push(`<path class="roof-ridge" style="stroke:#e05252;stroke-width:4.5;stroke-opacity:.95;stroke-linecap:round" d="${rPath}"/>`);
-    } else {
+    } else if (f.outline.length >= 3) {
       const drawWing = (poly: Pt[], wingRoof?: Floor["rooms"][number]["roof"]) => {
         const g = wingRoofGeometry(poly, wingRoof, rf);
         const colHex = typeof wingRoof?.color === "string" && COLOR.test(wingRoof.color) ? wingRoof.color : typeof rf.color === "string" && COLOR.test(rf.color) ? rf.color : "";
@@ -1197,7 +1197,7 @@ export function renderFloor(f: Floor, o: RenderOpts): string {
       };
       const wings = f.rooms.filter((r, idx) => rings[idx] && (r.roof || r.kind === "room" || r.kind === "structure"));
       if (wings.length) wings.forEach((r) => drawWing(r.pts, r.roof));
-      else drawWing(f.outline);
+      else if (rf.ridgePts === undefined) drawWing(f.outline); // Legacy roof floors without ridgePts keep auto shape; new S107 roof floors (ridgePts: []) stay clean until user adds points
     }
   }
   const depth = rings.map((p, i) => (p ? rings.reduce((n, q, j) => n + +(j !== i && !!q && areas[j] > areas[i] && p.every((v) => inside(v, q))), 0) : 0));

@@ -90,9 +90,12 @@ export interface PanelCtx {
   /** S104: live 3D roof preview state (on by default on roof floors) and toggle. */
   roofPreview?: boolean;
   toggleRoofPreview?: () => void;
-  /** S106: click-to-add mode for red ridge points or orange hip edge points. */
-  roofAddMode?: "ridge" | "hip" | null;
-  setRoofAddMode?: (mode: "ridge" | "hip" | null) => void;
+  /** S106 / S107: click-to-add / link mode for red ridge points or orange hip edge points. */
+  roofAddMode?: "ridge" | "hip" | "link" | null;
+  setRoofAddMode?: (mode: "ridge" | "hip" | "link" | null) => void;
+  /** S107: create a new Roof floor above the top floor with a custom overhang (cm), or re-apply overhang from the floor below. */
+  addRoofWithOverhang?: (overhang: number) => void;
+  applyRoofOverhang?: (overhang: number) => void;
   /** S4.15: place the unplaced entities of room `roomIndex`'s HA area; S8.1: opens a popup to pick which. */
   placeArea(roomIndex: number): void;
   /** S17.3: opens the scene designer on scene `id` of room `roomIndex` (null: a new scene). */
@@ -418,11 +421,20 @@ function houseEnergyPanel(c: PanelCtx) {
 }
 
 const ROOF_PRESETS: readonly [string, string][] = [["Terracotta", "#9c523b"], ["Slate", "#4a4e57"], ["Anthracite", "#2f3238"], ["Copper", "#5f7d6e"]];
+let newRoofOverhang = 40;
 function roofFloorPanel(c: PanelCtx) {
   const rf = c.st.f.roof;
-  if (!rf) return html`<p>${button("froofOn", "Convert to roof floor", () => c.commit((f) => { f.stairs = []; f.owk = f.outline.map(() => "none"); delete f.owc; const seed = seedDefaultRoofGraph(f.outline); f.roof = { shape: "hip", pitch: 30, ridge: 0, overhang: 40, wallHeight: 0, ridgeHeight: 180, color: "#5a5d64", ...seed }; }))}</p>`;
+  if (!rf) return html`
+    ${c.addRoofWithOverhang ? html`
+      <div class="grid2">
+        <div><label for="froofNewOh">overhang (cm)</label><input id="froofNewOh" type="number" min="0" max="150" step="5" .value=${String(newRoofOverhang)} @change=${(e: Event) => { newRoofOverhang = Math.max(0, Math.min(150, Math.round(Number(val(e)) || 0))); }}></div>
+        <div style="display:flex;align-items:flex-end">${button("froofAddFloor", "Add Roof floor", () => c.addRoofWithOverhang!(newRoofOverhang))}</div>
+      </div>
+      ${hint("Creates a new 'Roof' floor above the top floor using its perimeter + overhang (no auto roof).")}
+    ` : nothing}
+    <p>${button("froofOn", "Convert this floor to roof", () => c.commit((f) => { f.stairs = []; f.owk = f.outline.map(() => "none"); delete f.owc; f.roof = { shape: "hip", pitch: 30, ridge: 0, overhang: 40, wallHeight: 0, ridgeHeight: 180, color: "#5a5d64", ridgePts: [], ridgeEdges: [], hipPts: [] }; }))}</p>`;
   const set = (patch: Partial<NonNullable<Floor["roof"]>>) => c.commit((f) => { if (f.roof) f.roof = { ...f.roof, ...patch }; });
-  const rCount = rf.ridgePts?.length ?? 0, hCount = rf.hipPts?.length ?? 0;
+  const rCount = rf.ridgePts?.length ?? 0, eCount = rf.ridgeEdges?.length ?? 0, hCount = rf.hipPts?.length ?? 0;
   const hasAny = rCount > 0 || hCount > 0 || (rf.ridges?.length ?? 0) > 0 || (rf.hips?.length ?? 0) > 0;
   return html`
     <div class="row">
@@ -432,11 +444,17 @@ function roofFloorPanel(c: PanelCtx) {
         c.commit((f) => {
           f.outline = []; delete f.owk; delete f.owc;
           f.rooms = []; f.walls = []; f.doors = []; f.openings = []; f.extras = []; f.furniture = []; f.devices = []; f.unlinked = []; f.stairs = [];
-          if (f.roof) { delete f.roof.ridges; delete f.roof.hips; delete f.roof.ridgePts; delete f.roof.ridgeEdges; delete f.roof.hipPts; }
+          if (f.roof) { delete f.roof.ridges; delete f.roof.hips; f.roof.ridgePts = []; f.roof.ridgeEdges = []; f.roof.hipPts = []; }
         });
-        c.say("Roof floor cleared. Trace the roof outline (Draw > Outline) to start.");
+        c.say("Roof floor cleared. Apply overhang from floor below or draw a new outline.");
       }, "warn")}
     </div>
+    ${c.applyRoofOverhang ? html`
+      <div class="grid2">
+        <div>${number(c, "overhang (cm)", "froofOh", rf.overhang ?? 40, (n) => set({ overhang: Math.max(0, Math.min(150, Math.round(n))) }))}</div>
+        <div style="display:flex;align-items:flex-end">${button("froofApplyOh", "Use floor below", () => c.applyRoofOverhang!(rf.overhang ?? 40))}</div>
+      </div>
+    ` : nothing}
     <label class="chk"><input id="froofCover" type="checkbox" .checked=${rf.showCover !== false} @change=${(e: Event) => set({ showCover: (e.target as HTMLInputElement).checked })}> Show roof covering in 3D</label>
     ${hint("Uncheck to inspect attic / storage rooms and devices inside the roof.")}
     <div class="grid2">
@@ -445,21 +463,22 @@ function roofFloorPanel(c: PanelCtx) {
     </div>
     ${c.setRoofAddMode ? html`
       <div class="row">
-        <button class="btn" id="froofAddRidge" aria-pressed=${String(c.roofAddMode === "ridge")} style=${c.roofAddMode === "ridge" ? "border-color:#e05252;color:#e05252;font-weight:600" : ""} @click=${() => c.setRoofAddMode!("ridge")}>+ Ridge point (red)</button>
-        <button class="btn" id="froofAddHip" aria-pressed=${String(c.roofAddMode === "hip")} style=${c.roofAddMode === "hip" ? "border-color:#f59e0b;color:#f59e0b;font-weight:600" : ""} @click=${() => c.setRoofAddMode!("hip")}>+ Hip point (orange)</button>
+        <button class="btn" id="froofAddRidge" aria-pressed=${String(c.roofAddMode === "ridge")} style=${c.roofAddMode === "ridge" ? "border-color:#e05252;color:#e05252;font-weight:600" : ""} @click=${() => c.setRoofAddMode!("ridge")}>+ Ridge (red)</button>
+        <button class="btn" id="froofAddHip" aria-pressed=${String(c.roofAddMode === "hip")} style=${c.roofAddMode === "hip" ? "border-color:#f59e0b;color:#f59e0b;font-weight:600" : ""} @click=${() => c.setRoofAddMode!("hip")}>+ Hip (orange)</button>
       </div>
       <div class="row">
-        ${button("froofSeed", "Reset 4-sided hip", () => c.commit((f) => {
+        <button class="btn" id="froofLinkRidge" aria-pressed=${String(c.roofAddMode === "link")} style=${c.roofAddMode === "link" ? "border-color:#e05252;color:#e05252;font-weight:600" : ""} @click=${() => c.setRoofAddMode!("link")}>Connect ridge</button>
+        ${button("froofSeed", "Seed 4-sided hip", () => c.commit((f) => {
           if (!f.roof || f.outline.length < 3) return;
           const seed = seedDefaultRoofGraph(f.outline);
           delete f.roof.ridges; delete f.roof.hips;
           f.roof = { ...f.roof, ...seed };
         }))}
         ${hasAny ? button("froofClrLines", "Clear points", () => c.commit((f) => {
-          if (f.roof) { delete f.roof.ridges; delete f.roof.hips; delete f.roof.ridgePts; delete f.roof.ridgeEdges; delete f.roof.hipPts; }
+          if (f.roof) { delete f.roof.ridges; delete f.roof.hips; f.roof.ridgePts = []; f.roof.ridgeEdges = []; f.roof.hipPts = []; }
         })) : nothing}
       </div>
-      ${hint(`${rCount} red ridge, ${hCount} orange hip points. Drag dots to shape, right-click a dot to delete.`)}
+      ${hint(`${rCount} red ridge (${eCount} lines), ${hCount} orange hip points. Drag dots to move, Shift+click 2 red dots to link/unlink, right-click dot to delete.`)}
     ` : nothing}
     <label for="froofShape">default wing shape</label><select id="froofShape" .value=${live(rf.shape)} @change=${(e: Event) => set({ shape: val(e) as RoofShape })}>
       ${ROOF_SHAPES.map((s) => html`<option value=${s} ?selected=${s === rf.shape}>${s[0].toUpperCase() + s.slice(1)}</option>`)}

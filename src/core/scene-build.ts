@@ -340,7 +340,7 @@ export function makeBuildScene(d: SceneDeps): (floor: Floor, opts?: SceneOpts) =
         if (!p || !isObj(r)) return;
         if (r.roof || r.kind === "room" || r.kind === "structure") roofWings.push({ id: `wing:${i}`, poly: p, wingRoof: r.roof });
       });
-      if (!roofWings.length && out) roofWings.push({ id: "main", poly: out });
+      if (!roofWings.length && out && rf.ridgePts === undefined) roofWings.push({ id: "main", poly: out });
       for (const wing of roofWings) {
         const poly = wing.poly;
         const g = wingRoofGeometry(poly, wing.wingRoof, rf);

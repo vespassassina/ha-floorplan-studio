@@ -271,6 +271,54 @@ export function removeHipPoint(rf: RoofSpec, idx: number): void {
   if (!rf.hipPts.length) delete rf.hipPts;
 }
 
+/** S107: toggles a red ridge line directly between two existing ridge points `a` and `b`. */
+export function toggleRidgeEdge(rf: RoofSpec, a: number, b: number): boolean {
+  if (!rf.ridgePts || a === b || a < 0 || b < 0 || a >= rf.ridgePts.length || b >= rf.ridgePts.length) return false;
+  const edges = rf.ridgeEdges ?? (rf.ridgeEdges = []);
+  const i = edges.findIndex(([u, v]) => (u === a && v === b) || (u === b && v === a));
+  if (i >= 0) { edges.splice(i, 1); return false; }
+  edges.push([a, b]);
+  return true;
+}
+
+/** S107: offsets a polygon perimeter outward by `overhang` cm along each edge's outward normal (handles L/U/non-convex shapes cleanly). */
+export function offsetOutline(pts: Pt[], overhang: number): Pt[] {
+  if (pts.length < 3 || !Number.isFinite(overhang) || overhang === 0) return pts.map((p) => [Math.round(p[0]), Math.round(p[1])]);
+  let area2 = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    area2 += a[0] * b[1] - b[0] * a[1];
+  }
+  const sgn = area2 >= 0 ? 1 : -1;
+  const n = pts.length;
+  const edgeOf = (i: number) => {
+    const a = pts[i], b = pts[(i + 1) % n];
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+    const nx = (sgn * dy) / len, ny = (-sgn * dx) / len;
+    return { p: [a[0] + nx * overhang, a[1] + ny * overhang] as Pt, d: [dx / len, dy / len] as Pt, n: [nx, ny] as Pt };
+  };
+  const out: Pt[] = [];
+  const maxMiter = Math.abs(overhang) * 3;
+  for (let i = 0; i < n; i++) {
+    const e0 = edgeOf((i - 1 + n) % n), e1 = edgeOf(i);
+    const det = e0.d[0] * e1.d[1] - e0.d[1] * e1.d[0];
+    if (Math.abs(det) < 1e-3) {
+      out.push([Math.round(pts[i][0] + e1.n[0] * overhang), Math.round(pts[i][1] + e1.n[1] * overhang)]);
+    } else {
+      const rx = e1.p[0] - e0.p[0], ry = e1.p[1] - e0.p[1];
+      const t = (rx * e1.d[1] - ry * e1.d[0]) / det;
+      let ix = e0.p[0] + t * e0.d[0], iy = e0.p[1] + t * e0.d[1];
+      const md = Math.hypot(ix - pts[i][0], iy - pts[i][1]);
+      if (md > maxMiter) {
+        ix = pts[i][0] + ((ix - pts[i][0]) / md) * maxMiter;
+        iy = pts[i][1] + ((iy - pts[i][1]) / md) * maxMiter;
+      }
+      out.push([Math.round(ix), Math.round(iy)]);
+    }
+  }
+  return out;
+}
+
 /** S106: resolves `RoofSpec` point graph (`ridgePts`/`ridgeEdges`/`hipPts`) + legacy `ridges`/`hips` into concrete segments. */
 export function resolvedRoofLines(rf: RoofSpec): { ridges: RoofRidge[]; hips: { a: Pt; b: Pt }[]; ridgePts: Pt[] } {
   const ridges: RoofRidge[] = [];

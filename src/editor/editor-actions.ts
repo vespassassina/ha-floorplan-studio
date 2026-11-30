@@ -1,5 +1,5 @@
 import { stopDraw } from "./editor-draw";
-import { type DeviceType, type Pt, type WallColourKey, rotateAbout, seedDefaultRoofGraph } from "../core";
+import { type DeviceType, type Pt, type WallColourKey, offsetOutline, rotateAbout } from "../core";
 import { applyLinks, linkScopeFor, linkSuggestions } from "./bulk";
 import { roomMiddle, spawnInView, spawnPoint } from "./ops";
 import { floorDone } from "./editor-ha";
@@ -122,27 +122,44 @@ export const onNewFloorKey = (ed: FloorplanStudioEditor, ev: KeyboardEvent) => {
   else ed.refused();
 };
 
-/** S92 / S95: creates a dedicated Roof floor above the top floor (no stairs, no parapet walls, +overhang cm). */
+/** S92 / S95 / S107: creates a new Roof floor above the top floor using its perimeter + outward overhang (default 40 cm), with NO auto-generated roof. */
 export function addRoofFloor(ed: FloorplanStudioEditor, overhang = 40) {
+  const oh = Math.max(0, Math.min(150, Math.round(overhang)));
   const keys = Object.keys(ed.st.layout.floors);
   const top = ed.st.layout.floors[keys[keys.length - 1]];
   if (!ed.st.addFloor("Roof")) { ed.refused(); return; }
   ed.commit((f) => {
     f.stairs = [];
-    f.roof = { shape: "hip", pitch: 30, ridge: 0, overhang, wallHeight: 0, color: "#5a5d64" };
+    if (top?.offset) f.offset = [top.offset[0], top.offset[1]]; else delete f.offset;
+    if (typeof top?.rotation === "number" && Number.isFinite(top.rotation) && top.rotation !== 0) f.rotation = top.rotation; else delete f.rotation;
+    f.roof = { shape: "hip", pitch: 30, ridge: 0, overhang: oh, wallHeight: 0, ridgeHeight: 180, color: "#5a5d64", ridgePts: [], ridgeEdges: [], hipPts: [] };
     if (top?.outline?.length >= 3) {
-      const cx = top.outline.reduce((s, p) => s + p[0], 0) / top.outline.length;
-      const cy = top.outline.reduce((s, p) => s + p[1], 0) / top.outline.length;
-      f.outline = top.outline.map(([x, y]) => {
-        const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1;
-        return [Math.round(x + (dx / d) * overhang), Math.round(y + (dy / d) * overhang)];
-      });
+      f.outline = offsetOutline(top.outline, oh);
       f.owk = f.outline.map(() => "none");
       delete f.owc;
-      const g = seedDefaultRoofGraph(f.outline);
-      f.roof = { ...f.roof, ridgeHeight: 180, ...g };
     }
   });
   ed.st.setGhostFloor(true);
-  floorDone(ed, `Added Roof floor (+${overhang} cm overhang, no walls/stairs)`);
+  floorDone(ed, `Added Roof floor (+${oh} cm overhang). Add red ridge points and orange hip points to shape it.`);
+}
+
+/** S107: re-derives the current roof floor's outline from the floor below with a custom outward overhang (cm). */
+export function applyRoofOverhang(ed: FloorplanStudioEditor, overhang: number) {
+  const oh = Math.max(0, Math.min(150, Math.round(overhang)));
+  const keys = Object.keys(ed.st.layout.floors);
+  const idx = keys.indexOf(ed.st.floor);
+  const below = idx > 0 ? ed.st.layout.floors[keys[idx - 1]] : null;
+  if (!below?.outline || below.outline.length < 3) {
+    ed.status = "No floor below with an outline to copy from.";
+    ed.requestUpdate();
+    return;
+  }
+  ed.commit((f) => {
+    f.outline = offsetOutline(below.outline, oh);
+    f.owk = f.outline.map(() => "none");
+    delete f.owc;
+    if (f.roof) f.roof = { ...f.roof, overhang: oh };
+  });
+  ed.status = `Applied +${oh} cm overhang from ${below.title || keys[idx - 1]}`;
+  ed.requestUpdate();
 }
