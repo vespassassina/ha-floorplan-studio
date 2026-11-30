@@ -208,7 +208,7 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
   let parts: { index: number; tag: string; mesh: Mesh; mat: MeshLambertMaterial; rest: Color; shut?: boolean }[] = [];
   /** A linked tv, speaker or computer piece: a mesh of its own (so its colour can follow the state), at rest in the linked colour, on in the plan's on colour. */
   let pieceBodies: PieceBody[] = [];
-  let devBodies: { index: number; type: string; body: string; mesh: Mesh; mat: MeshLambertMaterial; rest: Color; lit: Mesh[]; on: boolean }[] = [];
+  let devBodies: { index: number; type: string; body: string; emits: boolean; mesh: Mesh; mat: MeshLambertMaterial; rest: Color; lit: Mesh[]; on: boolean }[] = [];
   let ballIdx: number[] = [], ballRest: Color[] = [], anchors: Anchors = { devices: new Map(), rooms: new Map() };
   const overlay = createOverlay(container), pools = createPools(scene), rings = createRings(scene), glow = createGlow(scene), suns = createSunPatches(scene), weatherFx = createWeatherFx(scene);
   let precipitating = false, lastWeatherT = 0;
@@ -748,7 +748,8 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
         const ux = b[1][0] - b[0][0], uy = b[1][1] - b[0][1];
         [[0.2, 5], [-0.22, 3]].forEach(([k, r]) => { const m = glow(new CylinderGeometry(r, r, 0.6, 18)); m.position.set(cx + ux * k, z1 + 0.3, cy + uy * k); });
       }
-      devBodies.push({ index: s.ref.index, type: s.tag, body: kind, mesh, mat, rest: p.colour, lit, on: false });
+      const emits = kind === "lamp" && /:(strip|shade|ceil|spot|head|flood)$/.test(s.id);
+      devBodies.push({ index: s.ref.index, type: s.tag, body: kind, emits, mesh, mat, rest: p.colour, lit, on: false });
     }
   }
   function buildPieces() {
@@ -832,8 +833,22 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
   }
   function applyBodies() {
     const L = liveNow ?? EMPTY, heat = paintOf("body-heating", undefined).colour, on = paintOf("screen-on", undefined).colour, driver = paintOf("driver-on", undefined).colour, off = paintOf("driver-off", undefined).colour, cool = paintOf("body-cool", undefined).colour, acHeat = paintOf("body-heat", undefined).colour;
+    const litLamp = new Map<number, Rgb>(L.lights.map((l) => [l.device, rgbOf(l.rgb)]));
     for (const b of devBodies) {
       const d = L.devices[b.index] ?? null;
+      if (b.emits) {
+        const rgb = litLamp.get(b.index);
+        if (rgb) {
+          b.mat.color.setRGB(rgb[0], rgb[1], rgb[2], SRGBColorSpace);
+          b.mat.emissive.setRGB(rgb[0] * 0.85, rgb[1] * 0.85, rgb[2] * 0.85, SRGBColorSpace);
+          b.on = true;
+        } else {
+          b.mat.color.copy(b.rest);
+          b.mat.emissive.setRGB(0, 0, 0);
+          b.on = false;
+        }
+        continue;
+      }
       if (b.body === "radiator") b.mat.color.copy(d && d.state === "on" ? heat : b.rest);
       // An AC unit wears the mode its icon shows (the class LiveDevice carries), so cooling is blue and heating orange as on the plan.
       if (b.body === "ac-wall" || b.body === "ac-floor") { const m = d ? /\b(cool|heat)\b/.exec(d.klass) : null; b.mat.color.copy(m ? (m[1] === "cool" ? cool : acHeat) : b.rest); }
@@ -1405,7 +1420,7 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
       carParts(tag: string, shown: boolean) { for (const b of pieceBodies) if (b.tag === tag) { b.mesh.visible = shown; if (b.twin) b.twin.visible = shown && b.away; } want(); },
       /** What the live state did to the scene: for the tests, which read the pixels too. */
       live() {
-        const body = (b: (typeof devBodies)[number]) => ({ index: b.index, type: b.type, colour: hexOf(b.mat.color), emissive: b.on && b.lit[0] ? hexOf((b.lit[0].material as MeshBasicMaterial).color) : "#000000" });
+        const body = (b: (typeof devBodies)[number]) => ({ index: b.index, type: b.type, colour: hexOf(b.mat.color), emissive: b.on && b.lit[0] ? hexOf((b.lit[0].material as MeshBasicMaterial).color) : hexOf(b.mat.emissive) });
         const c = new Color();
         return {
           builds, children: scene.children.length, pulsing, breathing,
