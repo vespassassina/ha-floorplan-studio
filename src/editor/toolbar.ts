@@ -1,4 +1,5 @@
 import { css, html, nothing } from "lit";
+import { mdiCubeOutline, mdiHelpCircleOutline, mdiRedo, mdiUndo } from "@mdi/js";
 import { live } from "./live-keep";
 import { CAM_POS, CAM_SIZES, DETAIL_LABELS, DETAIL_MODES, HEAT_KINDS, floorAbove, floorBelow, UI_ICONS, UNLINKED_TYPES, WALL_KINDS, layersSummary } from "../core";
 import type { HaData } from "../core";
@@ -14,6 +15,8 @@ import type { FloorplanStudioEditor } from "./editor-app";
 /** The toolbar's own styles: the bar, its menus and submenus, the Lock plan pill, the search box slot. */
 export const toolbarCss = css`
     .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0}
+    .bico{width:16px;height:16px;display:block}
+    .btn-ico{display:inline-flex;align-items:center;justify-content:center;padding:4px 7px;min-width:28px;min-height:28px}
     /* S8.10: the floor chips stay left (in normal flow, no longer followed by a .grow spacer — that span's own
        zero flex-basis let the menu cluster after it wrap onto a line of its own with nothing to push it right,
        "floating in the middle", the maintainer's original report). Everything else — status, Filter through File,
@@ -185,7 +188,7 @@ export function toolbarView(h: FloorplanStudioEditor, entries: SearchEntry[]) {
         <!-- S8.10 follow-up: status is the cluster's first item; growing it moves only its own left edge, never
              a button after it (see .status's own comment above). -->
         <label class="lockplan ${st.planLocked ? "on" : ""}" title=${st.planLocked ? "The plan is locked: walls, rooms, doors, windows, stairs and furniture stay as they are. Click to unlock it. Devices and objects can still be added, moved and removed" : "The plan is editable. Click to lock it: walls, rooms, doors, windows, stairs and furniture then stay as they are"}><input type="checkbox" id="fixPlan" aria-label="Lock plan" .checked=${live(st.planLocked)} @change=${(e: Event) => h.setPlanLocked((e.target as HTMLInputElement).checked)}><span class="lk" aria-hidden="true" style=${maskOf(st.planLocked ? UI_ICONS.lock : UI_ICONS.lockOpen)}></span><span>${st.planLocked ? "Plan locked" : "Plan editable"}</span></label>
-        <button class="chip" id="btn3d" aria-pressed=${pressed(h.open3d)} title=${h.open3d ? "Switch to 2D plan" : "Switch to 3D view"} @click=${() => h.toggle3d()}>${h.open3d ? "2D" : "3D"}</button>
+        <button class="chip btn-ico" id="btn3d" aria-pressed=${pressed(h.open3d)} aria-label=${h.open3d ? "Switch to 2D plan" : "Switch to 3D view"} title=${h.open3d ? "Switch to 2D plan" : "Switch to 3D view"} @click=${() => h.toggle3d()}><svg class="bico" viewBox="0 0 24 24" aria-hidden="true"><path d=${mdiCubeOutline} fill="currentColor"/></svg></button>
         ${hiddenNote ? html`<button class="btn layers-note" id="layersNote" title="Open the Layers tab" @click=${h.openLayers}>${hiddenNote}</button>` : nothing}
         <details class="menu" id="mAdd" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">Add</summary><div class="box">
           <details class="sub" id="addOpenings" @toggle=${onSubToggle}><summary class="btn">Openings</summary>
@@ -254,7 +257,8 @@ export function toolbarView(h: FloorplanStudioEditor, entries: SearchEntry[]) {
           ${viewsSub(h)}
           <button class="btn" id="recenter" @click=${() => { st.recenter(); h.requestUpdate(); }}>Re-center</button>
           <button class="btn keyed" id="fit" title="Fit the whole floor in the window" @click=${() => { st.fit(); h.requestUpdate(); }}>Fit to window${kbd(MENU_KEYS.fit)}</button>
-          <button class="btn" id="fullscreenBtn" aria-pressed=${pressed(h.fullscreenOn)} title="Expand Studio to fullscreen (shortcut: F)" @click=${() => h.toggleFullscreen()}>Fullscreen</button>
+          <button class="btn" id="view3dMenu" aria-pressed=${pressed(h.open3d)} title=${h.open3d ? "Switch to 2D plan" : "Switch to 3D view"} @click=${() => { h.toggle3d(); h.closeMenus(); }}>3D view</button>
+          <button class="btn" id="fullscreenBtn" aria-pressed=${pressed(h.fullscreenOn)} title="Expand Studio to fullscreen (shortcut: F)" @click=${() => { h.toggleFullscreen(); h.closeMenus(); }}>Fullscreen</button>
           <button class="btn" id="copyCardView" title="Copies center and zoom_level for a card pinned to what's on screen now" @click=${() => h.copyCardView()}>Copy card view</button>
         </div></details>
         <details class="menu" id="mEdit" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">Edit</summary><div class="box">
@@ -304,13 +308,13 @@ export function toolbarView(h: FloorplanStudioEditor, entries: SearchEntry[]) {
         <!-- S8.10 follow-up: Help, then Undo and Redo as the cluster's last items, so Redo's own right edge is
              the one the toolbar-alignment acceptance test pins. -->
         ${st.detail !== DEFAULT_DETAIL ? html`<span class="grp" id="detailMode" title="Set in View, Detail">Detail: ${DETAIL_LABELS[st.detail]}</span>` : nothing}
-        <button class="btn" id="help" aria-expanded=${pressed(st.helpOpen)} title="Controls and a step-by-step guide" @click=${() => h.toggleHelp()}>? Help</button>
+        <button class="btn btn-ico" id="help" aria-expanded=${pressed(st.helpOpen)} aria-label="Help" title="Controls and a step-by-step guide" @click=${() => h.toggleHelp()}><svg class="bico" viewBox="0 0 24 24" aria-hidden="true"><path d=${mdiHelpCircleOutline} fill="currentColor"/></svg></button>
         <!-- S8.10 follow-up (Opus review): Undo and Redo as one flex item (nowrap inside), so wrapping ever moves
              the pair together onto the next row — two separate items let the row that fit Undo split Redo onto
              its own row alone. -->
         <div class="btnpair">
-        <button class="btn light keyed" id="undo" ?disabled=${!st.canUndo} @click=${() => h.undo(true)}>Undo${kbd(MENU_KEYS.undo)}</button>
-        <button class="btn light keyed" id="redo" ?disabled=${!st.canRedo} @click=${() => h.undo(false)}>Redo${kbd(MENU_KEYS.redo)}</button>
+        <button class="btn light btn-ico" id="undo" ?disabled=${!st.canUndo} aria-label="Undo" title=${`Undo (${chordLabel(MENU_KEYS.undo, mac)})`} @click=${() => h.undo(true)}><svg class="bico" viewBox="0 0 24 24" aria-hidden="true"><path d=${mdiUndo} fill="currentColor"/></svg></button>
+        <button class="btn light btn-ico" id="redo" ?disabled=${!st.canRedo} aria-label="Redo" title=${`Redo (${chordLabel(MENU_KEYS.redo, mac)})`} @click=${() => h.undo(false)}><svg class="bico" viewBox="0 0 24 24" aria-hidden="true"><path d=${mdiRedo} fill="currentColor"/></svg></button>
         </div>
         </div>
         <input type="file" id="file" accept=".json,application/json" hidden @change=${(e: Event) => h.openFile(e)}>

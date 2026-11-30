@@ -346,7 +346,8 @@ export class FloorplanStudioPanel extends LitElement {
   }
 
   static styles = css`
-    :host { display: block; font: 14px/1.4 system-ui, sans-serif; box-sizing: border-box; min-height: 100%; padding: 8px 12px; background: ${unsafeCSS(panelVar("background"))}; color: ${unsafeCSS(panelVar("text"))}; }
+    :host { display: flex; flex-direction: column; font: 14px/1.4 system-ui, sans-serif; box-sizing: border-box; height: 100%; min-height: 100%; padding: 8px 12px; background: ${unsafeCSS(panelVar("background"))}; color: ${unsafeCSS(panelVar("text"))}; }
+    floorplan-studio-editor { flex: 1 1 auto; min-height: 0; }
     .msg { padding: 24px; }
     .update { margin: 0 0 8px; padding: 8px 12px; border-radius: 6px; background: ${unsafeCSS(panelVar("accent"))}; color: ${unsafeCSS(panelVar("accentText"))}; }
     .bar { display: flex; align-items: center; gap: 8px; margin: -8px -12px 8px; padding: 4px 8px; font-weight: 600; }
