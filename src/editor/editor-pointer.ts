@@ -1,4 +1,4 @@
-import { addHipPoint, addRidgePoint, dist, edgePoint, edgeRooms, removeHipPoint, removeRidgePoint, snapToOutline, wingRoofGeometry, worktopIndex, worktopPts, worktopShift, type Floor, insertPoint, LAMP_BOUNDS, nearestEdge, polys, type Pt, rotateAbout, snapped, snapPoint, stitch, type WallKind } from "../core";
+import { addHipPoint, addRidgePoint, dist, edgePoint, edgeRooms, removeHipPoint, removeRidgePoint, snapToOutline, toggleRidgeEdge, wingRoofGeometry, worktopIndex, worktopPts, worktopShift, type Floor, insertPoint, LAMP_BOUNDS, nearestEdge, polys, type Pt, rotateAbout, snapped, snapPoint, stitch, type WallKind } from "../core";
 import { type LooseRef, polyPts, ptOf, type PtRef, type Sel } from "./state";
 import { type Drag, type Hit, HOST, mirrorOnWall, round } from "./editor-kit";
 import { type Corner, furnitureNear, gridRound, looseEnds, movePointAll, pivotOnArc, pointsNear, scaleFurniture, segmentAt, snapRoomTo } from "./ops";
@@ -187,7 +187,7 @@ export const onDown = (ed: FloorplanStudioEditor, ev: PointerEvent) => {
   if (ed.finished) { if (sameDouble(ed, ev) && ed.finished.presses === 0) ed.finished.presses = 1; else ed.finished = null; }
   // The edge reach (8 px) goes first: a thin tv lying flush on a wall must not swallow it with its own padded box.
   let hit = hitOf(ev.target as Element);
-  if (ed.roofAddMode && f.roof && hit.k !== "rrp" && hit.k !== "rhp") {
+  if (ed.roofAddMode && f.roof && ed.roofAddMode !== "link" && hit.k !== "rrp" && hit.k !== "rhp") {
     const mode = ed.roofAddMode;
     const pt: Pt = ev.altKey ? round(p) : [gridRound(p[0], st.snapGrid), gridRound(p[1], st.snapGrid)];
     ed.commit((fl) => {
@@ -195,7 +195,7 @@ export const onDown = (ed: FloorplanStudioEditor, ev: PointerEvent) => {
       if (mode === "ridge") addRidgePoint(fl.roof, pt);
       else addHipPoint(fl.roof, fl.outline, p);
     });
-    ed.status = mode === "ridge" ? "Added red ridge point (connected to nearest ridge). Click again or press Esc." : "Added orange hip edge point (connected to nearest ridge). Click again or press Esc.";
+    ed.status = mode === "ridge" ? "Added red ridge point (linked to nearest ridge). Click again or press Esc." : "Added orange hip edge point (linked to nearest ridge). Click again or press Esc.";
     return;
   }
   if (hit.k === "bg" || hit.k === "room" || hit.k === "stairs") hit = edgeNear(ed, p) ?? hit;
@@ -299,6 +299,23 @@ export const onDown = (ed: FloorplanStudioEditor, ev: PointerEvent) => {
     }
     case "rrp": {
       if (!f.roof?.ridgePts?.[hit.i]) break;
+      if (ed.roofAddMode === "link" || ev.shiftKey) {
+        if (ed.roofLinkFrom === null) {
+          ed.roofLinkFrom = hit.i;
+          ed.status = `Ridge point ${hit.i + 1} picked — click another red ridge point to link/unlink a ridge line.`;
+        } else if (ed.roofLinkFrom === hit.i) {
+          ed.roofLinkFrom = null;
+          ed.status = "Cancelled ridge link.";
+        } else {
+          const a = ed.roofLinkFrom, b = hit.i;
+          ed.roofLinkFrom = null;
+          let added = false;
+          ed.commit((fl) => { if (fl.roof) added = toggleRidgeEdge(fl.roof, a, b); });
+          ed.status = added ? `Linked ridge points ${a + 1} and ${b + 1} with a red ridge line.` : `Removed ridge line between points ${a + 1} and ${b + 1}.`;
+        }
+        ed.requestUpdate();
+        break;
+      }
       ed.drag = { type: "rrp", base, i: hit.i, moved: false };
       break;
     }

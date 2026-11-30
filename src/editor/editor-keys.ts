@@ -90,7 +90,7 @@ export const onKey = (ed: FloorplanStudioEditor, ev: KeyboardEvent) => {
   if (ev.key === "Escape" && ed.asideMode === "add") { ev.preventDefault(); closeAddDev(ed); return; }
   if (ev.key === "Escape" && ed.installCodeOpen) { ev.preventDefault(); toggleInstallCode(ed); return; }
   if (ev.key === "Escape" && ed.traceScale) { ev.preventDefault(); cancelTraceScale(ed); return; }
-  if (ev.key === "Escape" && ed.roofAddMode) { ev.preventDefault(); ed.roofAddMode = null; ed.status = "Ready"; ed.requestUpdate(); return; }
+  if (ev.key === "Escape" && (ed.roofAddMode || ed.roofLinkFrom !== null)) { ev.preventDefault(); ed.roofAddMode = null; ed.roofLinkFrom = null; ed.status = "Ready"; ed.requestUpdate(); return; }
   if (ev.key === "Escape" && ed.ruler) { ev.preventDefault(); ed.toggleRuler(); return; }
   if (ev.key === "Escape" && ed.fullscreenOn) { ev.preventDefault(); ed.toggleFullscreen(); return; }
   if (ev.key === "Escape" && ed.traceMove) { ev.preventDefault(); ed.traceMove = false; ed.requestUpdate(); return; } // S40.2: ends Move first

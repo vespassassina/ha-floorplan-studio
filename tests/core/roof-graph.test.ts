@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { addHipPoint, addRidgePoint, buildRoofFaces, removeHipPoint, removeRidgePoint, resolvedRoofLines, seedDefaultRoofGraph } from "../../src/core/roof-graph";
+import { addHipPoint, addRidgePoint, buildRoofFaces, offsetOutline, removeHipPoint, removeRidgePoint, resolvedRoofLines, seedDefaultRoofGraph, toggleRidgeEdge } from "../../src/core/roof-graph";
 import { buildScene } from "../../src/core/scene";
 import { renderFloor } from "../../src/core/render";
 import { faceTriangles } from "../../src/card/three/mesh";
@@ -158,5 +158,34 @@ describe("S104: planar roof graph (spine ridges + hips), attic toggle, and 3D fa
     expect(rf.ridgeEdges).toEqual([[0, 1]]);
     removeHipPoint(rf, 0);
     expect(rf.hipPts).toHaveLength(5);
+  });
+
+  it("S107: offsetOutline expands an L-shaped perimeter outward by exact overhang cm and toggleRidgeEdge links/unlinks ridges", () => {
+    const lPoly: Pt[] = [[0, 0], [1000, 0], [1000, 400], [400, 400], [400, 1000], [0, 1000]];
+    const expanded = offsetOutline(lPoly, 40);
+    expect(expanded).toEqual([
+      [-40, -40],
+      [1040, -40],
+      [1040, 440],
+      [440, 440],
+      [440, 1040],
+      [-40, 1040],
+    ]);
+
+    // Empty roof floor (ridgePts: []) produces NO auto-generated roof solids or ridge lines
+    const emptyRoof: Floor = {
+      title: "Roof", outline: expanded, owk: expanded.map(() => "none"),
+      roof: { shape: "hip", overhang: 40, ridgeHeight: 180, ridgePts: [], ridgeEdges: [], hipPts: [] },
+      rooms: [], walls: [], stairs: [], doors: [], openings: [], extras: [], furniture: [], devices: [], unlinked: [],
+    } as unknown as Floor;
+    expect(buildScene(emptyRoof).solids.filter((s) => s.tag === "roof")).toHaveLength(0);
+    expect(renderFloor(emptyRoof, { scale: 1 })).not.toContain('class="roof-ridge"');
+
+    // toggleRidgeEdge links & unlinks two ridge points directly
+    const rf: NonNullable<Floor["roof"]> = { shape: "hip", ridgePts: [[200, 200], [800, 200], [200, 800]], ridgeEdges: [[0, 1]] };
+    expect(toggleRidgeEdge(rf, 0, 2)).toBe(true);
+    expect(rf.ridgeEdges).toEqual([[0, 1], [0, 2]]);
+    expect(toggleRidgeEdge(rf, 2, 0)).toBe(false);
+    expect(rf.ridgeEdges).toEqual([[0, 1]]);
   });
 });
