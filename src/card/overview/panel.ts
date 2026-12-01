@@ -110,7 +110,7 @@ export function make(d: OverviewDeps) {
   /** S24.7: the Overview's Unavailable row starts folded, like Scenes: its entry means "opened". */
   const UNAVAILABLE_OPEN = "a:unavailable:open";
 
-  /** S115 / S116: sidebar card order (mobile) and free-floating (x, y, z) positions over the stage (desktop), persisted in localStorage. */
+  /** S115 / S116 / S120: per-floor sidebar card order (mobile) and free-floating (x, y, z) positions over the stage (desktop), persisted in localStorage. */
   type CardScope = "home" | "room";
   interface CardPos { x: number; y: number; z: number }
   const ORDER_KEY = "fp-ov-order-v1";
@@ -119,19 +119,21 @@ export function make(d: OverviewDeps) {
     home: ["summary", "favs", "attn", "active"],
     room: ["summary", "scenes", "active", "devices"],
   };
-  let orderCache: Partial<Record<CardScope, string[]>> | null = null;
-  let posCache: Partial<Record<CardScope, Record<string, CardPos>>> | null = null;
+  let orderCache: Record<string, string[]> | null = null;
+  let posCache: Record<string, Record<string, CardPos>> | null = null;
   let topZ = 10;
   let dragState: { scope: CardScope; id: string } | null = null;
   let dragOverId: string | null = null;
   let suppressToggle = false;
 
-  function loadPositions(): Partial<Record<CardScope, Record<string, CardPos>>> {
+  const sKey = (scope: CardScope, floor?: string | null) => (floor ? `${scope}:${floor}` : scope);
+
+  function loadPositions(): Record<string, Record<string, CardPos>> {
     if (!posCache) {
       try {
         const raw = globalThis.localStorage?.getItem(POS_KEY);
         const parsed = raw ? JSON.parse(raw) : {};
-        const loaded: Partial<Record<CardScope, Record<string, CardPos>>> = parsed && typeof parsed === "object" ? parsed : {};
+        const loaded: Record<string, Record<string, CardPos>> = parsed && typeof parsed === "object" ? (parsed as Record<string, Record<string, CardPos>>) : {};
         posCache = loaded;
         for (const sc of Object.values(loaded)) {
           if (!sc || typeof sc !== "object") continue;
@@ -158,64 +160,66 @@ export function make(d: OverviewDeps) {
     return { x: rightX, y: 320, z: 4 };
   }
 
-  function cardPos(scope: CardScope, id: string, stageW: number, hasAttn: boolean): CardPos {
-    const saved = loadPositions()[scope]?.[id];
+  function cardPos(scope: CardScope, floor: string | null | undefined, id: string, stageW: number, hasAttn: boolean): CardPos {
+    const all = loadPositions(), fk = sKey(scope, floor);
+    const saved = all[fk]?.[id] ?? all[scope]?.[id];
     if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) return saved;
     return defaultCardPos(scope, id, stageW, hasAttn);
   }
 
-  function saveCardPos(c: FloorplanStudioCard, scope: CardScope, id: string, pos: CardPos): void {
-    const all = loadPositions();
-    posCache = { ...all, [scope]: { ...(all[scope] ?? {}), [id]: pos } };
+  function saveCardPos(c: FloorplanStudioCard, scope: CardScope, floor: string | null | undefined, id: string, pos: CardPos): void {
+    const all = loadPositions(), fk = sKey(scope, floor);
+    posCache = { ...all, [fk]: { ...(all[fk] ?? {}), [id]: pos } };
     try { globalThis.localStorage?.setItem(POS_KEY, JSON.stringify(posCache)); } catch { /* storage blocked */ }
     c.requestUpdate();
   }
 
-  function resetPositions(c: FloorplanStudioCard, scope: CardScope): void {
-    const all = loadPositions();
+  function resetPositions(c: FloorplanStudioCard, scope: CardScope, floor?: string | null): void {
+    const all = loadPositions(), fk = sKey(scope, floor);
     const next = { ...all };
+    delete next[fk];
     delete next[scope];
     posCache = next;
     try { globalThis.localStorage?.setItem(POS_KEY, JSON.stringify(posCache)); } catch { /* storage blocked */ }
     c.requestUpdate();
   }
 
-  function loadOrder(scope: CardScope): string[] {
+  function loadOrder(scope: CardScope, floor?: string | null): string[] {
     if (!orderCache) {
       try {
         const raw = globalThis.localStorage?.getItem(ORDER_KEY);
         const parsed = raw ? JSON.parse(raw) : {};
-        orderCache = parsed && typeof parsed === "object" ? parsed : {};
+        orderCache = parsed && typeof parsed === "object" ? (parsed as Record<string, string[]>) : {};
       } catch {
         orderCache = {};
       }
     }
-    const def = DEFAULT_ORDER[scope];
-    const raw = orderCache?.[scope];
+    const def = DEFAULT_ORDER[scope], fk = sKey(scope, floor);
+    const raw = orderCache?.[fk] ?? orderCache?.[scope];
     const saved = Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string" && def.includes(x)) : [];
     const seen = new Set(saved);
     return [...saved, ...def.filter((x) => !seen.has(x))];
   }
 
-  function saveOrder(c: FloorplanStudioCard, scope: CardScope, next: string[]): void {
-    orderCache = { ...(orderCache ?? {}), [scope]: next };
+  function saveOrder(c: FloorplanStudioCard, scope: CardScope, floor: string | null | undefined, next: string[]): void {
+    orderCache = { ...(orderCache ?? {}), [sKey(scope, floor)]: next };
     try { globalThis.localStorage?.setItem(ORDER_KEY, JSON.stringify(orderCache)); } catch { /* storage blocked */ }
     c.requestUpdate();
   }
 
-  function moveCard(c: FloorplanStudioCard, scope: CardScope, fromId: string, toId: string): void {
+  function moveCard(c: FloorplanStudioCard, scope: CardScope, floor: string | null | undefined, fromId: string, toId: string): void {
     if (fromId === toId) return;
-    const ord = loadOrder(scope);
+    const ord = loadOrder(scope, floor);
     const fi = ord.indexOf(fromId), ti = ord.indexOf(toId);
     if (fi < 0 || ti < 0) return;
     ord.splice(fi, 1);
     ord.splice(ti, 0, fromId);
-    saveOrder(c, scope, ord);
+    saveOrder(c, scope, floor, ord);
   }
 
-  function stepCard(c: FloorplanStudioCard, scope: CardScope, id: string, dir: -1 | 1, visibleIds: string[]): void {
+  function stepCard(c: FloorplanStudioCard, scope: CardScope, floor: string | null | undefined, id: string, dir: -1 | 1, visibleIds: string[]): void {
     const vi = visibleIds.indexOf(id), target = visibleIds[vi + dir];
-    if (target) moveCard(c, scope, id, target);
+    if (target) moveCard(c, scope, floor, id, target);
   }
 
   interface CardSpec {
@@ -233,20 +237,21 @@ export function make(d: OverviewDeps) {
   }
 
   function renderCardDeck(c: FloorplanStudioCard, scope: CardScope, cards: CardSpec[]) {
-    const hidden = hiddenCards(scope);
+    const fl = c._floorKey();
+    const hidden = hiddenCards(scope, fl);
     const byId = new Map(cards.filter((k) => !hidden.has(k.id)).map((k) => [k.id, k]));
-    const ordered = loadOrder(scope).map((id) => byId.get(id)).filter((x): x is CardSpec => !!x);
+    const ordered = loadOrder(scope, fl).map((id) => byId.get(id)).filter((x): x is CardSpec => !!x);
     const visIds = ordered.map((k) => k.id);
     const floating = c._frame === "side";
     const stageW = Math.max(640, c.getBoundingClientRect().width || 1000);
     const hasAttn = byId.has("attn");
     return html`<div class="fp-ov-cards" data-scope=${scope}>${ordered.map((k, idx) => {
-      const fKey = k.foldKey ?? `card:${scope}:${k.id}`;
+      const fKey = k.foldKey ?? `card:${sKey(scope, fl)}:${k.id}`;
       const folded = k.invertFold ? !c._foldedCats.has(fKey) : c._foldedCats.has(fKey);
       const isDrag = dragState?.scope === scope && dragState.id === k.id;
       const isOver = dragState?.scope === scope && dragOverId === k.id && dragState.id !== k.id;
       const secCls = ["fp-ov-card", k.cls ?? "", folded ? "fp-card-folded" : "", isDrag ? "fp-card-dragging" : "", isOver ? "fp-card-over" : ""].filter(Boolean).join(" ");
-      const pos = floating ? cardPos(scope, k.id, stageW, hasAttn) : null;
+      const pos = floating ? cardPos(scope, fl, k.id, stageW, hasAttn) : null;
       const posStyle = pos ? `left:${Math.round(pos.x)}px;top:${Math.round(pos.y)}px;z-index:${pos.z}` : "";
 
       const onPtrDown = (e: PointerEvent) => {
@@ -287,9 +292,9 @@ export function make(d: OverviewDeps) {
           if (moved) {
             suppressToggle = true;
             setTimeout(() => { suppressToggle = false; }, 0);
-            saveCardPos(c, scope, k.id, { x: Math.round(curX), y: Math.round(curY), z });
+            saveCardPos(c, scope, fl, k.id, { x: Math.round(curX), y: Math.round(curY), z });
           } else {
-            saveCardPos(c, scope, k.id, { x: Math.round(origX), y: Math.round(origY), z });
+            saveCardPos(c, scope, fl, k.id, { x: Math.round(origX), y: Math.round(origY), z });
           }
         };
         window.addEventListener("pointermove", onMove);
@@ -315,14 +320,14 @@ export function make(d: OverviewDeps) {
         e.preventDefault();
         const from = dragState.id;
         dragState = null; dragOverId = null;
-        moveCard(c, scope, from, k.id);
+        moveCard(c, scope, fl, from, k.id);
       };
       const onDragEnd = () => {
         if (dragState || dragOverId) { dragState = null; dragOverId = null; c.requestUpdate(); }
       };
       const mvBtns = !floating && visIds.length > 1 ? html`<span class="fp-ov-mv">
-        <button type="button" class="fp-ov-mv-b" aria-label=${t("Move up")} ?disabled=${idx === 0} @click=${(e: Event) => { e.stopPropagation(); stepCard(c, scope, k.id, -1, visIds); }}>↑</button>
-        <button type="button" class="fp-ov-mv-b" aria-label=${t("Move down")} ?disabled=${idx === visIds.length - 1} @click=${(e: Event) => { e.stopPropagation(); stepCard(c, scope, k.id, 1, visIds); }}>↓</button>
+        <button type="button" class="fp-ov-mv-b" aria-label=${t("Move up")} ?disabled=${idx === 0} @click=${(e: Event) => { e.stopPropagation(); stepCard(c, scope, fl, k.id, -1, visIds); }}>↑</button>
+        <button type="button" class="fp-ov-mv-b" aria-label=${t("Move down")} ?disabled=${idx === visIds.length - 1} @click=${(e: Event) => { e.stopPropagation(); stepCard(c, scope, fl, k.id, 1, visIds); }}>↓</button>
       </span>` : nothing;
       return html`<section class=${secCls} data-card=${k.id} style=${posStyle} @dragover=${onDragOver} @drop=${onDrop} @dragend=${onDragEnd}>
         <div class=${["fp-ov-card-hd", k.hdCls ?? ""].filter(Boolean).join(" ")} draggable=${floating ? "false" : "true"} @pointerdown=${onPtrDown} @dragstart=${onDragStart}>
@@ -334,7 +339,7 @@ export function make(d: OverviewDeps) {
           </button>
           ${k.extra ?? nothing}
           ${mvBtns}
-          <button type="button" class="fp-ov-hide" aria-label=${t("Hide")} title=${t("Hide")} @click=${(e: Event) => { e.stopPropagation(); toggleCardVisible(c, scope, k.id); }}>×</button>
+          <button type="button" class="fp-ov-hide" aria-label=${t("Hide")} title=${t("Hide")} @click=${(e: Event) => { e.stopPropagation(); toggleCardVisible(c, scope, k.id, fl); }}>×</button>
         </div>
         ${folded ? nothing : k.rawBody ? k.body() : html`<div class="fp-ov-card-body">${k.body()}</div>`}
       </section>`;
@@ -870,7 +875,7 @@ export function make(d: OverviewDeps) {
         <div class="fp-active-head">
           ${summary ? html`<button type="button" class="fp-back" aria-label=${t("Back")} title=${t("Back")} @click=${() => back(c)}>←</button>` : nothing}
           <span class="fp-active-title">${t("Home")}${crumb ? html`<span class="fp-crumb"> › ${crumb}</span>` : nothing}</span>
-          <button type="button" class="fp-active-collapse fp-ov-reset" aria-label=${t("Reset view")} title=${t("Reset view")} @click=${() => resetPositions(c, summary ? "room" : "home")}>↺</button>
+          <button type="button" class="fp-active-collapse fp-ov-reset" aria-label=${t("Reset view")} title=${t("Reset view")} @click=${() => resetPositions(c, summary ? "room" : "home", shown)}>↺</button>
           ${summary
           ? nothing
           : html`<button

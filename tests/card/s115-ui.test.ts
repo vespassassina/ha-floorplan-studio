@@ -78,17 +78,18 @@ describe("S115: 3D badges, replay drawer SVG namespace, and movable collapsible 
     expect(cardsAfter[0]).toBe("active");
     expect(cardsAfter[1]).toBe("summary");
 
-    // Verify order persisted in localStorage
+    // Verify order persisted per floor in localStorage
     const saved = JSON.parse(localStorage.getItem("fp-ov-order-v1") ?? "{}");
-    expect(saved.home.indexOf("active")).toBeLessThan(saved.home.indexOf("summary"));
+    const homeOrder = saved["home:ground"] as string[];
+    expect(homeOrder.indexOf("active")).toBeLessThan(homeOrder.indexOf("summary"));
 
-    // S117: hide summary card via its × button, verify View menu Cards checkbox reflects it, and persist
+    // S117 / S120: hide summary card via its × button, verify View menu Cards checkbox reflects it, and persist per floor
     const hideBtn = el.shadowRoot!.querySelector('.fp-ov-card[data-card="summary"] .fp-ov-hide') as HTMLButtonElement;
     hideBtn.click();
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('.fp-ov-card[data-card="summary"]')).toBeNull();
     const hidden = JSON.parse(localStorage.getItem("fp-ov-hidden-v1") ?? "{}");
-    expect(hidden.home).toContain("summary");
+    expect(hidden["home:ground"]).toContain("summary");
     const cardsSec = menuSections(el).find((s) => s.label === "Cards");
     expect(cardsSec).toBeTruthy();
     expect(cardsSec!.items.find((i) => i.value === "card:home:summary")?.checked).toBe(false);

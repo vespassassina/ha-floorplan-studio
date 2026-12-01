@@ -67,14 +67,18 @@ function popupWithoutSheet(c: FloorplanStudioCard) {
 
 const HIDDEN_CARDS_KEY = "fp-ov-hidden-v1";
 export type OverviewCardScope = "home" | "room";
-let hiddenCardsCache: Partial<Record<OverviewCardScope, string[]>> | null = null;
+let hiddenCardsCache: Record<string, string[]> | null = null;
 
-function loadHiddenCards(): Partial<Record<OverviewCardScope, string[]>> {
+function scopeKey(scope: OverviewCardScope, floor?: string | null): string {
+  return floor ? `${scope}:${floor}` : scope;
+}
+
+function loadHiddenCards(): Record<string, string[]> {
   if (!hiddenCardsCache) {
     try {
       const raw = globalThis.localStorage?.getItem(HIDDEN_CARDS_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
-      hiddenCardsCache = parsed && typeof parsed === "object" ? parsed : {};
+      hiddenCardsCache = parsed && typeof parsed === "object" ? (parsed as Record<string, string[]>) : {};
     } catch {
       hiddenCardsCache = {};
     }
@@ -82,17 +86,19 @@ function loadHiddenCards(): Partial<Record<OverviewCardScope, string[]>> {
   return hiddenCardsCache!;
 }
 
-/** S117: set of card IDs hidden by the user in `scope` (`home` or `room`), persisted in localStorage. */
-export function hiddenCards(scope: OverviewCardScope): Set<string> {
-  const arr = loadHiddenCards()[scope];
+/** S117 / S120: set of card IDs hidden by the user in `scope` (`home` or `room`) for `floor`, persisted in localStorage. */
+export function hiddenCards(scope: OverviewCardScope, floor?: string | null): Set<string> {
+  const all = loadHiddenCards();
+  const key = scopeKey(scope, floor);
+  const arr = Object.prototype.hasOwnProperty.call(all, key) ? all[key] : all[scope];
   return new Set(Array.isArray(arr) ? arr.filter((x): x is string => typeof x === "string") : []);
 }
 
-/** S117: toggle visibility of a floating/sidebar card and persist in localStorage. */
-export function toggleCardVisible(c: FloorplanStudioCard, scope: OverviewCardScope, id: string): void {
-  const set = hiddenCards(scope);
+/** S117 / S120: toggle visibility of a floating/sidebar card for `scope` + `floor` and persist in localStorage. */
+export function toggleCardVisible(c: FloorplanStudioCard, scope: OverviewCardScope, id: string, floor?: string | null): void {
+  const set = hiddenCards(scope, floor);
   if (!set.delete(id)) set.add(id);
-  const next = { ...loadHiddenCards(), [scope]: [...set] };
+  const next = { ...loadHiddenCards(), [scopeKey(scope, floor)]: [...set] };
   hiddenCardsCache = next;
   try { globalThis.localStorage?.setItem(HIDDEN_CARDS_KEY, JSON.stringify(next)); } catch { /* storage blocked */ }
   c.requestUpdate();

@@ -5273,3 +5273,10 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 ## Sprint 118 — Top command pill controls & v0.69.0 release
 
 - [x] **S118.1** Moved Search, Lights off, Turn off on this floor, All floors, and Legend into the top unmovable header pill (`.fp-active-head .fp-head-bar` in `src/card/overview/panel.ts`, `css.ts`) and removed the separate Search floating card (`card-menu.ts`).
+
+---
+
+## Sprint 119–120 — Masonry Active packing, per-floor card setup, and pan-at-1x view memory
+
+- [x] **S119.1** Switched `.fp-ov-act` and `.fp-room-devices` to 2-column CSS masonry (`src/card/overview/css.ts`) so category blocks flow tightly without vertical voids.
+- [x] **S120.1** Persisted floating card positions, visibility, order, and collapsed state per floor (`src/card/card-overview.ts`, `card-menu.ts`, `overview/panel.ts`), and enabled panning at `1×` fit zoom (`src/card/viewport.ts`) so each floor remembers both its card layout and the house's position in the preview area.
