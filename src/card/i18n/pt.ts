@@ -368,5 +368,7 @@ const c: Catalogue = {
   "Show timeline graphs": "Mostrar gráficos da cronologia",
   "Signals": "Sinais",
   "Timeline graphs": "Gráficos da cronologia",
+  "Move up": "Mover para cima",
+  "Move down": "Mover para baixo",
 };
 export default c;

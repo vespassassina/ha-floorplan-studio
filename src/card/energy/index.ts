@@ -741,32 +741,48 @@ export function energyDrawerView({ html, nothing, t }: EnergyTools, m: EnergyDra
     lanes.push({ key: "activity", icon: EXTRA_ICONS.activity, label: t("Events"), colorVar: "--fp-primary", valText: `${counts[curIdx]}`, buckets, stepMs: binMs, mode: "bar" });
   }
   const renderLane = (l: LaneSpec) => {
-    let body: unknown;
+    let areaPts = "", linePts = "", pastD = "", afterD = "";
     if (l.mode === "line") {
       const vals = l.buckets.map((b) => b.value).filter(Number.isFinite);
-      const lo = Math.min(...vals), hi = Math.max(lo + 1e-6, ...vals), rng = hi - lo;
-      const pts = l.buckets.filter((b) => Number.isFinite(b.value)).map((b) => {
-        const x = (((b.start + b.end) / 2 - m.startMs) / span) * W;
-        const y = H - 2 - ((b.value - lo) / rng) * (H - 4);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      });
-      const firstX = pts[0]?.split(",")[0] ?? "0", lastX = pts[pts.length - 1]?.split(",")[0] ?? String(W);
-      body = pts.length ? html`<polygon class="fp-rpd-area" points="${firstX},${H} ${pts.join(" ")} ${lastX},${H}"/><polyline class="fp-rpd-line" points=${pts.join(" ")}/>` : nothing;
+      if (vals.length) {
+        const lo = Math.min(...vals), hi = Math.max(lo + 1e-6, ...vals), rng = hi - lo;
+        const pts = l.buckets.filter((b) => Number.isFinite(b.value)).map((b) => {
+          const x = (((b.start + b.end) / 2 - m.startMs) / span) * W;
+          const y = H - 2 - ((b.value - lo) / rng) * (H - 4);
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        });
+        if (pts.length) {
+          const firstX = pts[0].split(",")[0], lastX = pts[pts.length - 1].split(",")[0];
+          linePts = pts.join(" ");
+          areaPts = `${firstX},${H} ${linePts} ${lastX},${H}`;
+        }
+      }
     } else {
       const maxV = Math.max(1e-6, ...l.buckets.map((b) => Math.abs(b.value)));
       const barW = Math.max(1.5, (l.stepMs / span) * W - 0.5);
-      body = l.buckets.map((b) => {
-        if (!Number.isFinite(b.value) || b.value === 0) return nothing;
+      const past: string[] = [], after: string[] = [];
+      for (const b of l.buckets) {
+        if (!Number.isFinite(b.value) || b.value === 0) continue;
         const x = ((b.start - m.startMs) / span) * W;
         const h = Math.max(1.5, (Math.abs(b.value) / maxV) * (H - 2));
-        const cls = b.start > m.tMs ? "fp-rpd-bar fp-rpd-bar-after" : "fp-rpd-bar";
-        return html`<rect class=${cls} x=${x.toFixed(2)} y=${(H - h).toFixed(2)} width=${barW.toFixed(2)} height=${h.toFixed(2)} rx="0.5"/>`;
-      });
+        const y = H - h;
+        const seg = `M${x.toFixed(1)},${y.toFixed(1)}h${barW.toFixed(1)}v${h.toFixed(1)}h-${barW.toFixed(1)}Z`;
+        (b.start > m.tMs ? after : past).push(seg);
+      }
+      pastD = past.join("");
+      afterD = after.join("");
     }
+    const tx = Math.max(0, tX - 0.75).toFixed(2);
     return html`<div class="fp-rpd-row" data-lane=${l.key} style="--rpd-c:var(${l.colorVar})">
       <div class="fp-rpd-meta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d=${l.icon} fill="currentColor"/></svg><span class="fp-rpd-lbl">${l.label}</span><span class="fp-rpd-val">${l.valText}</span></div>
       <div class="fp-rpd-track" role="slider" aria-label=${l.label} @pointerdown=${scrub}>
-        <svg class="fp-rpd-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${body}<rect class="fp-rpd-tline" x=${Math.max(0, tX - 0.75).toFixed(2)} y="0" width="1.5" height=${H}/></svg>
+        <svg class="fp-rpd-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+          <polygon class="fp-rpd-area" points=${areaPts}/>
+          <polyline class="fp-rpd-line" points=${linePts}/>
+          <path class="fp-rpd-bar" d=${pastD}/>
+          <path class="fp-rpd-bar fp-rpd-bar-after" d=${afterD}/>
+          <rect class="fp-rpd-tline" x=${tx} y="0" width="1.5" height=${H}/>
+        </svg>
       </div>
     </div>`;
   };

@@ -368,5 +368,7 @@ const c: Catalogue = {
   "Show timeline graphs": "显示时间轴图表",
   "Signals": "信号",
   "Timeline graphs": "时间轴图表",
+  "Move up": "上移",
+  "Move down": "下移",
 };
 export default c;

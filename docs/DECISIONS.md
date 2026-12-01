@@ -2,6 +2,14 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-01: Replay drawer SVG fix, 3D room badges, and draggable collapsible sidebar cards (S115)
+
+1. Fixed empty timeline graphs in `src/card/energy/index.ts` by rendering `<path>`, `<polygon>`, `<polyline>`, and `<rect>` directly inside the single `html\`<svg>...\`` template (avoiding nested `html\`<rect/>\`` which Lit creates in the HTML namespace).
+2. Centered the collapsed Replay button in `.fp-rp-idle` (`src/card/card-replay.ts`).
+3. Wired enabled room corner badges (`room.badges.corner`) into 3D via `liveDeps` (`src/core/three-deps.ts`, `src/core/live-build.ts`, `src/card/three/overlay.ts`), reusing `.cb` / `.cb-*` theme styles from `FLOORPLAN_CSS`.
+4. Redesigned the Floor/Room left sidebar (`src/card/overview/panel.ts`, `src/card/overview/css.ts`) into draggable, reorderable (drag-and-drop + up/down arrows), collapsible cards with persisted order (`fp-ov-order-v1`) and fold state (`_foldedCats`), plus a 2-column KPI pill grid for room facts.
+5. Raised `CARD_GROWTH_LIMIT` (`58220` -> `59220`, `<= 150,000` gz, measured `149,038` gz) and `OVERVIEW_CHUNK_LIMIT` (`12000` -> `13500` gz, measured `12,848` gz) in `tests/card/size-budget.spec.ts`.
+
 ## 2026-12-01: Expandable bottom timeline graphs drawer under Replay bar (S112)
 
 1. Added `energyDrawerView` in `src/card/energy/index.ts` rendering ultra-slim (`22 px`) timeline lanes synced 1:1 with the replay playhead for **Energy**, **Solar**, **Gas**, **Water**, and **Events** (activity density from `onsets`), with direct click/drag scrubbing on any lane and live bucket readouts.

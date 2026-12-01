@@ -368,5 +368,7 @@ const c: Catalogue = {
   "Show timeline graphs": "Tijdlijngrafieken tonen",
   "Signals": "Signalen",
   "Timeline graphs": "Tijdlijngrafieken",
+  "Move up": "Omhoog",
+  "Move down": "Omlaag",
 };
 export default c;

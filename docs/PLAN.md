@@ -5249,3 +5249,9 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 ## Sprint 114 — Test suite & docs hygiene
 
 - [x] **S114.1** Fixed all 14 Vitest drifts (`tests/core/attention.test.ts` smoke rule, `tests/core/roof.test.ts` loft filter with ridge caps, `tests/editor/panel.test.ts` 4-floor demo home, and `tests/card/i18n-catalogue.test.ts` raw-string wrapping + translations across all 9 languages) and logged S105–S114 in `docs/PLAN.md`.
+
+---
+
+## Sprint 115 — Replay drawer SVG fix, 3D room badges, and draggable sidebar cards
+
+- [x] **S115.1** Fixed empty Replay timeline drawer graphs (`src/card/energy/index.ts` SVG namespace fix), centered the collapsed Replay button (`src/card/card-replay.ts`), rendered enabled room corner badges in 3D view (`src/core/room-badges.ts`, `three-deps.ts`, `live-build.ts`, `src/card/three/overlay.ts`), and redesigned the Floor/Room left sidebar into draggable, reorderable, collapsible cards with persisted order and fold state (`src/card/overview/panel.ts`, `css.ts`, `room-scenes-ui.ts`, all 9 i18n catalogues).

@@ -368,5 +368,7 @@ const c: Catalogue = {
   "Show timeline graphs": "Pokaż wykresy osi czasu",
   "Signals": "Sygnały",
   "Timeline graphs": "Wykresy osi czasu",
+  "Move up": "Przesuń w górę",
+  "Move down": "Przesuń w dół",
 };
 export default c;

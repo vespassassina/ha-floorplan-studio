@@ -18,6 +18,8 @@ export interface ScenesView {
   toggle: () => void;
   /** S50: opens the lazy WYSIWYG scene editor for this room. */
   onEdit?: () => void;
+  /** S115: render only the buttons container when wrapped by a collapsible sidebar card. */
+  bare?: boolean;
 }
 
 /** Nothing for a room with no scene and no light, so the section never prints an empty label. */
@@ -27,16 +29,18 @@ export function scenesTemplate(v: ScenesView) {
   const btn = (key: string, label: string, cls = "") => v.asking === key
     ? html`<button type="button" class="fp-scene fp-scene-ask" data-scene=${key} @click=${() => v.run(key)}>${t("Confirm: {name}", { name: label })}</button><button type="button" class="fp-scene" @click=${v.cancel}>${t("Cancel")}</button>`
     : html`<button type="button" class="fp-scene ${cls}" data-scene=${key} @click=${() => v.run(key)}>${label}</button>`;
+  const btns = html`<div class="fp-scenes">
+      ${ha.map((s) => btn(`ha:${s.entity}`, `${s.name}${s.playing ? " ■" : ""}`, `fp-scene-ha${s.playing ? " fp-scene-play" : ""}`))}
+      ${custom.map((s) => btn(`custom:${s.id}`, s.name))}
+      ${/* S24.8 (C2): no preset All off: the room's Lights off button does it, relays too. */ lights.length ? btn("preset:on", t("All on")) : nothing}
+      ${v.onEdit ? html`<button type="button" class="fp-scene-ed-btn" aria-label=${t("Scenes")} @click=${v.onEdit}>✎</button>` : nothing}
+    </div>`;
+  if (v.bare) return v.open ? btns : nothing;
   const count = ha.length + custom.length + (lights.length ? 1 : 0);
   return html`<div class="fp-active-group">
     <button type="button" class="fp-active-group-label fp-cat fp-scenes-head" aria-expanded=${String(v.open)} @click=${v.toggle}>
       <span class="fp-cat-chev" aria-hidden="true">${v.open ? "▾" : "▸"}</span><span class="fp-cat-name">${t("Scenes")}</span><span class="fp-active-count">${count}</span>
     </button>
-    ${v.open ? html`<div class="fp-scenes">
-      ${ha.map((s) => btn(`ha:${s.entity}`, `${s.name}${s.playing ? " ■" : ""}`, `fp-scene-ha${s.playing ? " fp-scene-play" : ""}`))}
-      ${custom.map((s) => btn(`custom:${s.id}`, s.name))}
-      ${/* S24.8 (C2): no preset All off: the room's Lights off button does it, relays too. */ lights.length ? btn("preset:on", t("All on")) : nothing}
-      ${v.onEdit ? html`<button type="button" class="fp-scene-ed-btn" aria-label=${t("Scenes")} @click=${v.onEdit}>✎</button>` : nothing}
-    </div>` : nothing}
+    ${v.open ? btns : nothing}
   </div>`;
 }

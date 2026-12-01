@@ -47,6 +47,8 @@ const CSS = `.fp3-ov{position:absolute;inset:0;overflow:hidden;pointer-events:no
 .fp3-gone circle{fill:var(--fp-bg);stroke:var(--fp-warn);stroke-width:2} .fp3-gone line{stroke:var(--fp-warn);stroke-width:2}
 .fp3-rm{text-align:center;white-space:nowrap;font:500 12px/1.25 var(--fp-font,system-ui,sans-serif)}
 .fp3-haz{display:inline-flex;align-items:center;justify-content:center;gap:3px;margin-bottom:2px}
+.fp3-badges{display:inline-flex;align-items:center;justify-content:center;gap:3px;margin-top:2px}
+.fp3-badges svg{width:18px;height:18px;display:block;pointer-events:none}
 .fp3-h-air,.fp3-h-smk{display:inline-flex;align-items:center;justify-content:center;border-radius:3px;font-weight:700;line-height:1;border:1px solid var(--fp-outline)}
 .fp3-h-air{background:var(--fp-warn);color:var(--fp-on-light);font-size:10px;padding:1px 4px}
 .fp3-h-smk{background:var(--fp-danger);color:var(--fp-on-dark);font-size:13px;padding:2px 6px}
@@ -70,7 +72,7 @@ export function createOverlay(container: HTMLElement) {
   /** S35.5 / S100: a linked car's badge and a generating solar panel's production badge. */
   const cars = new Map<number, Item & { bolt: SVGSVGElement; away: SVGSVGElement; gone: SVGSVGElement; level: HTMLElement }>();
   const solars = new Map<number, Item & { val: HTMLElement }>();
-  const icons = new Map<number, Item & { svg: SVGSVGElement; g: SVGGElement; dv: HTMLElement | null; dn: HTMLElement | null; th: HTMLImageElement | null; box: Thumb | null }>(), rooms = new Map<number, Item & { haz: HTMLElement; hAir: HTMLElement; hSmk: HTMLElement; name: HTMLElement; val: HTMLElement; kind: string; area: number }>();
+  const icons = new Map<number, Item & { svg: SVGSVGElement; g: SVGGElement; dv: HTMLElement | null; dn: HTMLElement | null; th: HTMLImageElement | null; box: Thumb | null }>(), rooms = new Map<number, Item & { haz: HTMLElement; hAir: HTMLElement; hSmk: HTMLElement; name: HTMLElement; val: HTMLElement; badges: HTMLElement; kind: string; area: number }>();
   /** Measured size of an element (px), kept until its text changes: reading it is a layout, so it is done once, not per frame. */
   const sizes = new Map<Element, [number, number]>();
   // A 0 x 0 answer means the element is not laid out yet (hidden card, no font), so it is not kept: it is measured again next time.
@@ -214,34 +216,53 @@ export function createOverlay(container: HTMLElement) {
     if (live.labels) {
       anchors.rooms.forEach((a, r) => {
         const lr = live.rooms[r];
-        if (!lr || (!lr.name && !lr.readout && !lr.airBad && !lr.smoke)) return;
+        if (!lr || (!lr.name && !lr.readout && !lr.airBad && !lr.smoke && !lr.badges?.length)) return;
         seenR.add(r);
         let it = rooms.get(r);
         if (!it) {
-          const el = document.createElement("div"), haz = document.createElement("div"), hAir = text("fp3-h-air", "⚠"), hSmk = text("fp3-h-smk", "⚠"), name = text("fp3-name", ""), val = text("fp3-val", "");
+          const el = document.createElement("div"), haz = document.createElement("div"), hAir = text("fp3-h-air", "⚠"), hSmk = text("fp3-h-smk", "⚠"), name = text("fp3-name", ""), val = text("fp3-val", ""), badges = document.createElement("div");
           el.className = "fp3-rm";
           el.style.visibility = "hidden";
           el.setAttribute("data-r", String(r));
           haz.className = "fp3-haz";
+          badges.className = "fp3-badges";
           hAir.setAttribute("aria-label", "Air quality warning");
           hSmk.setAttribute("aria-label", "Smoke detected");
           haz.append(hAir, hSmk);
-          el.append(haz, name, val);
+          el.append(haz, name, val, badges);
           root.appendChild(el);
-          rooms.set(r, (it = { el, haz, hAir, hSmk, name, val, at: a, sig: "", shown: false, x: NaN, y: NaN, kind: "room", area: 0 }));
+          rooms.set(r, (it = { el, haz, hAir, hSmk, name, val, badges, at: a, sig: "", shown: false, x: NaN, y: NaN, kind: "room", area: 0 }));
           dirty = true;
         }
         const info = anchors.roomInfo?.get(r);
         it.kind = info?.kind ?? "room"; it.area = info?.area ?? 0;
         if (it.at[0] !== lr.at[0] || it.at[2] !== lr.at[1]) dirty = true;
         it.at = [lr.at[0], a[1], lr.at[1]];
-        const sig = `${lr.name}\u0000${lr.readout}\u0000${lr.airBad ? 1 : 0}${lr.smoke ? 1 : 0}`;
+        const bSig = lr.badges?.map((b) => `${b.kind}:${b.on ? 1 : 0}:${b.tone ?? ""}`).join(",") ?? "";
+        const sig = `${lr.name}\u0000${lr.readout}\u0000${lr.airBad ? 1 : 0}${lr.smoke ? 1 : 0}\u0000${bSig}`;
         if (sig !== it.sig) {
           it.sig = sig;
           it.hAir.style.display = lr.airBad ? "" : "none";
           it.hSmk.style.display = lr.smoke ? "" : "none";
           it.haz.style.display = lr.airBad || lr.smoke ? "" : "none";
           it.name.textContent = lr.name; it.val.textContent = lr.readout; it.name.hidden = !lr.name; it.val.hidden = !lr.readout;
+          it.badges.replaceChildren();
+          if (lr.badges?.length) {
+            it.badges.style.display = "";
+            for (const b of lr.badges) {
+              const svg = document.createElementNS(NS, "svg");
+              svg.setAttribute("viewBox", "0 0 24 24");
+              svg.setAttribute("class", ["cb", `cb-${b.kind}`, b.on ? "on" : "", b.tone ? `cb-${b.tone}` : ""].filter(Boolean).join(" "));
+              const circ = document.createElementNS(NS, "circle");
+              circ.setAttribute("class", "cb-bg"); circ.setAttribute("cx", "12"); circ.setAttribute("cy", "12"); circ.setAttribute("r", "10.5");
+              const p = document.createElementNS(NS, "path");
+              p.setAttribute("class", "cb-i"); p.setAttribute("d", b.path); p.setAttribute("transform", "translate(4.2 4.2) scale(0.65)");
+              svg.append(circ, p);
+              it.badges.appendChild(svg);
+            }
+          } else {
+            it.badges.style.display = "none";
+          }
           sizes.delete(it.el); sizes.delete(it.name); sizes.delete(it.val); dirty = true;
         }
       });
