@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-01: Expandable bottom timeline graphs drawer under Replay bar (S112)
+
+1. Added `energyDrawerView` in `src/card/energy/index.ts` rendering ultra-slim (`22 px`) timeline lanes synced 1:1 with the replay playhead for **Energy**, **Solar**, **Gas**, **Water**, and **Events** (activity density from `onsets`), with direct click/drag scrubbing on any lane and live bucket readouts.
+2. Wired a collapsed-by-default toggle button (`fp-rp-drawer-btn`) in `src/card/replay/bar.ts` and `src/card/card-replay.ts`, recalculating 2D SVG scale (`measurePx`), Overview sheet frame (`measureFrame`), and 3D WebGL viewport (`_view3d.resize()`) on open/close.
+3. Raised lazy chunk caps `REPLAY_CHUNK_LIMIT` (`6000` -> `6500` gz, measured `6,028` gz) and `ENERGY_CHUNK_LIMIT` (`6000` -> `8000` gz, measured `7,243` gz) in `tests/card/size-budget.spec.ts` (0 B impact on main card).
+
 ## 2026-11-30: Air quality gauge & CO2/HVOC/PM KPIs in Overview left bar (S111)
 
 1. Added `airGaugeTile` and `roomAirGauge` in `src/card/overview/panel.ts` (+ styles in `src/card/overview/css.ts`) showing an Air Quality status gauge (`Good` / `Fair` / `Poor`) and 3 main KPIs (`CO₂`, `HVOC`, `PM`) in the Overview glance strip and room summary whenever a room or floor has associated `room.airQuality` or `air_quality` devices.

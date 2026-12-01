@@ -157,7 +157,7 @@ test(`the form chunk is at most ${FORM_CHUNK_LIMIT} bytes gzipped, and it is not
 });
 
 // S39.2: the history parser is a lazy chunk (src/card/replay/history.ts), loaded the first time Replay opens. Nobody who never opens it pays for it.
-const REPLAY_CHUNK_LIMIT = 6000; // gzip; 728 when written, 1,455 before replay 2 (docs/specs/replay-2.md item 21 raises it for the events, the filters and the request)
+const REPLAY_CHUNK_LIMIT = 6500; // S112: raised from 6000 for timeline drawer toggle button (measured 6,028 gz; lazy chunk; DECISIONS). Was 6000 (replay-2)
 const replayChunks = () => readdirSync("dist").filter((f) => /^floorplan-studio-replay-.+\.js$/.test(f));
 
 test(`there is exactly one replay chunk, it is at most ${REPLAY_CHUNK_LIMIT} bytes gzipped, and the card names it by import() only`, () => {
@@ -225,7 +225,7 @@ test("the card file does not carry the Overview: a rule and a label of the sheet
 });
 
 // B56.2 (docs/specs/batch-s52.md items 40–48, criterion 11): energy counters are a lazy chunk loaded only when replay is used.
-const ENERGY_CHUNK_LIMIT = 6000;
+const ENERGY_CHUNK_LIMIT = 8000; // S112: raised from 6000 for expandable synced Energy/Solar/Gas/Water/Events timeline drawer (measured 7,243 gz; lazy chunk; DECISIONS)
 const energyChunks = () => readdirSync("dist").filter((f) => /^floorplan-studio-energy-.+\.js$/.test(f));
 
 test(`there is exactly one energy chunk, at most ${ENERGY_CHUNK_LIMIT} bytes gzipped, importing nothing from card/core, and named in card by import()`, () => {
