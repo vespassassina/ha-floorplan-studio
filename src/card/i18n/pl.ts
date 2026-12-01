@@ -370,5 +370,8 @@ const c: Catalogue = {
   "Timeline graphs": "Wykresy osi czasu",
   "Move up": "Przesuń w górę",
   "Move down": "Przesuń w dół",
+  "Cards": "Karty",
+  "Hide": "Ukryj",
+  "Active": "Aktywne",
 };
 export default c;

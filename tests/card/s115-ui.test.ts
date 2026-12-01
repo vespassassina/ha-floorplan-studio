@@ -5,6 +5,9 @@ import type { Layout } from "../../src/core/schema";
 import { liveOf } from "../../src/core/live";
 import { FloorplanStudioCard } from "../../src/card/floorplan-studio-card";
 import { energyDrawerView } from "../../src/card/energy";
+import { roomScenes } from "../../src/core/room-scenes";
+import { scenesTemplate } from "../../src/card/room-scenes-ui";
+import { menuSections } from "../../src/card/card-menu";
 
 const L = demo as unknown as Layout;
 
@@ -79,6 +82,39 @@ describe("S115: 3D badges, replay drawer SVG namespace, and movable collapsible 
     const saved = JSON.parse(localStorage.getItem("fp-ov-order-v1") ?? "{}");
     expect(saved.home[0]).toBe("controls");
     expect(saved.home[1]).toBe("summary");
+
+    // S117: hide summary card via its × button, verify View menu Cards checkbox reflects it, and persist
+    const hideBtn = el.shadowRoot!.querySelector('.fp-ov-card[data-card="summary"] .fp-ov-hide') as HTMLButtonElement;
+    hideBtn.click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('.fp-ov-card[data-card="summary"]')).toBeNull();
+    const hidden = JSON.parse(localStorage.getItem("fp-ov-hidden-v1") ?? "{}");
+    expect(hidden.home).toContain("summary");
+    const cardsSec = menuSections(el).find((s) => s.label === "Cards");
+    expect(cardsSec).toBeTruthy();
+    expect(cardsSec!.items.find((i) => i.value === "card:home:summary")?.checked).toBe(false);
+    expect(cardsSec!.items.find((i) => i.value === "card:home:active")?.checked).toBe(true);
     el.remove();
+  });
+
+  it("colors scene buttons from custom scene hs/kelvin and HA scene attributes", () => {
+    const lay = structuredClone(L);
+    const fl = lay.floors.ground;
+    fl.rooms[0].scenes = [
+      { id: "sunset", name: "Sunset", items: [{ entity: "light.demo_living", on: true, hs: [20, 90] }, { entity: "light.demo_kitchen", on: true, kelvin: 2200 }] },
+    ];
+    fl.rooms[0].haScenes = ["scene.relax"];
+    const menu = roomScenes(fl, 0, {
+      states: { "scene.relax": { state: "scening", attributes: { friendly_name: "Relax", rgb_color: [255, 160, 60] } } },
+    });
+    expect(menu.custom[0].colors?.length).toBe(2);
+    expect(menu.ha[0].colors).toEqual(["rgb(255,160,60)"]);
+    const host = document.createElement("div");
+    render(scenesTemplate({ menu, asking: null, run: () => {}, cancel: () => {}, open: true, toggle: () => {} }), host);
+    const customBtn = host.querySelector('button[data-scene="custom:sunset"]') as HTMLElement;
+    expect(customBtn.getAttribute("style")).toContain("--fp-sc-bg:linear-gradient");
+    expect(customBtn.querySelector(".fp-scene-dot")).toBeTruthy();
+    const haBtn = host.querySelector('button[data-scene="ha:scene.relax"]') as HTMLElement;
+    expect(haBtn.getAttribute("style")).toContain("rgb(255,160,60)");
   });
 });

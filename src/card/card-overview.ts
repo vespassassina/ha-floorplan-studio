@@ -65,6 +65,39 @@ function popupWithoutSheet(c: FloorplanStudioCard) {
   return pop && html`<div class="fp-pop-wait">${pop}</div>`;
 }
 
+const HIDDEN_CARDS_KEY = "fp-ov-hidden-v1";
+export type OverviewCardScope = "home" | "room";
+let hiddenCardsCache: Partial<Record<OverviewCardScope, string[]>> | null = null;
+
+function loadHiddenCards(): Partial<Record<OverviewCardScope, string[]>> {
+  if (!hiddenCardsCache) {
+    try {
+      const raw = globalThis.localStorage?.getItem(HIDDEN_CARDS_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      hiddenCardsCache = parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      hiddenCardsCache = {};
+    }
+  }
+  return hiddenCardsCache!;
+}
+
+/** S117: set of card IDs hidden by the user in `scope` (`home` or `room`), persisted in localStorage. */
+export function hiddenCards(scope: OverviewCardScope): Set<string> {
+  const arr = loadHiddenCards()[scope];
+  return new Set(Array.isArray(arr) ? arr.filter((x): x is string => typeof x === "string") : []);
+}
+
+/** S117: toggle visibility of a floating/sidebar card and persist in localStorage. */
+export function toggleCardVisible(c: FloorplanStudioCard, scope: OverviewCardScope, id: string): void {
+  const set = hiddenCards(scope);
+  if (!set.delete(id)) set.add(id);
+  const next = { ...loadHiddenCards(), [scope]: [...set] };
+  hiddenCardsCache = next;
+  try { globalThis.localStorage?.setItem(HIDDEN_CARDS_KEY, JSON.stringify(next)); } catch { /* storage blocked */ }
+  c.requestUpdate();
+}
+
 let made: ReturnType<Panel["make"]> | undefined;
 /** The Overview; nothing while its chunk is on its way (no markup, so the plan is already where it will stay); the note after the last failed try. */
 export function activePanel(c: FloorplanStudioCard) {
@@ -78,7 +111,7 @@ export function activePanel(c: FloorplanStudioCard) {
     return html`<p class="fp-3d-note" role="status">${t(UNAVAILABLE)}</p>${pop}`;
   }
   if (c.shadowRoot) adoptSheet(c.shadowRoot, p.OVERVIEW_CSS);
-  made ??= p.make({ ALL_OFF_TITLE, DEVICE_ICONS, TOGGLE_AT_ONCE, activeDevices, allOffTitle, attentionOf, back, callService, colorVarFor, customCalls, customScene, deviceSubject, favouriteRefs, filterToRoom, fireEvent, floorOffButton, floorSummary, floorTitle, formatAge, formatChanged, groupByCategory, html, keptHere, layerWord, layoutEntries, locate, nothing, openHistory, openLegend, openPopup, openSceneEditor, openVacuumDialog, openView, overviewStates, pickRoom, picked, pickedFloorKey, pieceDevice, plugThreshold, popupInSheet, popupMarkup, presetCalls, roomHeat, roomScenes, roomSummary, runOp, sceneNeedsConfirm, scenesTemplate, stateText, subjectOp, subjectText, t, tn, toggleActiveCollapsed });
+  made ??= p.make({ ALL_OFF_TITLE, DEVICE_ICONS, TOGGLE_AT_ONCE, activeDevices, allOffTitle, attentionOf, back, callService, colorVarFor, customCalls, customScene, deviceSubject, favouriteRefs, filterToRoom, fireEvent, floorOffButton, floorSummary, floorTitle, formatAge, formatChanged, groupByCategory, hiddenCards, html, keptHere, layerWord, layoutEntries, locate, nothing, openHistory, openLegend, openPopup, openSceneEditor, openVacuumDialog, openView, overviewStates, pickRoom, picked, pickedFloorKey, pieceDevice, plugThreshold, popupInSheet, popupMarkup, presetCalls, roomHeat, roomScenes, roomSummary, runOp, sceneNeedsConfirm, scenesTemplate, stateText, subjectOp, subjectText, t, tn, toggleActiveCollapsed, toggleCardVisible });
   return made.activePanel(c);
 }
 
