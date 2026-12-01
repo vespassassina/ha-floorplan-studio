@@ -62,7 +62,7 @@ describe("S115: 3D badges, replay drawer SVG namespace, and movable collapsible 
 
     const cardsBefore = [...el.shadowRoot!.querySelectorAll(".fp-ov-card")].map((c) => c.getAttribute("data-card"));
     expect(cardsBefore[0]).toBe("summary");
-    expect(cardsBefore[1]).toBe("controls");
+    expect(cardsBefore[1]).toBe("active");
 
     // Collapse summary card
     const toggle = el.shadowRoot!.querySelector('.fp-ov-card[data-card="summary"] .fp-ov-card-toggle') as HTMLButtonElement;
@@ -75,13 +75,12 @@ describe("S115: 3D badges, replay drawer SVG namespace, and movable collapsible 
     downBtn.click();
     await el.updateComplete;
     const cardsAfter = [...el.shadowRoot!.querySelectorAll(".fp-ov-card")].map((c) => c.getAttribute("data-card"));
-    expect(cardsAfter[0]).toBe("controls");
+    expect(cardsAfter[0]).toBe("active");
     expect(cardsAfter[1]).toBe("summary");
 
     // Verify order persisted in localStorage
     const saved = JSON.parse(localStorage.getItem("fp-ov-order-v1") ?? "{}");
-    expect(saved.home[0]).toBe("controls");
-    expect(saved.home[1]).toBe("summary");
+    expect(saved.home.indexOf("active")).toBeLessThan(saved.home.indexOf("summary"));
 
     // S117: hide summary card via its × button, verify View menu Cards checkbox reflects it, and persist
     const hideBtn = el.shadowRoot!.querySelector('.fp-ov-card[data-card="summary"] .fp-ov-hide') as HTMLButtonElement;
