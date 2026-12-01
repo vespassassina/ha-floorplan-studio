@@ -51,6 +51,18 @@ export interface EnergyOverlayModel extends EnergyModel {
   onClose: () => void;
   onDragStart: (e: PointerEvent) => void;
 }
+/** S112: expandable ultra-slim timeline drawer under the Replay bar (energy, solar, gas, water + activity synced to playhead). */
+export interface EnergyDrawerModel {
+  prefs?: EnergyPrefs | null;
+  stats?: StatsIndex | null;
+  startMs: number;
+  tMs: number;
+  endMs: number;
+  settings?: EnergySettings;
+  hass?: EnergyModel["hass"];
+  onsets?: readonly { t: number }[];
+  onSeek: (ms: number) => void;
+}
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const statStr = (v: unknown): string | undefined => (typeof v === "string" && v && !RESERVED.has(v) ? v : undefined);
@@ -562,6 +574,92 @@ export function energyOverlayView(tools: EnergyTools, m: EnergyOverlayModel): un
         ${tree.untracked !== null ? html`<li class="fp-en-row fp-en-untracked"><span class="fp-en-name">${t("Untracked")}</span><span>${t("{n} kWh", { n: fmtNum(tree.untracked, lang) })}</span></li>` : nothing}
       </ul>` : nothing}
     </div>
+  </div>`;
+}
+
+const ACTIVITY_ICON = "M3,13H5.79L10.1,4.79L11.28,13.75L14.5,9.66L17.83,13H21V15H17L14.67,12.67L9.92,18.73L8.94,11.31L7,15H3V13Z";
+const DRAWER_CSS = `
+.fp-rp-drawer{border-top:1px solid var(--fp-idle);padding:5px 10px 6px;display:flex;flex-direction:column;gap:3px;background:color-mix(in srgb,var(--fp-bg) 55%,var(--fp-room))}
+.fp-rpd-row{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:8px;height:22px}
+.fp-rpd-meta{display:flex;align-items:center;gap:4px;min-width:0;font:600 10px/1 var(--fp-font,system-ui,sans-serif);color:var(--fp-ink)}
+.fp-rpd-meta svg{width:12px;height:12px;flex:0 0 12px;color:var(--rpd-c)}
+.fp-rpd-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fp-text);text-transform:uppercase;letter-spacing:.02em}
+.fp-rpd-val{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--fp-ink)}
+.fp-rpd-track{position:relative;height:20px;cursor:ew-resize;touch-action:none;border-radius:3px;background:color-mix(in srgb,var(--fp-idle) 16%,transparent);overflow:hidden}
+.fp-rpd-svg{display:block;width:100%;height:100%}
+.fp-rpd-bar{fill:var(--rpd-c);opacity:.9}.fp-rpd-bar-after{opacity:.35}
+.fp-rpd-tline{fill:var(--fp-ink)}
+.fp-rpd-empty{font:11px/1.3 var(--fp-font,system-ui,sans-serif);color:var(--fp-text);text-align:center;padding:4px 0}
+`;
+
+/** S112: ultra-slim vertically compressed timeline lanes (Electricity, Solar, Gas, Water + Activity) synced 1:1 with the replay playhead. */
+export function energyDrawerView({ html, nothing, t }: EnergyTools, m: EnergyDrawerModel) {
+  const span = Math.max(STEP_MS, m.endMs - m.startMs);
+  const W = 300, H = 20;
+  const tX = Math.max(0, Math.min(W, ((m.tMs - m.startMs) / span) * W));
+  const lang = m.hass?.locale?.language ?? m.hass?.language;
+  const scrub = (e: PointerEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    const seekEv = (ev: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      if (!(r.width > 0)) return;
+      const frac = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+      m.onSeek(m.startMs + frac * span);
+    };
+    seekEv(e);
+    try { el.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
+    const onMove = (ev: PointerEvent) => { if (ev.buttons & 1) seekEv(ev); };
+    const onUp = () => { el.removeEventListener("pointermove", onMove); el.removeEventListener("pointerup", onUp); el.removeEventListener("pointercancel", onUp); };
+    el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerup", onUp);
+    el.addEventListener("pointercancel", onUp);
+  };
+  const lane = (key: string, icon: string, label: string, colorVar: string, valText: string, buckets: readonly EnergyBucket[], stepMs: number) => {
+    const maxV = Math.max(1e-6, ...buckets.map((b) => Math.abs(b.value)));
+    const barW = Math.max(1.5, (stepMs / span) * W - 0.5);
+    return html`<div class="fp-rpd-row" data-lane=${key} style="--rpd-c:var(${colorVar})">
+      <div class="fp-rpd-meta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d=${icon} fill="currentColor"/></svg><span class="fp-rpd-lbl">${label}</span><span class="fp-rpd-val">${valText}</span></div>
+      <div class="fp-rpd-track" role="slider" aria-label=${label} @pointerdown=${scrub}>
+        <svg class="fp-rpd-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+          ${buckets.map((b) => {
+            if (b.value === 0) return nothing;
+            const x = ((b.start - m.startMs) / span) * W;
+            const h = Math.max(1.5, (Math.abs(b.value) / maxV) * (H - 2));
+            const cls = b.start > m.tMs ? "fp-rpd-bar fp-rpd-bar-after" : "fp-rpd-bar";
+            return html`<rect class=${cls} x=${x.toFixed(2)} y=${(H - h).toFixed(2)} width=${barW.toFixed(2)} height=${h.toFixed(2)} rx="0.5"/>`;
+          })}
+          <rect class="fp-rpd-tline" x=${Math.max(0, tX - 0.75).toFixed(2)} y="0" width="1.5" height=${H}/>
+        </svg>
+      </div>
+    </div>`;
+  };
+  const rows: unknown[] = [];
+  const colors: Record<EnergySourceKind, string> = { electricity: "--fp-on", solar: "--fp-dev-light", gas: "--fp-dev-heater", water: "--fp-plant-thirsty" };
+  const labels: Record<EnergySourceKind, string> = { electricity: t("Energy"), solar: t("Solar"), gas: t("Gas"), water: t("Water") };
+  if (m.prefs && m.stats) {
+    const kinds = presentKinds(m.prefs, m.settings?.hide);
+    for (const k of kinds) {
+      const buckets = bucketsAt(m.prefs, m.stats, k, m.startMs, m.endMs);
+      if (!buckets.length) continue;
+      const cur = buckets.find((b) => m.tMs >= b.start && m.tMs < b.end);
+      const u = unitFor(k, m.prefs, { prefs: m.prefs, stats: m.stats, startMs: m.startMs, tMs: m.tMs, endMs: m.endMs, hass: m.hass });
+      const valText = cur ? `${fmtNum(cur.value, lang)} ${u}` : "—";
+      rows.push(lane(k, ICONS[k], labels[k], colors[k], valText, buckets, STEP_MS));
+    }
+  }
+  if (m.onsets?.length) {
+    const bins = 48, binMs = span / bins;
+    const counts = new Array<number>(bins).fill(0);
+    for (const o of m.onsets) {
+      const idx = Math.floor((o.t - m.startMs) / binMs);
+      if (idx >= 0 && idx < bins) counts[idx]++;
+    }
+    const buckets: EnergyBucket[] = counts.map((v, i) => ({ start: m.startMs + i * binMs, end: m.startMs + (i + 1) * binMs, value: v }));
+    const curIdx = Math.max(0, Math.min(bins - 1, Math.floor((m.tMs - m.startMs) / binMs)));
+    rows.push(lane("activity", ACTIVITY_ICON, t("Events"), "--fp-primary", `${counts[curIdx]}`, buckets, binMs));
+  }
+  return html`<style>${DRAWER_CSS}</style><div class="fp-rp-drawer" role="region" aria-label=${t("Timeline graphs")}>
+    ${rows.length ? rows : html`<div class="fp-rpd-empty">${t("No timeline data yet")}</div>`}
   </div>`;
 }
 

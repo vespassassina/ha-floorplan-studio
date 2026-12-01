@@ -14,6 +14,7 @@ const PREV = "M6,18V6H8V18H6M9.5,12L18,6V18L9.5,12Z";
 const NEXT = "M16,18H18V6H16M6,18L14.5,12L6,6V18Z";
 const FILTER = "M6,13H18V11H6M3,6V8H21V6M10,18H14V16H10V18Z";
 const INFO = "M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z";
+const CHART = "M3,22V8H7V22H3M10,22V2H14V22H10M17,22V14H21V22H17Z";
 
 export interface BarModel {
   /** The time on show, as the card's locale writes it. */
@@ -52,10 +53,13 @@ export interface BarModel {
   idle?: boolean;
   /** B56.4: optional energy counter chips template rendered inside the bar's head row. */
   energy?: unknown;
+  /** S112: expandable timeline graphs drawer below the bar (collapsed by default). */
+  drawerOpen?: boolean;
+  drawer?: unknown;
 }
 /** What the card draws with: lit's `html` and `nothing`, its translators, and the X's path. */
 export interface BarTools { html: typeof Html; nothing: typeof Nothing; t(key: string, vars?: Record<string, string | number>): string; tn(one: string, other: string, n: number): string; close: string }
-export interface BarHandlers { key(e: KeyboardEvent): void; play(): void; seek(minute: number): void; jump(ms: number): void; jumpBy(dir: 1 | -1): void; length(hours: number): void; info(): void; close(): void }
+export interface BarHandlers { key(e: KeyboardEvent): void; play(): void; seek(minute: number): void; jump(ms: number): void; jumpBy(dir: 1 | -1): void; length(hours: number): void; info(): void; toggleDrawer?(): void; close(): void }
 
 /** Colours only through `--fp-*`. The time cell reserves the longest form of its window ("Wed 09:00", "Oct 28, 12:00") so the slider, whose column follows the head, does not move as the weekday or the day's digits change. The strip sits above the slider in the same column; its 8 px margins are the thumb's half width. */
 const MARKER_CSS = `
@@ -64,7 +68,7 @@ const MARKER_CSS = `
 .fp-rp-len{display:inline-flex;gap:4px}
 .fp-replay .fp-rp-time[data-h="48"]{min-width:10ch} .fp-replay .fp-rp-time[data-h="168"]{min-width:14ch}
 .fp-replay .fp-rp-len button,.fp-replay .fp-rp-menu button{min-width:0;padding:0 8px;font-size:12px}
-.fp-replay .fp-rp-len button[aria-pressed=true],.fp-replay .fp-rp-menu button[aria-pressed=true],.fp-replay .fp-rp-filtered,.fp-replay .fp-rp-close[aria-pressed=true]{background:var(--fp-ink);color:var(--fp-room)}
+.fp-replay .fp-rp-len button[aria-pressed=true],.fp-replay .fp-rp-menu button[aria-pressed=true],.fp-replay .fp-rp-filtered,.fp-replay .fp-rp-close[aria-pressed=true],.fp-replay .fp-rp-drawer-btn[aria-pressed=true]{background:var(--fp-ink);color:var(--fp-room)}
 .fp-replay{position:relative}
 .fp-rp-menu{position:absolute;left:8px;bottom:100%;z-index:4;box-sizing:border-box;width:max-content;max-width:calc(100% - 16px);max-height:min(50vh,16em);overflow:auto;padding:8px;display:flex;flex-direction:column;gap:6px;background:var(--fp-room);border:1px solid var(--fp-idle);border-radius:12px}
 .fp-rp-menu>div{display:flex;flex-wrap:wrap;gap:4px}
@@ -138,6 +142,7 @@ export function barView({ html, nothing, t, tn, close }: BarTools, m: BarModel, 
   return html`<div class="fp-replay" role="group" tabindex="-1" aria-label=${t("Replay")} aria-busy=${m.ready || m.failed || (m.always && m.idle) ? "false" : "true"} @keydown=${h.key}>
     ${m.energy ?? nothing}<div class="fp-rp-head"><span class="fp-rp-time" data-h=${m.hours}>${shown}</span>
     <div class="fp-rp-len" role="group" aria-label=${t("Window")}>${WINDOWS.map((w) => html`<button type="button" aria-pressed=${w.hours === m.hours ? "true" : "false"} @click=${() => h.length(w.hours)}>${w.hours > 48 ? t("{n} d", { n: w.hours / 24 }) : t("{n} h", { n: w.hours })}</button>`)}</div>
+    ${h.toggleDrawer ? html`<button type="button" class="fp-rp-drawer-btn" aria-label=${m.drawerOpen ? t("Hide timeline graphs") : t("Show timeline graphs")} aria-expanded=${m.drawerOpen ? "true" : "false"} aria-pressed=${m.drawerOpen ? "true" : "false"} title=${m.drawerOpen ? t("Hide timeline graphs") : t("Show timeline graphs")} @click=${h.toggleDrawer}>${icon(CHART)}</button>` : nothing}
     ${m.ready && fs ? html`<button type="button" class="fp-rp-filter ${off ? "fp-rp-filtered" : ""}" aria-label=${name} title=${name} aria-expanded=${fs.open ? "true" : "false"} @click=${(e: Event) => { fs.button = e.currentTarget as HTMLElement; fs.show(!fs.open); }}>${icon(FILTER)}</button>` : nothing}</div>
     ${m.ready && fs?.open ? menu() : nothing}
     ${go(-1, "fp-rp-prev", t("Previous event"), PREV)}
@@ -150,5 +155,5 @@ export function barView({ html, nothing, t, tn, close }: BarTools, m: BarModel, 
     ${m.ready ? html`<button type="button" class="fp-rp-info" aria-label=${none} aria-pressed=${m.info ? "true" : "false"} title=${none} @click=${h.info}>${icon(INFO)}</button>` : nothing}
     <button type="button" class="fp-rp-close" aria-label=${endLbl} title=${endLbl} aria-pressed=${m.always ? (m.idle ? "true" : "false") : nothing} @click=${h.close}>${m.always ? endLbl : icon(close)}</button>
     <span class="fp-rp-msg" role="status">${m.message || (m.note ? t("Replaying") : m.said === m.at && onset ? text : m.info ? [none, m.purgedFrom ? t("History is kept from {when}", { when: dayAndTime(m.purgedFrom, m.hass) }) : ""].filter(Boolean).join(". ") : "")}</span>
-  </div>`;
+  </div>${m.drawerOpen && m.drawer ? m.drawer : nothing}`;
 }

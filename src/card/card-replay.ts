@@ -13,6 +13,8 @@ import { NO_ANSWER, STALE_PAGE } from "./load";
 import { lazy } from "./lazy";
 import { closePopup } from "./card-popup";
 import { attentionOf } from "./card-overview";
+import { measureFrame } from "./card-sheet";
+import { measurePx } from "./card-zoom";
 import type { FloorplanStudioCard, Hass, HassEntity } from "./floorplan-studio-card";
 import type { EnergyPrefs, EnergySourceKind, StatsIndex } from "./energy";
 import type { HistoryIndex } from "./replay/history";
@@ -74,6 +76,8 @@ export interface ReplayState {
   wantPlay?: boolean;
   /** B56.2: lazy Energy prefs and 5-minute statistics for the current window. */
   energy: EnergyState;
+  /** S112: expandable timeline graphs drawer below the bar (collapsed by default). */
+  drawerOpen?: boolean;
 }
 
 type Lib = typeof import("./replay/history");
@@ -240,6 +244,7 @@ function returnToLive(c: FloorplanStudioCard): void {
   r.drawn = null;
   r.mix = null;
   r.energy.chart = null;
+  r.drawerOpen = false;
   r.info = false;
   r.said = undefined;
   r.floors.forEach((fh, key) => {
@@ -641,8 +646,33 @@ function barView(c: FloorplanStudioCard, r: ReplayState) {
         },
       })
     : undefined;
-  return lib.barView({ html, nothing, t, tn, close: UI_ICONS.close }, { shown, value: minuteOf(r, r.drawnT), max: r.hours * 60, hours: r.hours, purgedFrom: fh?.purgedFrom, hass: c._hass, ready, failed, playing: r.playing, note: r.note, info: r.info, missing: fh?.missing ?? 0, message, onsets: fh?.onsets, filter: fh && (fh.filter ??= lib.newFilter(() => { armIdle(c, r); paintBar(c); })), rooms: c._floor()?.rooms, end: r.end, width: r.width, at: r.drawnT, said: r.said, always: r.always, idle: r.idle, energy },
-    { key, close, play: () => togglePlay(c, r), seek: (m) => { if (r.always && r.idle) wakeFromIdle(c, r); armIdle(c, r); seek(c, r, startOf(r) + m * 60000); }, jump: (ms) => { armIdle(c, r); seek(c, r, ms); }, jumpBy: (d) => jumpBy(c, r, d, true), length: (h) => setHours(c, r, h), info: () => { r.info = !r.info; r.said = undefined; armIdle(c, r); paintBar(c); } });
+  const drawer = r.drawerOpen && energyLib
+    ? energyLib.energyDrawerView({ html, nothing, t }, {
+        prefs: r.energy.prefs,
+        stats: r.energy.stats,
+        startMs: startOf(r),
+        tMs: r.drawnT,
+        endMs: r.end,
+        settings: (c._layout as { energy?: Parameters<EnergyLib["energyChipsView"]>[1]["settings"] } | null)?.energy,
+        hass: c._hass,
+        onsets: fh?.onsets,
+        onSeek: (ms) => { if (r.always && r.idle) wakeFromIdle(c, r); armIdle(c, r); seek(c, r, ms); },
+      })
+    : undefined;
+  const toggleDrawer = () => {
+    r.drawerOpen = !r.drawerOpen;
+    if (r.drawerOpen) {
+      if (r.always && r.idle) wakeFromIdle(c, r);
+      if (!energyLib) void loadEnergy().then(() => { paintBar(c); globalThis.requestAnimationFrame?.(() => { measurePx(c); measureFrame(c); c._view3d?.resize(); }); });
+    }
+    armIdle(c, r);
+    paintBar(c);
+    c.requestUpdate();
+    // Recalculate 2D SVG scale, Overview sheet frame, and 3D WebGL viewport after the bar row changes height.
+    globalThis.requestAnimationFrame?.(() => { measurePx(c); measureFrame(c); c._view3d?.resize(); });
+  };
+  return lib.barView({ html, nothing, t, tn, close: UI_ICONS.close }, { shown, value: minuteOf(r, r.drawnT), max: r.hours * 60, hours: r.hours, purgedFrom: fh?.purgedFrom, hass: c._hass, ready, failed, playing: r.playing, note: r.note, info: r.info, missing: fh?.missing ?? 0, message, onsets: fh?.onsets, filter: fh && (fh.filter ??= lib.newFilter(() => { armIdle(c, r); paintBar(c); })), rooms: c._floor()?.rooms, end: r.end, width: r.width, at: r.drawnT, said: r.said, always: r.always, idle: r.idle, energy, drawerOpen: !!r.drawerOpen, drawer },
+    { key, close, play: () => togglePlay(c, r), seek: (m) => { if (r.always && r.idle) wakeFromIdle(c, r); armIdle(c, r); seek(c, r, startOf(r) + m * 60000); }, jump: (ms) => { armIdle(c, r); seek(c, r, ms); }, jumpBy: (d) => jumpBy(c, r, d, true), length: (h) => setHours(c, r, h), info: () => { r.info = !r.info; r.said = undefined; armIdle(c, r); paintBar(c); }, toggleDrawer });
 }
 
 /** B57.1/B57.2: render the see-through draggable 5-minute energy overlay chart when a chip is open. */
