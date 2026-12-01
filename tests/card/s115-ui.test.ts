@@ -8,6 +8,7 @@ import { energyDrawerView } from "../../src/card/energy";
 import { roomScenes } from "../../src/core/room-scenes";
 import { scenesTemplate } from "../../src/card/room-scenes-ui";
 import { menuSections } from "../../src/card/card-menu";
+import { pickRoom } from "../../src/card/card-overview";
 
 const L = demo as unknown as Layout;
 
@@ -116,5 +117,61 @@ describe("S115: 3D badges, replay drawer SVG namespace, and movable collapsible 
     expect(customBtn.querySelector(".fp-scene-dot")).toBeTruthy();
     const haBtn = host.querySelector('button[data-scene="ha:scene.relax"]') as HTMLElement;
     expect(haBtn.getAttribute("style")).toContain("rgb(255,160,60)");
+  });
+
+  it("S121: deduplicates scenes by normalized name and colors Hue/standard scene names", () => {
+    const lay = structuredClone(L);
+    const fl = lay.floors.ground;
+    fl.rooms[0].name = "Living";
+    fl.rooms[0].haScenes = ["scene.living_savanna_1", "scene.living_savanna_2"];
+    const menu = roomScenes(fl, 0, {
+      states: {
+        "scene.living_savanna_1": { state: "scening", attributes: { friendly_name: "Living Savanna sunset" } },
+        "scene.living_savanna_2": { state: "scening", attributes: { friendly_name: "Savanna sunset" } },
+      },
+    });
+    expect(menu.ha.length).toBe(1);
+    const host = document.createElement("div");
+    render(scenesTemplate({ menu, asking: null, run: () => {}, cancel: () => {}, open: true, toggle: () => {} }), host);
+    const btn = host.querySelector('button[data-scene^="ha:"]') as HTMLElement;
+    expect(btn.getAttribute("style")).toContain("#ff6b35");
+  });
+
+  it("S121: renders Music card in room view and calls music_assistant.play_media", async () => {
+    const el = new FloorplanStudioCard();
+    document.body.appendChild(el);
+    const lay = structuredClone(L);
+    const calls: { domain: string; service: string; data: Record<string, unknown> }[] = [];
+    // Ensure ground room 0 has a speaker device inside it
+    const r0 = lay.floors.ground.rooms[0];
+    const cx = r0.pts.reduce((a, p) => a + p[0], 0) / r0.pts.length;
+    const cy = r0.pts.reduce((a, p) => a + p[1], 0) / r0.pts.length;
+    lay.floors.ground.devices.push({ id: "sp1", type: "speaker", name: "Living Speaker", entity: "media_player.living_speaker", x: cx, y: cy });
+    el.setConfig({ layout: lay, active_list: true });
+    el.hass = {
+      states: {
+        "media_player.living_speaker": {
+          state: "playing",
+          attributes: { friendly_name: "Living Speaker", media_title: "Bohemian Rhapsody", media_artist: "Queen", volume_level: 0.4, source_list: ["Spotify", "Radio"] },
+          last_changed: "2026-12-01T10:00:00Z",
+        },
+      },
+      themes: { darkMode: true },
+      callService: (domain: string, service: string, data: Record<string, unknown>) => { calls.push({ domain, service, data }); },
+    } as never;
+    pickRoom(el, 0);
+    for (let i = 0; i < 6; i++) { await el.updateComplete; await new Promise((r) => setTimeout(r, 10)); }
+
+    const musicCard = el.shadowRoot!.querySelector('.fp-ov-card[data-card="music"]');
+    expect(musicCard).toBeTruthy();
+    expect(musicCard!.textContent).toContain("Bohemian Rhapsody");
+
+    const input = musicCard!.querySelector(".fp-mu-in") as HTMLInputElement;
+    input.value = "Daft Punk";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const go = musicCard!.querySelector(".fp-mu-go") as HTMLButtonElement;
+    go.click();
+    expect(calls.some((c) => c.domain === "music_assistant" && c.service === "play_media" && c.data.media_id === "Daft Punk")).toBe(true);
+    el.remove();
   });
 });

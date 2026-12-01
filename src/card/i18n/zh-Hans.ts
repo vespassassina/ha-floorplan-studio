@@ -373,5 +373,18 @@ const c: Catalogue = {
   "Cards": "卡片",
   "Hide": "隐藏",
   "Active": "活跃",
+  "Music": "音乐",
+  "Previous": "上一首",
+  "Next": "下一首",
+  "Stop": "停止",
+  "Mute": "静音",
+  "Volume": "音量",
+  "Search music": "搜索音乐",
+  "Track": "曲目",
+  "Album": "专辑",
+  "Artist": "艺人",
+  "Playlist": "播放列表",
+  "Radio": "电台",
+  "Source": "音源",
 };
 export default c;

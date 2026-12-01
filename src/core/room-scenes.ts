@@ -100,11 +100,50 @@ function areaOf(hass: SceneHass, entity: string): string | null {
   return isObj(dev) && str(dev.area_id) ? dev.area_id : null;
 }
 
-/** The `scene.*` entities of a room: those in its Home Assistant area (by the entity, else its device) and those named in its `haScenes`, once each, by name. */
+/** S121: Hue & common scene name colour palettes for scenes whose HA state carries no rgb/palette attribute. */
+const SCENE_PALETTES: readonly [RegExp, readonly string[]][] = [
+  [/\b(savanna|sunset|golden|autumn|amber|fire|fireplace|sahara)\b/i, ["#ff6b35", "#f7b32b", "#d72638"]],
+  [/\b(tropical|twilight|dusk|romance|love|magenta|soho|miami|tokyo)\b/i, ["#ff4d8d", "#a855f7", "#fb923c"]],
+  [/\b(arctic|aurora|ocean|sea|lagoon|ice|frost|glacier|water|pool)\b/i, ["#22d3ee", "#34d399", "#3b82f6"]],
+  [/\b(spring|blossom|pastel|flower|cherry|sakura|lily)\b/i, ["#f9a8d4", "#fde68a", "#86efac"]],
+  [/\b(forest|jungle|emerald|nature|garden|meadow|palm|green)\b/i, ["#22c55e", "#10b981", "#84cc16"]],
+  [/\b(party|disco|rainbow|club|neon|cyber|galaxy|cosmos|nebula)\b/i, ["#ec4899", "#8b5cf6", "#06b6d4"]],
+  [/\b(relax|rest|cozy|warm|candle|dimmed|dim|evening|chill|lounge)\b/i, ["#ffb469", "#ff8c42"]],
+  [/\b(concentrate|focus|work|study|office|cool|daylight)\b/i, ["#93c5fd", "#e0f2fe"]],
+  [/\b(energize|bright|morning|sunrise|vivid|crisp|day)\b/i, ["#fef08a", "#bae6fd"]],
+  [/\b(read|reading|book)\b/i, ["#ffe0a3", "#ffc971"]],
+  [/\b(night|nightlight|sleep|bedtime|movie|cinema|tv|midnight)\b/i, ["#4f46e5", "#1e293b"]],
+  [/\b(red|crimson|ruby)\b/i, ["#ef4444", "#f97316"]],
+  [/\b(blue|indigo|navy)\b/i, ["#3b82f6", "#6366f1"]],
+  [/\b(purple|violet|lavender)\b/i, ["#a855f7", "#6366f1"]],
+  [/\b(pink|rose)\b/i, ["#f472b6", "#fb7185"]],
+  [/\b(yellow|gold|sun)\b/i, ["#facc15", "#fb923c"]],
+  [/\b(off|dark)\b/i, ["#64748b"]],
+];
+
+/** S121: representative CSS colours for a scene name when explicit rgb/hs/kelvin attributes are absent. */
+export function sceneNameColors(name: string): string[] {
+  for (const [re, cols] of SCENE_PALETTES) if (re.test(name)) return [...cols];
+  return [];
+}
+
+/** S121: normalize a scene display name for deduplication (strips leading room name prefix, case/whitespace insensitive). */
+function normSceneName(name: string, roomName: string): string {
+  let s = name.trim().toLowerCase().replace(/\s+/g, " ");
+  const rn = roomName.trim().toLowerCase().replace(/\s+/g, " ");
+  if (rn && s.startsWith(rn) && s.length > rn.length) {
+    const rest = s.slice(rn.length).replace(/^[\s:\-–—]+/, "");
+    if (rest) s = rest;
+  }
+  return s;
+}
+
+/** The `scene.*` entities of a room: those in its Home Assistant area (by the entity, else its device) and those named in its `haScenes`, once each, by name (deduplicated by normalized name). */
 export function haScenesFor(room: Room | null | undefined, hass: SceneHass | null | undefined): HaSceneRow[] {
   if (!isObj(room) || !isObj(hass) || !isObj(hass.states)) return [];
   const states = hass.states;
   const area = typeof room.area === "string" ? room.area : "";
+  const roomName = typeof room.name === "string" ? room.name : "";
   const picked = new Set<string>(Array.isArray(room.haScenes) ? room.haScenes.filter(isScene) : []);
   if (area) for (const e of Object.keys(states)) if ((isScene(e) || isDyn(e)) && areaOf(hass, e) === area) picked.add(e);
   const rows: HaSceneRow[] = [];
@@ -115,7 +154,15 @@ export function haScenesFor(room: Room | null | undefined, hass: SceneHass | nul
     const colors = haSceneColors(s.attributes);
     rows.push({ entity: e, name: str(friendly) ? friendly : e, ...(isDyn(e) && s.state === "on" ? { playing: true } : {}), ...(colors.length ? { colors } : {}) });
   }
-  return rows.sort((a, b) => a.name.localeCompare(b.name) || a.entity.localeCompare(b.entity)).slice(0, MAX_HA_SCENES);
+  rows.sort((a, b) => a.name.localeCompare(b.name) || a.entity.localeCompare(b.entity));
+  // S121: deduplicate scenes that share the same normalized name (preferring playing or colored ones).
+  const byName = new Map<string, HaSceneRow>();
+  for (const r of rows) {
+    const k = normSceneName(r.name, roomName);
+    const prev = byName.get(k);
+    if (!prev || (r.playing && !prev.playing) || (!prev.colors?.length && !!r.colors?.length)) byName.set(k, r);
+  }
+  return [...byName.values()].slice(0, MAX_HA_SCENES);
 }
 
 /** What a custom scene asks of Home Assistant: the calls for each listed device, with only the fields it sets. A type outside `SCENE_DOMAINS` is ignored. */
@@ -190,13 +237,19 @@ export function lampOffCalls(d: Device, state: StateOverlay | undefined): SceneC
 export function roomScenes(f: Floor, index: number, hass: SceneHass | null | undefined): RoomSceneMenu {
   const room = Number.isInteger(index) ? f.rooms[index] : undefined;
   if (!isObj(room)) return { ha: [], custom: [], lights: [] };
+  const roomName = typeof room.name === "string" ? room.name : "";
+  const seenCustom = new Set<string>();
   const custom = (Array.isArray(room.scenes) ? room.scenes : []).flatMap((s: unknown) => {
     if (!isObj(s) || !str(s.id) || !str(s.name) || !s.name.trim()) return [];
+    const nk = normSceneName(s.name, roomName);
+    if (seenCustom.has(nk)) return [];
+    seenCustom.add(nk);
     const colors = customSceneColors(s);
     return [{ id: s.id, name: s.name, confirm: sceneNeedsConfirm(s as unknown as RoomScene), ...(colors.length ? { colors } : {}) }];
   });
+  const ha = haScenesFor(room, hass).filter((h) => !seenCustom.has(normSceneName(h.name, roomName)));
   const lights = [...new Set((roomSummary(f, index, undefined, {})?.devices ?? []).filter((d) => d.type === "light").map((d) => d.entity))];
-  return { ha: haScenesFor(room, hass), custom, lights };
+  return { ha, custom, lights };
 }
 
 /** The scene `id` of room `index`, or undefined. */

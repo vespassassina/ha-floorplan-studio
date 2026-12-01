@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-01: Scene deduplication & colour palettes + Music Assistant room player card (S121)
+
+1. Deduplicated room scenes in `src/core/room-scenes.ts` by normalized display name (stripping leading room-name prefix, deduplicating both within `haScenesFor` and between custom and HA scenes), and added `sceneNameColors` palette fallback for Hue and standard HA scenes whose states omit `rgb_color`/`palette`, rendered with stronger 30% tinted button fills in `src/card/room-scenes-ui.ts`.
+2. Added a compact floating/sidebar **Music** card (`roomMusicCard` in `src/card/overview/panel.ts`, `css.ts`, `card-menu.ts`) for rooms with `media_player.*` / `speaker` / `media` devices: player switcher pills, artwork + Now Playing metadata, transport controls (Prev, Play/Pause, Next, Stop), Mute + Volume slider, Music Assistant media search & play (`music_assistant.play_media` / `mass.play_media` with `media_player.play_media` fallback and Track/Album/Artist/Playlist/Radio selector), and Source selector.
+3. Raised `CARD_GROWTH_LIMIT` (`60220` -> `61220`, `<= 152,000` gz, measured `151,069` gz) and `OVERVIEW_CHUNK_LIMIT` (`15000` -> `17000` gz, measured `16,025` gz) in `tests/card/size-budget.spec.ts`.
+
 ## 2026-12-01: Per-floor card setup persistence & pan-at-fit-zoom (S119–S120)
 
 1. Switched `.fp-ov-act` and `.fp-room-devices` (`src/card/overview/css.ts`) to 2-column CSS masonry (`columns: 2`, `break-inside: avoid`) so category blocks pack tightly without empty gaps beside tall groups.

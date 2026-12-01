@@ -110,7 +110,7 @@ export function menuSections(c: FloorplanStudioCard): MenuSection[] {
     const hidden = hiddenCards(scope, fl);
     const defs: readonly [string, string][] = scope === "home"
       ? [["summary", t("Overview")], ["favs", t("Favourites")], ["attn", t("Attention")], ["active", t("Active")]]
-      : [["summary", t("Overview")], ["scenes", t("Scenes")], ["active", t("Active")], ["devices", t("Devices")]];
+      : [["summary", t("Overview")], ["music", t("Music")], ["scenes", t("Scenes")], ["active", t("Active")], ["devices", t("Devices")]];
     out.push({ label: t("Cards"), items: defs.map(([id, label]): MenuItem => ({ kind: "check", label, value: `card:${scope}:${id}`, checked: !hidden.has(id) })) });
   }
   if (!c._shows3d() && c._hasViewControls()) {

@@ -117,7 +117,7 @@ export function make(d: OverviewDeps) {
   const POS_KEY = "fp-ov-pos-v1";
   const DEFAULT_ORDER: Record<CardScope, string[]> = {
     home: ["summary", "favs", "attn", "active"],
-    room: ["summary", "scenes", "active", "devices"],
+    room: ["summary", "music", "scenes", "active", "devices"],
   };
   let orderCache: Record<string, string[]> | null = null;
   let posCache: Record<string, Record<string, CardPos>> | null = null;
@@ -125,6 +125,10 @@ export function make(d: OverviewDeps) {
   let dragState: { scope: CardScope; id: string } | null = null;
   let dragOverId: string | null = null;
   let suppressToggle = false;
+  /** S121: Music card UI state (selected player entity, search query, Music Assistant media type). */
+  let musicPlayerId = "";
+  let musicQuery = "";
+  let musicType: "track" | "album" | "artist" | "playlist" | "radio" = "track";
 
   const sKey = (scope: CardScope, floor?: string | null) => (floor ? `${scope}:${floor}` : scope);
 
@@ -155,9 +159,10 @@ export function make(d: OverviewDeps) {
       return { x: rightX, y: hasAttn ? 206 : 58, z: 4 };
     }
     if (id === "summary") return { x: 10, y: 72, z: 1 };
-    if (id === "scenes") return { x: 10, y: 406, z: 2 };
-    if (id === "active") return { x: rightX, y: 58, z: 3 };
-    return { x: rightX, y: 320, z: 4 };
+    if (id === "music") return { x: 10, y: 406, z: 2 };
+    if (id === "scenes") return { x: 10, y: 586, z: 3 };
+    if (id === "active") return { x: rightX, y: 58, z: 4 };
+    return { x: rightX, y: 320, z: 5 };
   }
 
   function cardPos(scope: CardScope, floor: string | null | undefined, id: string, stageW: number, hasAttn: boolean): CardPos {
@@ -476,6 +481,88 @@ export function make(d: OverviewDeps) {
     card.requestUpdate();
   }
 
+  /** S121: compact Music Assistant media selector and player card for rooms with music/media players. */
+  function roomMusicCard(c: FloorplanStudioCard, s: RoomSummary): CardSpec | null {
+    const seen = new Set<string>();
+    const players = s.devices.filter((d) => {
+      if (!d.entity || seen.has(d.entity)) return false;
+      const isPlayer = d.entity.startsWith("media_player.") || d.type === "speaker" || d.type === "media";
+      if (isPlayer) seen.add(d.entity);
+      return isPlayer;
+    });
+    if (!players.length) return null;
+    const states = overviewStates(c);
+    const active = players.find((p) => p.entity === musicPlayerId)
+      ?? players.find((p) => states?.[p.entity]?.state === "playing")
+      ?? players[0];
+    const ent = active.entity;
+    const st = states?.[ent];
+    const attrs = (st?.attributes ?? {}) as Record<string, unknown>;
+    const playing = st?.state === "playing";
+    const title = typeof attrs.media_title === "string" && attrs.media_title ? attrs.media_title : active.name;
+    const sub = [attrs.media_artist, attrs.media_album_name].filter((x): x is string => typeof x === "string" && !!x).join(" · ") || active.state;
+    const picRaw = typeof attrs.entity_picture === "string" ? attrs.entity_picture : "";
+    const pic = /^(\/|https?:\/\/)/.test(picRaw) ? picRaw : "";
+    const vol = typeof attrs.volume_level === "number" && Number.isFinite(attrs.volume_level) ? Math.round(attrs.volume_level * 100) : null;
+    const muted = attrs.is_volume_muted === true;
+    const sources = Array.isArray(attrs.source_list) ? attrs.source_list.filter((x): x is string => typeof x === "string" && !!x) : [];
+    const curSource = typeof attrs.source === "string" ? attrs.source : "";
+    const mp = (service: string, extra: Record<string, unknown> = {}) => { callService(c, "media_player", service, { entity_id: ent, ...extra }); c.requestUpdate(); };
+    const playQuery = () => {
+      const q = musicQuery.trim();
+      if (!q) return;
+      const svcs = (c._hass as { services?: Record<string, Record<string, unknown>> } | undefined)?.services;
+      if (svcs?.mass?.play_media && !svcs?.music_assistant?.play_media) {
+        callService(c, "mass", "play_media", { entity_id: ent, media_id: q, media_type: musicType, enqueue: "replace" });
+      } else if (!svcs || svcs.music_assistant?.play_media) {
+        callService(c, "music_assistant", "play_media", { entity_id: ent, media_id: q, media_type: musicType, enqueue: "replace" });
+      } else {
+        callService(c, "media_player", "play_media", { entity_id: ent, media_content_id: q, media_content_type: "music" });
+      }
+      musicQuery = "";
+      c.requestUpdate();
+    };
+    const types: readonly ["track" | "album" | "artist" | "playlist" | "radio", string][] = [
+      ["track", t("Track")], ["album", t("Album")], ["artist", t("Artist")], ["playlist", t("Playlist")], ["radio", t("Radio")],
+    ];
+    return {
+      id: "music",
+      title: t("Music"),
+      count: players.length > 1 ? players.length : undefined,
+      cls: "fp-ov-music",
+      body: () => html`
+        ${players.length > 1 ? html`<div class="fp-mu-tabs">${players.map((p) => html`<button type="button" class="fp-mu-tab" aria-pressed=${p.entity === ent ? "true" : "false"} @click=${() => { musicPlayerId = p.entity; c.requestUpdate(); }}>${p.name}</button>`)}</div>` : nothing}
+        <div class="fp-mu-now">
+          <div class="fp-mu-art">${pic ? html`<img src=${pic} alt=""/>` : html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${DEVICE_ICONS.speaker}></path></svg>`}</div>
+          <div class="fp-mu-meta">
+            <div class="fp-mu-title">${title}</div>
+            <div class="fp-mu-sub">${sub}</div>
+          </div>
+        </div>
+        <div class="fp-mu-ctrl">
+          <button type="button" class="fp-mu-btn" aria-label=${t("Previous")} title=${t("Previous")} @click=${() => mp("media_previous_track")}>⏮</button>
+          <button type="button" class=${playing ? "fp-mu-btn fp-mu-play" : "fp-mu-btn"} aria-label=${playing ? t("Pause") : t("Play")} title=${playing ? t("Pause") : t("Play")} @click=${() => mp("media_play_pause")}>${playing ? "⏸" : "▶"}</button>
+          <button type="button" class="fp-mu-btn" aria-label=${t("Next")} title=${t("Next")} @click=${() => mp("media_next_track")}>⏭</button>
+          <button type="button" class="fp-mu-btn" aria-label=${t("Stop")} title=${t("Stop")} @click=${() => mp("media_stop")}>⏹</button>
+          <button type="button" class="fp-mu-btn" aria-label=${t("Mute")} title=${t("Mute")} aria-pressed=${muted ? "true" : "false"} @click=${() => mp("volume_mute", { is_volume_muted: !muted })}>${muted ? "🔇" : "🔊"}</button>
+          <input type="range" class="fp-mu-vol" min="0" max="100" .value=${String(vol ?? 50)} aria-label=${t("Volume")} @change=${(e: Event) => mp("volume_set", { volume_level: Number((e.target as HTMLInputElement).value) / 100 })}/>
+        </div>
+        <div class="fp-mu-ma">
+          <select class="fp-mu-sel" aria-label=${t("Music")} .value=${musicType} @change=${(e: Event) => { musicType = (e.target as HTMLSelectElement).value as typeof musicType; c.requestUpdate(); }}>
+            ${types.map(([v, lbl]) => html`<option value=${v} ?selected=${v === musicType}>${lbl}</option>`)}
+          </select>
+          <input type="search" class="fp-mu-in" placeholder=${t("Search music")} aria-label=${t("Search music")} .value=${musicQuery} @input=${(e: Event) => { musicQuery = (e.target as HTMLInputElement).value; }} @keydown=${(e: KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); playQuery(); } }}/>
+          <button type="button" class="fp-mu-btn fp-mu-go" aria-label=${t("Play")} title=${t("Play")} @click=${playQuery}>▶</button>
+        </div>
+        ${sources.length ? html`<div class="fp-mu-src">
+          <select class="fp-mu-sel fp-mu-src-sel" aria-label=${t("Source")} .value=${curSource} @change=${(e: Event) => { const v = (e.target as HTMLSelectElement).value; if (v) mp("select_source", { source: v }); }}>
+            <option value="">${t("Source")}</option>
+            ${sources.map((src) => html`<option value=${src} ?selected=${src === curSource}>${src}</option>`)}
+          </select>
+        </div>` : nothing}`,
+    };
+  }
+
   /** S11.3 / S115: the room section rendered as draggable, collapsible, persisted cards. */
   function roomSection(c: FloorplanStudioCard, s: RoomSummary, list: unknown, activeCount: number, scope: Scope) {
     const facts: [string, string][] = [
@@ -505,6 +592,8 @@ export function make(d: OverviewDeps) {
         ${roomAirGauge(c, s)}
         ${s.offEntities.length || scope === FLOOR_SCOPE || histBtn !== nothing ? html`<div class="fp-alloff-row">${s.offEntities.length ? html`<button type="button" class="fp-alloff" aria-label=${t("Lights off in {name}", { name: s.name || scope.unnamed })} title=${c._layout ? allOffTitle(c._layout.floors, c._floorKey() ?? "", s) : t(ALL_OFF_TITLE)} @click=${() => allOff(c, s.offEntities)}>${t("Lights off")}</button>` : nothing}${scope === FLOOR_SCOPE ? floorOffButton(c) : nothing}${histBtn}</div>` : nothing}`,
     }];
+    const music = roomMusicCard(c, s);
+    if (music) cards.push(music);
     const f = c._floor(), at = picked(c);
     if (f && at !== null) {
       const menu = roomScenes(f, at, c._hass);

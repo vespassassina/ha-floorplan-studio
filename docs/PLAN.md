@@ -5280,3 +5280,9 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 
 - [x] **S119.1** Switched `.fp-ov-act` and `.fp-room-devices` to 2-column CSS masonry (`src/card/overview/css.ts`) so category blocks flow tightly without vertical voids.
 - [x] **S120.1** Persisted floating card positions, visibility, order, and collapsed state per floor (`src/card/card-overview.ts`, `card-menu.ts`, `overview/panel.ts`), and enabled panning at `1×` fit zoom (`src/card/viewport.ts`) so each floor remembers both its card layout and the house's position in the preview area.
+
+---
+
+## Sprint 121 — Scene deduplication & colours, and Music Assistant room card
+
+- [x] **S121.1** Deduplicated room scenes by normalized name and added Hue/standard scene name colour palettes (`src/core/room-scenes.ts`, `src/card/room-scenes-ui.ts`), and added a floating **Music** player & Music Assistant media selector card for rooms with music players (`src/card/overview/panel.ts`, `css.ts`, `card-menu.ts`, all 9 i18n catalogues).
