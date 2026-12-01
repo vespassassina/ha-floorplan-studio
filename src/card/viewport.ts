@@ -37,13 +37,13 @@ function bound(start: number, size: number, lo: number, span: number): number {
  * so zooming in and back out still reads as "at fit" (`sameView`, the zoom-out button's `atWhole` check). */
 export function clamp(view: View, fit: View): View {
   if (!finite(view) || !finite(fit)) return fit;
-  if (Math.abs(view.w - fit.w) < fit.w * 1e-6) return fit;
   let v = view;
   const max = fit.w / MIN_ZOOM;
   if (v.w > max) v = zoomAt(v, v.w / max, v.x + v.w / 2, v.y + v.h / 2);
   const min = fit.w / MAX_ZOOM;
   if (v.w < min) v = zoomAt(v, v.w / min, v.x + v.w / 2, v.y + v.h / 2);
   const x = bound(v.x, v.w, fit.x, fit.w), y = bound(v.y, v.h, fit.y, fit.h);
+  if (Math.abs(v.w - fit.w) < fit.w * 1e-6 && Math.abs(x - fit.x) < fit.w * 1e-6 && Math.abs(y - fit.y) < fit.h * 1e-6) return fit;
   return x === v.x && y === v.y ? v : { x, y, w: v.w, h: v.h };
 }
 

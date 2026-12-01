@@ -67,13 +67,16 @@ describe("viewport: clamp", () => {
     expect(clamp(v, FIT)).toEqual(v);
   });
 
-  it("at fit zoom there is nothing to pan: the view stays fit", () => {
-    expect(clamp(panBy(FIT, 5000, -5000), FIT)).toEqual(FIT);
+  it("S120: at fit zoom panning is allowed and clamped to keep at least one third on the plan", () => {
+    const c = clamp(panBy(FIT, 5000, -5000), FIT);
+    expect(c.w).toBe(FIT.w);
+    expect(c.x).toBeLessThan(FIT.x + FIT.w);
+    expect(c.y + c.h).toBeGreaterThan(FIT.y);
   });
 
-  it("a view a rounding error narrower than fit (in then out again) is fit, not a pannable 1.0000001x", () => {
+  it("a view zoomed in and back out to fit without pan snaps back to fit", () => {
     const back = zoomAt(zoomAt(FIT, 3, 17, 29), 1 / 3, 17, 29);
-    expect(clamp(panBy(back, 400, 0), FIT)).toEqual(FIT);
+    expect(clamp(back, FIT)).toEqual(FIT);
   });
 
   it("zoomed in, a pan keeps at least one third of the view on the plan", () => {
@@ -153,8 +156,10 @@ describe("viewport: pinnedView", () => {
     expect(v.y + v.h / 2).toBeCloseTo(FIT.y + FIT.h / 2);
   });
 
-  it("a centre alone, zoomLevel 1, changes nothing: clamp hands back fit exactly", () => {
-    expect(pinnedView(FIT, [FIT.x + 40, FIT.y + 700], 1)).toEqual(FIT);
+  it("S120: a centre at zoomLevel 1 pans the plan to that centre (clamped to bounds)", () => {
+    const p = pinnedView(FIT, [FIT.x + 40, FIT.y + 700], 1);
+    expect(p.w).toBe(FIT.w);
+    expect(p.x).not.toBe(FIT.x);
   });
 
   it("clamps at a plan edge: a centre far past the corner still keeps at least a third of the box on the plan (clamp's own bound rule)", () => {

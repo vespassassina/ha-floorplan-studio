@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-01: Per-floor card setup persistence & pan-at-fit-zoom (S119–S120)
+
+1. Switched `.fp-ov-act` and `.fp-room-devices` (`src/card/overview/css.ts`) to 2-column CSS masonry (`columns: 2`, `break-inside: avoid`) so category blocks pack tightly without empty gaps beside tall groups.
+2. Keyed floating card positions (`fp-ov-pos-v1`), visibility (`fp-ov-hidden-v1`), order (`fp-ov-order-v1`), and fold state (`card:...`) by `${scope}:${floorKey}` (`src/card/card-overview.ts`, `src/card/card-menu.ts`, `src/card/overview/panel.ts`) with fallback to legacy unscoped keys so every floor remembers its own card setup.
+3. Updated `clamp` in `src/card/viewport.ts` to allow panning at `1×` fit zoom (still keeping at least one third of the plan visible), so each floor's per-floor saved view (`_floorViews`) remembers house placement (e.g. shifted right when cards sit on the left).
+
 ## 2026-12-01: Colored scene buttons & View-menu Cards visibility checkboxes (S117)
 
 1. Extracted representative CSS colours (`colors?: string[]`) for custom scenes (`hs`, `kelvin`, lit lights) and HA scenes/scripts (`colors`, `palette`, `color`, `rgb_color`, `hs_color`, `color_temp_kelvin`) in `src/core/room-scenes.ts`, and styled scene buttons in `src/card/room-scenes-ui.ts` with a circular colour/gradient swatch (`.fp-scene-dot`), tinted background (`color-mix` 22% into `--fp-bg` for 4.5:1+ contrast in light and dark themes), and accent border.
