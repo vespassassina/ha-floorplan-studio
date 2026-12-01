@@ -11,7 +11,7 @@ import type { fireEvent, openView } from "../actions";
 import type { favouriteRefs } from "../favourites";
 import type { scenesTemplate } from "../room-scenes-ui";
 import type { html, nothing } from "lit";
-import type { TOGGLE_AT_ONCE, attentionOf, floorTitle, keptHere, locate, pickRoom, picked, pickedFloorKey } from "../card-overview";
+import type { TOGGLE_AT_ONCE, attentionOf, floorTitle, hiddenCards, keptHere, locate, pickRoom, picked, pickedFloorKey, toggleCardVisible } from "../card-overview";
 import type { floorOffButton, openVacuumDialog } from "../card-dialogs";
 import type { openHistory, openLegend, openSceneEditor } from "../card-extras";
 import type { overviewStates } from "../card-replay";
@@ -47,6 +47,7 @@ export interface OverviewDeps {
   formatAge: typeof formatAge;
   formatChanged: typeof formatChanged;
   groupByCategory: typeof groupByCategory;
+  hiddenCards: typeof hiddenCards;
   html: typeof html;
   keptHere: typeof keptHere;
   layerWord: typeof layerWord;
@@ -80,6 +81,7 @@ export interface OverviewDeps {
   t: typeof t;
   tn: typeof tn;
   toggleActiveCollapsed: typeof toggleActiveCollapsed;
+  toggleCardVisible: typeof toggleCardVisible;
 }
 
 /** The words the side panel says for a room and for a floor (S20.2): the same panel, one subject. */
@@ -89,7 +91,7 @@ interface Scope { unnamed: string; clear: string; noDevices: string; nothingOn: 
 interface OverviewRow { entity: string; name: string; floor: string; at: ThingRef | { what: "room"; index: number }; room?: string; state: string; age?: string; type?: DeviceType; colorVar: string; attn: boolean }
 
 export function make(d: OverviewDeps) {
-  const { ALL_OFF_TITLE, DEVICE_ICONS, TOGGLE_AT_ONCE, activeDevices, allOffTitle, attentionOf, back, callService, colorVarFor, customCalls, customScene, deviceSubject, favouriteRefs, filterToRoom, fireEvent, floorOffButton, floorSummary, floorTitle, formatAge, formatChanged, groupByCategory, html, keptHere, layerWord, layoutEntries, locate, nothing, openHistory, openLegend, openPopup, openSceneEditor, openVacuumDialog, openView, overviewStates, pickRoom, picked, pickedFloorKey, pieceDevice, plugThreshold, popupInSheet, popupMarkup, presetCalls, roomHeat, roomScenes, roomSummary, runOp, sceneNeedsConfirm, scenesTemplate, stateText, subjectOp, subjectText, t, tn, toggleActiveCollapsed } = d;
+  const { ALL_OFF_TITLE, DEVICE_ICONS, TOGGLE_AT_ONCE, activeDevices, allOffTitle, attentionOf, back, callService, colorVarFor, customCalls, customScene, deviceSubject, favouriteRefs, filterToRoom, fireEvent, floorOffButton, floorSummary, floorTitle, formatAge, formatChanged, groupByCategory, hiddenCards, html, keptHere, layerWord, layoutEntries, locate, nothing, openHistory, openLegend, openPopup, openSceneEditor, openVacuumDialog, openView, overviewStates, pickRoom, picked, pickedFloorKey, pieceDevice, plugThreshold, popupInSheet, popupMarkup, presetCalls, roomHeat, roomScenes, roomSummary, runOp, sceneNeedsConfirm, scenesTemplate, stateText, subjectOp, subjectText, t, tn, toggleActiveCollapsed, toggleCardVisible } = d;
 
 
   const ROOM_SCOPE: Scope = {
@@ -232,7 +234,8 @@ export function make(d: OverviewDeps) {
   }
 
   function renderCardDeck(c: FloorplanStudioCard, scope: CardScope, cards: CardSpec[]) {
-    const byId = new Map(cards.map((k) => [k.id, k]));
+    const hidden = hiddenCards(scope);
+    const byId = new Map(cards.filter((k) => !hidden.has(k.id)).map((k) => [k.id, k]));
     const ordered = loadOrder(scope).map((id) => byId.get(id)).filter((x): x is CardSpec => !!x);
     const visIds = ordered.map((k) => k.id);
     const floating = c._frame === "side";
@@ -250,7 +253,7 @@ export function make(d: OverviewDeps) {
       const onPtrDown = (e: PointerEvent) => {
         if (!floating || e.button !== 0) return;
         const tgt = e.target as HTMLElement | null;
-        if (tgt?.closest(".fp-show-all, .fp-room-clear, .fp-ov-snooze-clear, .fp-ov-mv-b")) return;
+        if (tgt?.closest(".fp-show-all, .fp-room-clear, .fp-ov-snooze-clear, .fp-ov-mv-b, .fp-ov-hide")) return;
         const hd = e.currentTarget as HTMLElement;
         const sec = hd.closest(".fp-ov-card") as HTMLElement | null;
         const stage = sec?.closest(".fp-ov-cards") as HTMLElement | null;
@@ -332,6 +335,7 @@ export function make(d: OverviewDeps) {
           </button>
           ${k.extra ?? nothing}
           ${mvBtns}
+          <button type="button" class="fp-ov-hide" aria-label=${t("Hide")} title=${t("Hide")} @click=${(e: Event) => { e.stopPropagation(); toggleCardVisible(c, scope, k.id); }}>×</button>
         </div>
         ${folded ? nothing : k.rawBody ? k.body() : html`<div class="fp-ov-card-body">${k.body()}</div>`}
       </section>`;

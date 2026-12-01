@@ -5261,3 +5261,9 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 ## Sprint 116 — Free-floating canvas cards and 2-column Active/Devices blocks
 
 - [x] **S116.1** Detached desktop Overview/Room cards from the docked left sidebar so they float freely over the full floorplan stage with pointer-drag `(x, y, z)` placement persisted in `localStorage` (`fp-ov-pos-v1`) + `↺` reset button (`src/card/card-sheet.ts`, `src/card/overview/panel.ts`, `css.ts`), and styled Active and Devices category groups as 2-column rounded blocks.
+
+---
+
+## Sprint 117 — Scene button colors and View-menu Cards visibility
+
+- [x] **S117.1** Colored scene buttons with their scene colors/gradients (`src/core/room-scenes.ts`, `src/card/room-scenes-ui.ts`), added a `×` hide button to every floating/sidebar card (`src/card/overview/panel.ts`, `css.ts`), and added a **Cards** checkbox section in the `⋯` View menu (`src/card/card-menu.ts`, `card-overview.ts`) with full persistence in `localStorage` (`fp-ov-hidden-v1`, `fp-ov-pos-v1`, `_foldedCats`).

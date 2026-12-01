@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-01: Colored scene buttons & View-menu Cards visibility checkboxes (S117)
+
+1. Extracted representative CSS colours (`colors?: string[]`) for custom scenes (`hs`, `kelvin`, lit lights) and HA scenes/scripts (`colors`, `palette`, `color`, `rgb_color`, `hs_color`, `color_temp_kelvin`) in `src/core/room-scenes.ts`, and styled scene buttons in `src/card/room-scenes-ui.ts` with a circular colour/gradient swatch (`.fp-scene-dot`), tinted background (`color-mix` 22% into `--fp-bg` for 4.5:1+ contrast in light and dark themes), and accent border.
+2. Added `hiddenCards` and `toggleCardVisible` (`fp-ov-hidden-v1` in `localStorage`) in `src/card/card-overview.ts`, a `×` hide button (`.fp-ov-hide`) on every floating/sidebar card header in `src/card/overview/panel.ts`, and a **Cards** checkbox section in the `⋯` View menu (`src/card/card-menu.ts`) per scope (`home` / `room`).
+3. Raised `CARD_GROWTH_LIMIT` (`59220` -> `60220`, `<= 151,000` gz, measured `150,006` gz) in `tests/card/size-budget.spec.ts`.
+
 ## 2026-12-01: Free-floating draggable canvas cards & 2-column Active/Devices blocks (S116)
 
 1. Removed the docked desktop left sidebar column (`sheetW = 0` in `src/card/card-sheet.ts`) so the 2D/3D floorplan spans 100% of the card stage, and converted `.fp-active.fp-side` into a transparent click-through overlay hosting translucent glass cards (`src/card/overview/panel.ts`, `css.ts`).

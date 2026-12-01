@@ -370,5 +370,8 @@ const c: Catalogue = {
   "Timeline graphs": "时间轴图表",
   "Move up": "上移",
   "Move down": "下移",
+  "Cards": "卡片",
+  "Hide": "隐藏",
+  "Active": "活跃",
 };
 export default c;

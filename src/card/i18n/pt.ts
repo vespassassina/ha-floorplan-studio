@@ -370,5 +370,8 @@ const c: Catalogue = {
   "Timeline graphs": "Gráficos da cronologia",
   "Move up": "Mover para cima",
   "Move down": "Mover para baixo",
+  "Cards": "Cartões",
+  "Hide": "Ocultar",
+  "Active": "Ativos",
 };
 export default c;

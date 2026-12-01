@@ -4,7 +4,7 @@ import type { MenuItem, MenuSection } from "./more-menu";
 import { BELOW_LABELS, BELOW_MODES, type BelowMode, HEAT_LABELS, normaliseRotation, ROTATION_STEP, shortestDelta } from "./view-state";
 import type { Pt } from "./viewport";
 import { html, nothing } from "lit";
-import { attentionOf, openSearch, pickFloor, pickedFloorKey } from "./card-overview";
+import { attentionOf, hiddenCards, openSearch, pickFloor, picked, pickedFloorKey, toggleCardVisible } from "./card-overview";
 import { popupInSheet } from "./card-sheet";
 import { canReplay, openReplay, replayAlways } from "./card-replay";
 import { saveViewNow } from "./card-view-state";
@@ -102,6 +102,15 @@ export function menuSections(c: FloorplanStudioCard): MenuSection[] {
     out.push({ label: t("Camera thumbnail"), items: [radio(t("Off"), "cam:off", !th.on), radio(t("On"), "cam:on", th.on)] },
       { label: t("Thumbnail size"), items: CAM_SIZES.map((s) => radio(t(CAM_WORDS[s]), `camsize:${s}`, s === th.size)) },
       { label: t("Thumbnail position"), items: CAM_POS.map((p) => radio(t(CAM_WORDS[p]), `campos:${p}`, p === th.pos)) });
+  }
+  // S117: floating/sidebar card visibility checkboxes per current scope (`home` or `room`).
+  if (c._activeListVisible() && c._layout) {
+    const scope = picked(c) !== null || pickedFloorKey(c) !== null ? "room" : "home";
+    const hidden = hiddenCards(scope);
+    const defs: readonly [string, string][] = scope === "home"
+      ? [["summary", t("Overview")], ["controls", t("Search")], ["favs", t("Favourites")], ["attn", t("Attention")], ["active", t("Active")]]
+      : [["summary", t("Overview")], ["scenes", t("Scenes")], ["active", t("Active")], ["devices", t("Devices")]];
+    out.push({ label: t("Cards"), items: defs.map(([id, label]): MenuItem => ({ kind: "check", label, value: `card:${scope}:${id}`, checked: !hidden.has(id) })) });
   }
   if (!c._shows3d() && c._hasViewControls()) {
     const acts: MenuItem[] = [];
@@ -204,6 +213,12 @@ export function onMenuPick(c: FloorplanStudioCard, ev: Event): void {
     case "camsize": if ((CAM_SIZES as readonly string[]).includes(arg)) { c._pickedCam = { ...c._pickedCam, size: arg as CamSize }; done(); } break;
     case "campos": if ((CAM_POS as readonly string[]).includes(arg)) { c._pickedCam = { ...c._pickedCam, pos: arg as CamPos }; done(); } break;
     case "layer": if (LAYERS.some((l) => l.id === arg)) c._setLayers(d?.alt === true ? soloLayer(c._hiddenLayers, arg as LayerId) : toggleLayer(c._hiddenLayers, arg as LayerId)); break; // Alt: this family alone, again: all
+    case "card": {
+      const sep = arg.indexOf(":");
+      const scope = arg.slice(0, sep), id = arg.slice(sep + 1);
+      if ((scope === "home" || scope === "room") && id) toggleCardVisible(c, scope, id);
+      break;
+    }
     case "rotate": if (arg === "1" || arg === "-1") c._turnBy(Number(arg) * ROTATION_STEP); break;
     case "reset": resetView(c); break;
     case "fullscreen": if (document.fullscreenElement === c) void document.exitFullscreen?.(); else void c.requestFullscreen?.().catch(() => {}); break;
