@@ -16,7 +16,7 @@ import { attentionOf } from "./card-overview";
 import { measureFrame } from "./card-sheet";
 import { measurePx } from "./card-zoom";
 import type { FloorplanStudioCard, Hass, HassEntity } from "./floorplan-studio-card";
-import type { EnergyPrefs, EnergySourceKind, StatsIndex } from "./energy";
+import type { DrawerSignal, EnergyPrefs, EnergySourceKind, StatsIndex } from "./energy";
 import type { HistoryIndex } from "./replay/history";
 import type { Onset } from "./replay/events";
 import type { FilterState } from "./replay/filters";
@@ -39,7 +39,7 @@ const FETCH_FAILED = mark("Could not load the history: {why}");
 const TIMED_OUT = mark("no answer in 20 s");
 
 type States = Record<string, HassEntity>;
-interface FloorHistory { status: "loading" | "ready" | "error"; index?: HistoryIndex; onsets?: Onset[]; missing: number; why?: string; ids?: string[]; purgedFrom?: number | null; filter?: FilterState }
+interface FloorHistory { status: "loading" | "ready" | "error"; index?: HistoryIndex; onsets?: Onset[]; missing: number; why?: string; ids?: string[]; purgedFrom?: number | null; filter?: FilterState; signals?: { key: string; list: DrawerSignal[] } }
 interface EnergyState { status: "idle" | "loading" | "ready" | "none"; prefs?: EnergyPrefs; stats?: StatsIndex; hours?: number; end?: number; chart?: EnergySourceKind | null; chartPos?: { x: number; y: number } | null }
 export interface ReplayState {
   /** The moment the bar opened: the end of the slider. */
@@ -78,6 +78,30 @@ export interface ReplayState {
   energy: EnergyState;
   /** S112: expandable timeline graphs drawer below the bar (collapsed by default). */
   drawerOpen?: boolean;
+  /** S113: unchecked signal keys hidden in the timeline drawer. */
+  drawerHidden?: Set<string>;
+}
+
+const DRAWER_HIDE_KEY = "fp-rp-drawer-hide-v1";
+function readDrawerHidden(): Set<string> {
+  try {
+    const raw = globalThis.localStorage?.getItem(DRAWER_HIDE_KEY);
+    if (raw) { const arr = JSON.parse(raw); if (Array.isArray(arr)) return new Set(arr.filter((x): x is string => typeof x === "string")); }
+  } catch { /* storage unavailable */ }
+  return new Set();
+}
+function saveDrawerHidden(s: Set<string>): void {
+  try { globalThis.localStorage?.setItem(DRAWER_HIDE_KEY, JSON.stringify([...s])); } catch { /* ignore */ }
+}
+
+/** S113: memoized wrapper calling the lazy energy chunk's `sampleDrawerSignals` so zero sampling code lives in the main card. */
+function floorDrawerSignals(c: FloorplanStudioCard, fh: FloorHistory | undefined, startMs: number, endMs: number): DrawerSignal[] {
+  if (!fh?.index || !lib || !energyLib) return [];
+  const cacheKey = `${startMs}:${endMs}`;
+  if (fh.signals?.key === cacheKey) return fh.signals.list;
+  const list = energyLib.sampleDrawerSignals(c._floor(), (ms) => lib!.stateAt(fh.index!, ms), startMs, endMs, t);
+  fh.signals = { key: cacheKey, list };
+  return list;
 }
 
 type Lib = typeof import("./replay/history");
@@ -646,6 +670,7 @@ function barView(c: FloorplanStudioCard, r: ReplayState) {
         },
       })
     : undefined;
+  const hidden = r.drawerHidden ?? (r.drawerHidden = readDrawerHidden());
   const drawer = r.drawerOpen && energyLib
     ? energyLib.energyDrawerView({ html, nothing, t }, {
         prefs: r.energy.prefs,
@@ -656,6 +681,16 @@ function barView(c: FloorplanStudioCard, r: ReplayState) {
         settings: (c._layout as { energy?: Parameters<EnergyLib["energyChipsView"]>[1]["settings"] } | null)?.energy,
         hass: c._hass,
         onsets: fh?.onsets,
+        extraSignals: floorDrawerSignals(c, fh, startOf(r), r.end),
+        hidden,
+        onToggleSignal: (k) => {
+          if (hidden.has(k)) hidden.delete(k); else hidden.add(k);
+          saveDrawerHidden(hidden);
+          armIdle(c, r);
+          paintBar(c);
+          c.requestUpdate();
+          globalThis.requestAnimationFrame?.(() => { measurePx(c); measureFrame(c); c._view3d?.resize(); });
+        },
         onSeek: (ms) => { if (r.always && r.idle) wakeFromIdle(c, r); armIdle(c, r); seek(c, r, ms); },
       })
     : undefined;

@@ -51,7 +51,16 @@ export interface EnergyOverlayModel extends EnergyModel {
   onClose: () => void;
   onDragStart: (e: PointerEvent) => void;
 }
-/** S112: expandable ultra-slim timeline drawer under the Replay bar (energy, solar, gas, water + activity synced to playhead). */
+/** S113: an extra synced signal lane (Heating, Temp, CO2, Battery) sampled across the replay window. */
+export interface DrawerSignal {
+  key: string;
+  label: string;
+  colorVar: string;
+  unit: string;
+  mode?: "bar" | "line";
+  buckets: EnergyBucket[];
+}
+/** S112 / S113: expandable ultra-slim timeline drawer under the Replay bar (energy, solar, gas, water, heating, temp, CO2, battery, activity synced to playhead). */
 export interface EnergyDrawerModel {
   prefs?: EnergyPrefs | null;
   stats?: StatsIndex | null;
@@ -61,7 +70,80 @@ export interface EnergyDrawerModel {
   settings?: EnergySettings;
   hass?: EnergyModel["hass"];
   onsets?: readonly { t: number }[];
+  extraSignals?: readonly DrawerSignal[];
+  hidden?: ReadonlySet<string>;
+  onToggleSignal?: (key: string) => void;
   onSeek: (ms: number) => void;
+}
+
+/** S113: samples Heating, Indoor Temp, Peak CO2, and Home Battery SoC across 48 bins from a floor's loaded history index. */
+export function sampleDrawerSignals(
+  f: { devices?: readonly { type?: string; entity?: string; airSensors?: readonly unknown[] }[]; rooms?: readonly { temps?: readonly string[]; airQuality?: readonly string[] }[] } | null | undefined,
+  stateAt: (tMs: number) => Record<string, { state?: string; attributes?: Record<string, unknown> } | undefined>,
+  startMs: number,
+  endMs: number,
+  t: (k: string) => string,
+): DrawerSignal[] {
+  if (!f) return [];
+  const heatIds = new Set<string>(), tempIds = new Set<string>(), co2Ids = new Set<string>(), batIds = new Set<string>();
+  for (const d of f.devices ?? []) {
+    if (!d?.entity) continue;
+    if (d.type === "climate" || d.type === "heater" || d.type === "boiler") heatIds.add(d.entity);
+    else if (d.type === "temp") tempIds.add(d.entity);
+    else if (d.type === "battery") batIds.add(d.entity);
+    else if (d.type === "air_quality") {
+      if (/co2|carbon_dioxide/i.test(d.entity)) co2Ids.add(d.entity);
+      for (const s of Array.isArray(d.airSensors) ? d.airSensors : []) if (typeof s === "string" && /co2|carbon_dioxide/i.test(s)) co2Ids.add(s);
+    }
+  }
+  for (const rm of f.rooms ?? []) {
+    for (const id of rm.temps ?? []) tempIds.add(id);
+    for (const id of rm.airQuality ?? []) if (/co2|carbon_dioxide/i.test(id)) co2Ids.add(id);
+  }
+  const bins = 48, span = Math.max(60_000, endMs - startMs), binMs = span / bins;
+  const heatB: EnergyBucket[] = [], tempB: EnergyBucket[] = [], co2B: EnergyBucket[] = [], batB: EnergyBucket[] = [];
+  let anyHeat = false, anyTemp = false, anyCo2 = false, anyBat = false, tempUnit = "°C";
+  for (let i = 0; i < bins; i++) {
+    const a = startMs + i * binMs, b = a + binMs, st = stateAt(a + binMs / 2);
+    if (heatIds.size) {
+      let n = 0;
+      for (const id of heatIds) {
+        const s = st[id];
+        if (!s) continue;
+        const act = String(s.attributes?.hvac_action ?? "").toLowerCase(), v = String(s.state ?? "").toLowerCase();
+        if (act === "heating" || v === "heat" || v === "heating" || v === "on") n++;
+      }
+      if (n > 0) anyHeat = true;
+      heatB.push({ start: a, end: b, value: n });
+    }
+    if (tempIds.size) {
+      let sum = 0, cnt = 0;
+      for (const id of tempIds) {
+        const s = st[id], n = Number(s?.state);
+        if (Number.isFinite(n)) { sum += n; cnt++; const u = s?.attributes?.unit_of_measurement; if (typeof u === "string" && u) tempUnit = u; }
+      }
+      if (cnt) anyTemp = true;
+      tempB.push({ start: a, end: b, value: cnt ? sum / cnt : NaN });
+    }
+    if (co2Ids.size) {
+      let mx = -Infinity;
+      for (const id of co2Ids) { const n = Number(st[id]?.state); if (Number.isFinite(n) && n > mx) mx = n; }
+      if (Number.isFinite(mx)) anyCo2 = true;
+      co2B.push({ start: a, end: b, value: Number.isFinite(mx) ? mx : NaN });
+    }
+    if (batIds.size) {
+      let sum = 0, cnt = 0;
+      for (const id of batIds) { const n = Number(st[id]?.state); if (Number.isFinite(n)) { sum += n; cnt++; } }
+      if (cnt) anyBat = true;
+      batB.push({ start: a, end: b, value: cnt ? sum / cnt : NaN });
+    }
+  }
+  const list: DrawerSignal[] = [];
+  if (anyHeat) list.push({ key: "heating", label: t("Heating"), colorVar: "--fp-dev-ac-heat", unit: "", mode: "bar", buckets: heatB });
+  if (anyTemp) list.push({ key: "temp", label: t("Temp"), colorVar: "--fp-dev-climate", unit: tempUnit, mode: "line", buckets: tempB });
+  if (anyCo2) list.push({ key: "co2", label: "CO₂", colorVar: "--fp-warn", unit: "ppm", mode: "line", buckets: co2B });
+  if (anyBat) list.push({ key: "battery", label: t("Battery"), colorVar: "--fp-car-charge", unit: "%", mode: "line", buckets: batB });
+  return list;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -577,9 +659,19 @@ export function energyOverlayView(tools: EnergyTools, m: EnergyOverlayModel): un
   </div>`;
 }
 
-const ACTIVITY_ICON = "M3,13H5.79L10.1,4.79L11.28,13.75L14.5,9.66L17.83,13H21V15H17L14.67,12.67L9.92,18.73L8.94,11.31L7,15H3V13Z";
+const EXTRA_ICONS: Record<string, string> = {
+  activity: "M3,13H5.79L10.1,4.79L11.28,13.75L14.5,9.66L17.83,13H21V15H17L14.67,12.67L9.92,18.73L8.94,11.31L7,15H3V13Z",
+  heating: "M12,2C12,2 7,8.5 7,13.5A5,5 0 0,0 12,18.5A5,5 0 0,0 17,13.5C17,8.5 12,2 12,2Z",
+  temp: "M15,13V5A3,3 0 0,0 9,5V13A5,5 0 1,0 15,13M12,4A1,1 0 0,1 13,5V8H11V5A1,1 0 0,1 12,4Z",
+  co2: "M19.35,10.04C18.67,6.59 15.64,4 12,4C9.11,4 6.6,5.64 5.35,8.04C2.34,8.36 0,10.91 0,14A6,6 0 0,0 6,20H19A5,5 0 0,0 24,15C24,12.36 21.95,10.22 19.35,10.04Z",
+  battery: "M16,20H8V6H16M16.67,4H14V2H10V4H7.33A1.33,1.33 0 0,0 6,5.33V20.67C6,21.4 6.6,22 7.33,22H16.67A1.33,1.33 0 0,0 18,20.67V5.33C18,4.6 17.4,4 16.67,4Z",
+};
 const DRAWER_CSS = `
-.fp-rp-drawer{border-top:1px solid var(--fp-idle);padding:5px 10px 6px;display:flex;flex-direction:column;gap:3px;background:color-mix(in srgb,var(--fp-bg) 55%,var(--fp-room))}
+.fp-rp-drawer{border-top:1px solid var(--fp-idle);padding:4px 10px 6px;display:flex;flex-direction:column;gap:3px;background:color-mix(in srgb,var(--fp-bg) 55%,var(--fp-room))}
+.fp-rpd-picks{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding-bottom:2px;font:600 10px/1.2 var(--fp-font,system-ui,sans-serif);color:var(--fp-text)}
+.fp-rpd-chk{display:inline-flex;align-items:center;gap:3px;cursor:pointer;user-select:none}
+.fp-rpd-chk input{margin:0;width:12px;height:12px;accent-color:var(--rpd-c);cursor:pointer}
+.fp-rpd-dot{width:6px;height:6px;border-radius:50%;background:var(--rpd-c);flex:none}
 .fp-rpd-row{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:8px;height:22px}
 .fp-rpd-meta{display:flex;align-items:center;gap:4px;min-width:0;font:600 10px/1 var(--fp-font,system-ui,sans-serif);color:var(--fp-ink)}
 .fp-rpd-meta svg{width:12px;height:12px;flex:0 0 12px;color:var(--rpd-c)}
@@ -588,16 +680,19 @@ const DRAWER_CSS = `
 .fp-rpd-track{position:relative;height:20px;cursor:ew-resize;touch-action:none;border-radius:3px;background:color-mix(in srgb,var(--fp-idle) 16%,transparent);overflow:hidden}
 .fp-rpd-svg{display:block;width:100%;height:100%}
 .fp-rpd-bar{fill:var(--rpd-c);opacity:.9}.fp-rpd-bar-after{opacity:.35}
+.fp-rpd-line{fill:none;stroke:var(--rpd-c);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.fp-rpd-area{fill:var(--rpd-c);opacity:.22}
 .fp-rpd-tline{fill:var(--fp-ink)}
 .fp-rpd-empty{font:11px/1.3 var(--fp-font,system-ui,sans-serif);color:var(--fp-text);text-align:center;padding:4px 0}
 `;
 
-/** S112: ultra-slim vertically compressed timeline lanes (Electricity, Solar, Gas, Water + Activity) synced 1:1 with the replay playhead. */
+/** S112 / S113: ultra-slim vertically compressed timeline lanes with per-signal checkboxes synced 1:1 with the replay playhead. */
 export function energyDrawerView({ html, nothing, t }: EnergyTools, m: EnergyDrawerModel) {
   const span = Math.max(STEP_MS, m.endMs - m.startMs);
   const W = 300, H = 20;
   const tX = Math.max(0, Math.min(W, ((m.tMs - m.startMs) / span) * W));
   const lang = m.hass?.locale?.language ?? m.hass?.language;
+  const hidden = m.hidden ?? new Set<string>();
   const scrub = (e: PointerEvent) => {
     const el = e.currentTarget as HTMLElement;
     const seekEv = (ev: PointerEvent) => {
@@ -614,38 +709,25 @@ export function energyDrawerView({ html, nothing, t }: EnergyTools, m: EnergyDra
     el.addEventListener("pointerup", onUp);
     el.addEventListener("pointercancel", onUp);
   };
-  const lane = (key: string, icon: string, label: string, colorVar: string, valText: string, buckets: readonly EnergyBucket[], stepMs: number) => {
-    const maxV = Math.max(1e-6, ...buckets.map((b) => Math.abs(b.value)));
-    const barW = Math.max(1.5, (stepMs / span) * W - 0.5);
-    return html`<div class="fp-rpd-row" data-lane=${key} style="--rpd-c:var(${colorVar})">
-      <div class="fp-rpd-meta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d=${icon} fill="currentColor"/></svg><span class="fp-rpd-lbl">${label}</span><span class="fp-rpd-val">${valText}</span></div>
-      <div class="fp-rpd-track" role="slider" aria-label=${label} @pointerdown=${scrub}>
-        <svg class="fp-rpd-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-          ${buckets.map((b) => {
-            if (b.value === 0) return nothing;
-            const x = ((b.start - m.startMs) / span) * W;
-            const h = Math.max(1.5, (Math.abs(b.value) / maxV) * (H - 2));
-            const cls = b.start > m.tMs ? "fp-rpd-bar fp-rpd-bar-after" : "fp-rpd-bar";
-            return html`<rect class=${cls} x=${x.toFixed(2)} y=${(H - h).toFixed(2)} width=${barW.toFixed(2)} height=${h.toFixed(2)} rx="0.5"/>`;
-          })}
-          <rect class="fp-rpd-tline" x=${Math.max(0, tX - 0.75).toFixed(2)} y="0" width="1.5" height=${H}/>
-        </svg>
-      </div>
-    </div>`;
-  };
-  const rows: unknown[] = [];
+  interface LaneSpec { key: string; icon: string; label: string; colorVar: string; valText: string; buckets: readonly EnergyBucket[]; stepMs: number; mode: "bar" | "line" }
+  const lanes: LaneSpec[] = [];
   const colors: Record<EnergySourceKind, string> = { electricity: "--fp-on", solar: "--fp-dev-light", gas: "--fp-dev-heater", water: "--fp-plant-thirsty" };
   const labels: Record<EnergySourceKind, string> = { electricity: t("Energy"), solar: t("Solar"), gas: t("Gas"), water: t("Water") };
   if (m.prefs && m.stats) {
-    const kinds = presentKinds(m.prefs, m.settings?.hide);
-    for (const k of kinds) {
+    for (const k of presentKinds(m.prefs, m.settings?.hide)) {
       const buckets = bucketsAt(m.prefs, m.stats, k, m.startMs, m.endMs);
       if (!buckets.length) continue;
       const cur = buckets.find((b) => m.tMs >= b.start && m.tMs < b.end);
       const u = unitFor(k, m.prefs, { prefs: m.prefs, stats: m.stats, startMs: m.startMs, tMs: m.tMs, endMs: m.endMs, hass: m.hass });
-      const valText = cur ? `${fmtNum(cur.value, lang)} ${u}` : "—";
-      rows.push(lane(k, ICONS[k], labels[k], colors[k], valText, buckets, STEP_MS));
+      lanes.push({ key: k, icon: ICONS[k], label: labels[k], colorVar: colors[k], valText: cur ? `${fmtNum(cur.value, lang)} ${u}` : "—", buckets, stepMs: STEP_MS, mode: "bar" });
     }
+  }
+  for (const s of m.extraSignals ?? []) {
+    if (!s.buckets.length) continue;
+    const stepMs = Math.max(60_000, s.buckets[0].end - s.buckets[0].start);
+    const cur = s.buckets.find((b) => m.tMs >= b.start && m.tMs < b.end) ?? s.buckets[s.buckets.length - 1];
+    const valText = cur && Number.isFinite(cur.value) ? `${fmtNum(cur.value, lang)}${s.unit ? ` ${s.unit}` : ""}` : "—";
+    lanes.push({ key: s.key, icon: EXTRA_ICONS[s.key] ?? EXTRA_ICONS.activity, label: s.label, colorVar: s.colorVar, valText, buckets: s.buckets, stepMs, mode: s.mode ?? "bar" });
   }
   if (m.onsets?.length) {
     const bins = 48, binMs = span / bins;
@@ -656,10 +738,42 @@ export function energyDrawerView({ html, nothing, t }: EnergyTools, m: EnergyDra
     }
     const buckets: EnergyBucket[] = counts.map((v, i) => ({ start: m.startMs + i * binMs, end: m.startMs + (i + 1) * binMs, value: v }));
     const curIdx = Math.max(0, Math.min(bins - 1, Math.floor((m.tMs - m.startMs) / binMs)));
-    rows.push(lane("activity", ACTIVITY_ICON, t("Events"), "--fp-primary", `${counts[curIdx]}`, buckets, binMs));
+    lanes.push({ key: "activity", icon: EXTRA_ICONS.activity, label: t("Events"), colorVar: "--fp-primary", valText: `${counts[curIdx]}`, buckets, stepMs: binMs, mode: "bar" });
   }
+  const renderLane = (l: LaneSpec) => {
+    let body: unknown;
+    if (l.mode === "line") {
+      const vals = l.buckets.map((b) => b.value).filter(Number.isFinite);
+      const lo = Math.min(...vals), hi = Math.max(lo + 1e-6, ...vals), rng = hi - lo;
+      const pts = l.buckets.filter((b) => Number.isFinite(b.value)).map((b) => {
+        const x = (((b.start + b.end) / 2 - m.startMs) / span) * W;
+        const y = H - 2 - ((b.value - lo) / rng) * (H - 4);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      const firstX = pts[0]?.split(",")[0] ?? "0", lastX = pts[pts.length - 1]?.split(",")[0] ?? String(W);
+      body = pts.length ? html`<polygon class="fp-rpd-area" points="${firstX},${H} ${pts.join(" ")} ${lastX},${H}"/><polyline class="fp-rpd-line" points=${pts.join(" ")}/>` : nothing;
+    } else {
+      const maxV = Math.max(1e-6, ...l.buckets.map((b) => Math.abs(b.value)));
+      const barW = Math.max(1.5, (l.stepMs / span) * W - 0.5);
+      body = l.buckets.map((b) => {
+        if (!Number.isFinite(b.value) || b.value === 0) return nothing;
+        const x = ((b.start - m.startMs) / span) * W;
+        const h = Math.max(1.5, (Math.abs(b.value) / maxV) * (H - 2));
+        const cls = b.start > m.tMs ? "fp-rpd-bar fp-rpd-bar-after" : "fp-rpd-bar";
+        return html`<rect class=${cls} x=${x.toFixed(2)} y=${(H - h).toFixed(2)} width=${barW.toFixed(2)} height=${h.toFixed(2)} rx="0.5"/>`;
+      });
+    }
+    return html`<div class="fp-rpd-row" data-lane=${l.key} style="--rpd-c:var(${l.colorVar})">
+      <div class="fp-rpd-meta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d=${l.icon} fill="currentColor"/></svg><span class="fp-rpd-lbl">${l.label}</span><span class="fp-rpd-val">${l.valText}</span></div>
+      <div class="fp-rpd-track" role="slider" aria-label=${l.label} @pointerdown=${scrub}>
+        <svg class="fp-rpd-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${body}<rect class="fp-rpd-tline" x=${Math.max(0, tX - 0.75).toFixed(2)} y="0" width="1.5" height=${H}/></svg>
+      </div>
+    </div>`;
+  };
+  const visible = lanes.filter((l) => !hidden.has(l.key));
   return html`<style>${DRAWER_CSS}</style><div class="fp-rp-drawer" role="region" aria-label=${t("Timeline graphs")}>
-    ${rows.length ? rows : html`<div class="fp-rpd-empty">${t("No timeline data yet")}</div>`}
+    ${lanes.length && m.onToggleSignal ? html`<div class="fp-rpd-picks" role="group" aria-label=${t("Signals")}>${lanes.map((l) => html`<label class="fp-rpd-chk" style="--rpd-c:var(${l.colorVar})"><input type="checkbox" .checked=${!hidden.has(l.key)} @change=${() => m.onToggleSignal!(l.key)}><span class="fp-rpd-dot" aria-hidden="true"></span><span>${l.label}</span></label>`)}</div>` : nothing}
+    ${visible.length ? visible.map(renderLane) : html`<div class="fp-rpd-empty">${lanes.length ? t("Select a signal above") : t("No timeline data yet")}</div>`}
   </div>`;
 }
 
