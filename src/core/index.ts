@@ -51,7 +51,7 @@ export { stairAxis, stairPlace, stairReport } from "./hand-align";
 export type { StairAxis, StairPlaceResult, StairRow } from "./hand-align";
 export { DEVICE_SOLID, UNLINKED_BASE, WALLS_LABELS, WALLS_MODES, bodyOf, pieceDevice, wallsModeOf } from "./solids";
 export type { WallsMode } from "./solids";
-export { customCalls, customScene, haScenesFor, lampOffCalls, presetCalls, roomScenes, sceneNeedsConfirm } from "./room-scenes";
+export { customCalls, customScene, haScenesFor, lampOffCalls, presetCalls, roomScenes, sceneNameColors, sceneNeedsConfirm } from "./room-scenes";
 export type { HaSceneRow, RoomSceneMenu, SceneCall, SceneHass } from "./room-scenes";
 export { ALL_OFF_SHARED, ALL_OFF_TITLE, ROOM_ROW_TAP, allOffTitle, deviceCentre, deviceInfo, filterToRoom, formatAge, formatChanged, relayText, floorSummary, lampOffEntities, roomAreaM2, roomSummary } from "./room-info";
 export type { InfoHass, InfoRow, RoomDeviceRow, RoomSensorRow, RoomSummary } from "./room-info";

@@ -373,5 +373,18 @@ const c: Catalogue = {
   "Cards": "Kaarten",
   "Hide": "Verbergen",
   "Active": "Actief",
+  "Music": "Muziek",
+  "Previous": "Vorige",
+  "Next": "Volgende",
+  "Stop": "Stoppen",
+  "Mute": "Dempen",
+  "Volume": "Volume",
+  "Search music": "Muziek zoeken",
+  "Track": "Nummer",
+  "Album": "Album",
+  "Artist": "Artiest",
+  "Playlist": "Afspeellijst",
+  "Radio": "Radio",
+  "Source": "Bron",
 };
 export default c;

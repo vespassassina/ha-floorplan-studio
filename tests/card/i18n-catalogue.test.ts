@@ -68,15 +68,15 @@ const categories = (code: string) => { const r = new Intl.PluralRules(code); ret
 /** A translation may equal its English key only where the word is the same in that language (or is a name, a unit or a symbol). */
 const NAMES = ["Blueprint", "Solarized", "Home Assistant", "A-Team", "Cyberpunk", "Carpenter Brut", "UPS", "Radar", "Firmware", "{n} min", "{n} kWh", "HVOC"];
 const SAME: Record<string, string[]> = {
-  it: ["Area", "Auto", "Media", "Computer", "Inverter", "Server", "Access point", "Live", "Gas"],
-  es: ["Terminal", "Auto", "Media", "Error", "Solar", "Gas"],
-  pt: ["Terminal", "Auto", "Media", "Solar"],
-  "pt-BR": ["Terminal", "Auto", "Media", "Solar"],
-  fr: ["Attention · {n}", "Pause", "Terminal", "Auto", "Minimal", "Contact", "Vibration"],
-  de: ["Detail", "Details", "Pause", "Terminal", "Minimal", "Computer", "Server", "Vibration", "Boiler", "Person", "Alarm", "Live", "Solar", "Gas"],
-  nl: ["open", "Plant", "Labels", "Detail", "Details", "Model", "Terminal", "Auto", "Media", "Contact", "Camera", "Computer", "Server", "Boiler", "Printer", "Alarm", "alarm", "Live", "Gas", "Water"],
+  it: ["Area", "Auto", "Media", "Computer", "Inverter", "Server", "Access point", "Live", "Gas", "Volume", "Album", "Playlist", "Radio"],
+  es: ["Terminal", "Auto", "Media", "Error", "Solar", "Gas", "Radio"],
+  pt: ["Terminal", "Auto", "Media", "Solar", "Volume"],
+  "pt-BR": ["Terminal", "Auto", "Media", "Solar", "Volume", "Playlist"],
+  fr: ["Attention · {n}", "Pause", "Terminal", "Auto", "Minimal", "Contact", "Vibration", "Volume", "Album", "Playlist", "Radio", "Source"],
+  de: ["Detail", "Details", "Pause", "Terminal", "Minimal", "Computer", "Server", "Vibration", "Boiler", "Person", "Alarm", "Live", "Solar", "Gas", "Album", "Playlist", "Radio"],
+  nl: ["open", "Plant", "Labels", "Detail", "Details", "Model", "Terminal", "Auto", "Media", "Contact", "Camera", "Computer", "Server", "Boiler", "Printer", "Alarm", "alarm", "Live", "Gas", "Water", "Volume", "Album", "Radio"],
   "zh-Hans": [],
-  pl: ["Start", "Model", "Terminal", "Auto", "Media", "Alarm", "alarm"],
+  pl: ["Start", "Model", "Terminal", "Auto", "Media", "Alarm", "alarm", "Stop", "Album", "Radio"],
 };
 
 describe("the keys in the source", () => {

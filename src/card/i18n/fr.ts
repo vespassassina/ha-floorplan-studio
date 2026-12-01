@@ -373,5 +373,18 @@ const c: Catalogue = {
   "Cards": "Cartes",
   "Hide": "Masquer",
   "Active": "Actifs",
+  "Music": "Musique",
+  "Previous": "Précédent",
+  "Next": "Suivant",
+  "Stop": "Arrêter",
+  "Mute": "Muet",
+  "Volume": "Volume",
+  "Search music": "Chercher musique",
+  "Track": "Piste",
+  "Album": "Album",
+  "Artist": "Artiste",
+  "Playlist": "Playlist",
+  "Radio": "Radio",
+  "Source": "Source",
 };
 export default c;
