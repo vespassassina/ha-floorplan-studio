@@ -225,7 +225,7 @@ test("the card file does not carry the Overview: a rule and a label of the sheet
 });
 
 // B56.2 (docs/specs/batch-s52.md items 40–48, criterion 11): energy counters are a lazy chunk loaded only when replay is used.
-const ENERGY_CHUNK_LIMIT = 8000; // S112: raised from 6000 for expandable synced Energy/Solar/Gas/Water/Events timeline drawer (measured 7,243 gz; lazy chunk; DECISIONS)
+const ENERGY_CHUNK_LIMIT = 9500; // S113: raised from 8000 for Heating/Temp/CO2/Battery sampler & per-signal checkboxes in timeline drawer (lazy chunk, 0 B in card; DECISIONS)
 const energyChunks = () => readdirSync("dist").filter((f) => /^floorplan-studio-energy-.+\.js$/.test(f));
 
 test(`there is exactly one energy chunk, at most ${ENERGY_CHUNK_LIMIT} bytes gzipped, importing nothing from card/core, and named in card by import()`, () => {
