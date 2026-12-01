@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.68.0 - 2026-12-01
+
+Glowing 3D light fixtures, Overview Air Quality gauge & KPIs, and expandable Replay timeline drawer with selectable signals (Sprints 110–113):
+
+- **Glowing 3D light fixtures (S110):** Emitting 3D light parts (LED strips/bars, shades, ceiling lamps, spots, heads, floods) now take their live Home Assistant light colour and emissive glow when ON, returning to their resting finish when OFF.
+- **Overview Air Quality gauge & KPIs (S111):** Added an **Air quality** gauge tile (`Good` / `Fair` / `Poor`) with the 3 main KPIs (**CO₂**, **HVOC**, **PM**) to the left-bar glance strip and room summary whenever a room or floor has associated air quality monitors.
+- **Expandable Replay timeline drawer with selectable signals (S112–S113):** Added a collapsed-by-default expandable panel under the Replay bar with ultra-slim (`22 px`) synced lanes for **Energy**, **Solar**, **Gas**, **Water**, **Heating**, **Temp**, **CO₂**, **Battery**, and **Events**, direct click/drag scrubbing on any lane, per-signal checkboxes persisted in `localStorage`, and automatic 2D/3D/Overview layout recalculation when opening, closing, or toggling rows.
+
 ## 0.67.0 - 2026-11-30
 
 Rebuilt roof creation with custom overhang, Studio full-height canvas & icon top bar, floating top notices, and card 3D vertical angle controls (Sprints 107–109):
