@@ -185,10 +185,11 @@ export function badgeInfo(f: Floor, ri: number, opts: BadgeOpts): BadgeInfo[] {
 // ---- B55.3 (F34, F36): the badges on the plan. Sizes are screen px; `kt` turns them into plan cm.
 const R_PX = 9, GAP_PX = 4, INSET_PX = 8, SLIDE_STEPS = 32;
 const BOLT = "M7,2V13H10V22L17,10H13L17,2H7Z"; // MDI "flash": DEVICE_ICONS has no energy glyph and the card imports no icon set at runtime
-const ICON_PATH: Record<BadgeKind, string> = {
+export const BADGE_ICON_PATH: Record<BadgeKind, string> = {
   lights: DEVICE_ICONS.light, climate: DEVICE_ICONS.climate, motion: DEVICE_ICONS.motion,
   energy: BOLT, air: DEVICE_ICONS.air_quality, smoke: DEVICE_ICONS.smoke,
 };
+const ICON_PATH = BADGE_ICON_PATH;
 
 /** A room's name as drawn: where, how big, how many letters. `label` is absent when the plan shows no names. */
 export interface NameBox { at: Pt; size: number; len: number }

@@ -1,0 +1,84 @@
+import { describe, expect, it, beforeEach } from "vitest";
+import { html, nothing, render } from "lit";
+import demo from "../../demo/layout.json";
+import type { Layout } from "../../src/core/schema";
+import { liveOf } from "../../src/core/live";
+import { FloorplanStudioCard } from "../../src/card/floorplan-studio-card";
+import { energyDrawerView } from "../../src/card/energy";
+
+const L = demo as unknown as Layout;
+
+describe("S115: 3D badges, replay drawer SVG namespace, and movable collapsible sidebar cards", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("includes enabled room corner badges in liveOf for 3D overlay", () => {
+    const lay = structuredClone(L);
+    const fl = lay.floors.ground;
+    fl.rooms[0].badges = { corner: "nw" };
+    const live = liveOf(fl, { scale: 1, state: { "light.demo_living": { state: "on", attributes: {}, last_changed: "2026-12-01T10:00:00Z" } } }, Date.now());
+    expect(live.rooms[0]?.badges?.length).toBeGreaterThan(0);
+    expect(live.rooms[0]?.badges?.[0]?.path).toMatch(/^M/);
+    expect(live.rooms[1]?.badges).toBeUndefined();
+  });
+
+  it("renders replay drawer lane paths inside the SVG namespace", () => {
+    const host = document.createElement("div");
+    const t0 = 1_700_000_000_000;
+    const t1 = t0 + 4 * 3_600_000;
+    const tpl = energyDrawerView(
+      { html, nothing, t: (s) => s },
+      {
+        startMs: t0,
+        endMs: t1,
+        tMs: t0 + 2 * 3_600_000,
+        onsets: [{ t: t0 + 1000 }, { t: t0 + 5000 }],
+        onSeek: () => {},
+      },
+    );
+    render(tpl, host);
+    const path = host.querySelector("svg path.fp-rpd-bar");
+    expect(path).toBeTruthy();
+    expect(path!.namespaceURI).toBe("http://www.w3.org/2000/svg");
+    expect(path!.getAttribute("d")).toMatch(/^M/);
+  });
+
+  it("renders sidebar cards that collapse and reorder with localStorage persistence", async () => {
+    const el = new FloorplanStudioCard();
+    document.body.appendChild(el);
+    const lay = structuredClone(L);
+    el.setConfig({ layout: lay, active_list: true });
+    el.hass = {
+      states: {
+        "light.demo_living": { state: "on", attributes: {}, last_changed: "2026-12-01T10:00:00Z" },
+      },
+      themes: { darkMode: false },
+    } as never;
+    for (let i = 0; i < 6; i++) { await el.updateComplete; await new Promise((r) => setTimeout(r, 10)); }
+
+    const cardsBefore = [...el.shadowRoot!.querySelectorAll(".fp-ov-card")].map((c) => c.getAttribute("data-card"));
+    expect(cardsBefore[0]).toBe("summary");
+    expect(cardsBefore[1]).toBe("controls");
+
+    // Collapse summary card
+    const toggle = el.shadowRoot!.querySelector('.fp-ov-card[data-card="summary"] .fp-ov-card-toggle') as HTMLButtonElement;
+    toggle.click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('.fp-ov-card[data-card="summary"] .fp-glance')).toBeNull();
+
+    // Reorder summary card down
+    const downBtn = el.shadowRoot!.querySelector('.fp-ov-card[data-card="summary"] .fp-ov-mv-b[aria-label="Move down"]') as HTMLButtonElement;
+    downBtn.click();
+    await el.updateComplete;
+    const cardsAfter = [...el.shadowRoot!.querySelectorAll(".fp-ov-card")].map((c) => c.getAttribute("data-card"));
+    expect(cardsAfter[0]).toBe("controls");
+    expect(cardsAfter[1]).toBe("summary");
+
+    // Verify order persisted in localStorage
+    const saved = JSON.parse(localStorage.getItem("fp-ov-order-v1") ?? "{}");
+    expect(saved.home[0]).toBe("controls");
+    expect(saved.home[1]).toBe("summary");
+    el.remove();
+  });
+});

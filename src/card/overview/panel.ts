@@ -108,6 +108,121 @@ export function make(d: OverviewDeps) {
   /** S24.7: the Overview's Unavailable row starts folded, like Scenes: its entry means "opened". */
   const UNAVAILABLE_OPEN = "a:unavailable:open";
 
+  /** S115: sidebar card order persisted in localStorage per scope (`home` vs `room`). */
+  type CardScope = "home" | "room";
+  const ORDER_KEY = "fp-ov-order-v1";
+  const DEFAULT_ORDER: Record<CardScope, string[]> = {
+    home: ["summary", "controls", "favs", "attn", "active"],
+    room: ["summary", "scenes", "active", "devices"],
+  };
+  let orderCache: Partial<Record<CardScope, string[]>> | null = null;
+  let dragState: { scope: CardScope; id: string } | null = null;
+  let dragOverId: string | null = null;
+
+  function loadOrder(scope: CardScope): string[] {
+    if (!orderCache) {
+      try {
+        const raw = globalThis.localStorage?.getItem(ORDER_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        orderCache = parsed && typeof parsed === "object" ? parsed : {};
+      } catch {
+        orderCache = {};
+      }
+    }
+    const def = DEFAULT_ORDER[scope];
+    const raw = orderCache?.[scope];
+    const saved = Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string" && def.includes(x)) : [];
+    const seen = new Set(saved);
+    return [...saved, ...def.filter((x) => !seen.has(x))];
+  }
+
+  function saveOrder(c: FloorplanStudioCard, scope: CardScope, next: string[]): void {
+    orderCache = { ...(orderCache ?? {}), [scope]: next };
+    try { globalThis.localStorage?.setItem(ORDER_KEY, JSON.stringify(orderCache)); } catch { /* storage blocked */ }
+    c.requestUpdate();
+  }
+
+  function moveCard(c: FloorplanStudioCard, scope: CardScope, fromId: string, toId: string): void {
+    if (fromId === toId) return;
+    const ord = loadOrder(scope);
+    const fi = ord.indexOf(fromId), ti = ord.indexOf(toId);
+    if (fi < 0 || ti < 0) return;
+    ord.splice(fi, 1);
+    ord.splice(ti, 0, fromId);
+    saveOrder(c, scope, ord);
+  }
+
+  function stepCard(c: FloorplanStudioCard, scope: CardScope, id: string, dir: -1 | 1, visibleIds: string[]): void {
+    const vi = visibleIds.indexOf(id), target = visibleIds[vi + dir];
+    if (target) moveCard(c, scope, id, target);
+  }
+
+  interface CardSpec {
+    id: string;
+    title: string;
+    count?: number;
+    extra?: unknown;
+    cls?: string;
+    hdCls?: string;
+    btnCls?: string;
+    foldKey?: string;
+    invertFold?: boolean;
+    body: () => unknown;
+    rawBody?: boolean;
+  }
+
+  function renderCardDeck(c: FloorplanStudioCard, scope: CardScope, cards: CardSpec[]) {
+    const byId = new Map(cards.map((k) => [k.id, k]));
+    const ordered = loadOrder(scope).map((id) => byId.get(id)).filter((x): x is CardSpec => !!x);
+    const visIds = ordered.map((k) => k.id);
+    return html`<div class="fp-ov-cards" data-scope=${scope}>${ordered.map((k, idx) => {
+      const fKey = k.foldKey ?? `card:${scope}:${k.id}`;
+      const folded = k.invertFold ? !c._foldedCats.has(fKey) : c._foldedCats.has(fKey);
+      const isDrag = dragState?.scope === scope && dragState.id === k.id;
+      const isOver = dragState?.scope === scope && dragOverId === k.id && dragState.id !== k.id;
+      const secCls = ["fp-ov-card", k.cls ?? "", folded ? "fp-card-folded" : "", isDrag ? "fp-card-dragging" : "", isOver ? "fp-card-over" : ""].filter(Boolean).join(" ");
+      const onDragStart = (e: DragEvent) => {
+        dragState = { scope, id: k.id };
+        e.dataTransfer?.setData("text/plain", k.id);
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+        c.requestUpdate();
+      };
+      const onDragOver = (e: DragEvent) => {
+        if (dragState?.scope !== scope) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+        if (dragOverId !== k.id) { dragOverId = k.id; c.requestUpdate(); }
+      };
+      const onDrop = (e: DragEvent) => {
+        if (dragState?.scope !== scope) return;
+        e.preventDefault();
+        const from = dragState.id;
+        dragState = null; dragOverId = null;
+        moveCard(c, scope, from, k.id);
+      };
+      const onDragEnd = () => {
+        if (dragState || dragOverId) { dragState = null; dragOverId = null; c.requestUpdate(); }
+      };
+      const mvBtns = visIds.length > 1 ? html`<span class="fp-ov-mv">
+        <button type="button" class="fp-ov-mv-b" aria-label=${t("Move up")} ?disabled=${idx === 0} @click=${(e: Event) => { e.stopPropagation(); stepCard(c, scope, k.id, -1, visIds); }}>↑</button>
+        <button type="button" class="fp-ov-mv-b" aria-label=${t("Move down")} ?disabled=${idx === visIds.length - 1} @click=${(e: Event) => { e.stopPropagation(); stepCard(c, scope, k.id, 1, visIds); }}>↓</button>
+      </span>` : nothing;
+      return html`<section class=${secCls} data-card=${k.id} @dragover=${onDragOver} @drop=${onDrop} @dragend=${onDragEnd}>
+        <div class=${["fp-ov-card-hd", k.hdCls ?? ""].filter(Boolean).join(" ")} draggable="true" @dragstart=${onDragStart}>
+          <span class="fp-ov-grip" aria-hidden="true">⋮⋮</span>
+          <button type="button" class=${["fp-ov-card-toggle", k.btnCls ?? ""].filter(Boolean).join(" ")} aria-expanded=${folded ? "false" : "true"} @click=${() => toggleCat(c, fKey)}>
+            <span class="fp-cat-chev" aria-hidden="true">${folded ? "▸" : "▾"}</span>
+            <span class="fp-cat-name">${k.title}</span>
+            ${k.count !== undefined ? html`<span class="fp-active-count">${k.count}</span>` : nothing}
+          </button>
+          ${k.extra ?? nothing}
+          ${mvBtns}
+        </div>
+        ${folded ? nothing : k.rawBody ? k.body() : html`<div class="fp-ov-card-body">${k.body()}</div>`}
+      </section>`;
+    })}</div>`;
+  }
+
   /** What an Attention row says after its name. Every kind is a decision (finding 17): a new kind fails to compile here. */
   const ATTENTION_TEXT: Record<AttentionKind, (it: AttentionItem, level: string) => string> = {
     "alarm-triggered": () => t("triggered"),
@@ -205,14 +320,6 @@ export function make(d: OverviewDeps) {
       </div>`;
   }
 
-  /** S14.7: the room's scene buttons: Home Assistant scenes, custom scenes, All off and All on. */
-  function scenesBlock(c: FloorplanStudioCard) {
-    const f = c._floor(), at = picked(c);
-    if (!f || at === null) return nothing;
-    const menu = roomScenes(f, at, c._hass);
-    return scenesTemplate({ menu, asking: c._sceneAsk, run: (key) => runScene(c, key), cancel: () => { c._sceneAsk = null; c.requestUpdate(); }, open: c._foldedCats.has(SCENES_OPEN), toggle: () => toggleCat(c, SCENES_OPEN), onEdit: !c._kiosk() ? () => openSceneEditor(c, at) : undefined });
-  }
-
   /** One tap on a scene button. A Home Assistant scene is `scene.turn_on`; a custom scene and the presets go through the light and switch services (`customCalls`, `presetCalls`). A custom scene that turns a switch off asks first. */
   function runScene(card: FloorplanStudioCard, key: string): void {
     const f = card._floor(), at = picked(card), call = card._hass?.callService;
@@ -246,9 +353,8 @@ export function make(d: OverviewDeps) {
     card.requestUpdate();
   }
 
-  /** S11.3: the room section: name, the facts the plan only hints at, and the room's devices as rows that act. A fact with
-   *  nothing behind it (no sensor, no state) is left out, never printed empty; doors and lights always say "none". */
-  function roomSection(c: FloorplanStudioCard, s: RoomSummary, active: unknown, scope: Scope) {
+  /** S11.3 / S115: the room section rendered as draggable, collapsible, persisted cards. */
+  function roomSection(c: FloorplanStudioCard, s: RoomSummary, list: unknown, activeCount: number, scope: Scope) {
     const facts: [string, string][] = [
       [t("Area|size"), s.areaM2 === null ? "" : `${s.areaM2} m²`],
       [t("Temperature"), s.temperature],
@@ -266,24 +372,53 @@ export function make(d: OverviewDeps) {
     const histBtn = sensorSpecs.length && !c._kiosk() && c._hass?.connection?.sendMessagePromise
       ? html`<button type="button" class="fp-alloff fp-room-hist" @click=${() => openHistory(c, s.name || scope.unnamed, sensorSpecs)}>${t("History")}</button>`
       : nothing;
-    return html`<div class="fp-room">
-        <div class="fp-room-head">
-          <span class="fp-room-name">${s.name || scope.unnamed}</span>
-          ${c._frame === "side" ? nothing : html`<button type="button" class="fp-room-clear" aria-label=${scope.clear} @click=${() => pickRoom(c, null)}>×</button>`}
-        </div>
-        <dl class="fp-room-facts">${facts.filter(([, v]) => v).map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
+    const cards: CardSpec[] = [{
+      id: "summary",
+      title: s.name || scope.unnamed,
+      hdCls: "fp-room-head",
+      extra: c._frame === "side" ? nothing : html`<button type="button" class="fp-room-clear" aria-label=${scope.clear} @click=${() => pickRoom(c, null)}>×</button>`,
+      body: () => html`
+        <dl class="fp-room-facts">${facts.filter(([, v]) => v).map(([k, v]) => html`<div class=${v.length > 16 ? "fp-rf-wide" : ""}><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
         ${roomAirGauge(c, s)}
-        ${s.offEntities.length || scope === FLOOR_SCOPE || histBtn !== nothing ? html`<div class="fp-alloff-row">${s.offEntities.length ? html`<button type="button" class="fp-alloff" aria-label=${t("Lights off in {name}", { name: s.name || scope.unnamed })} title=${c._layout ? allOffTitle(c._layout.floors, c._floorKey() ?? "", s) : t(ALL_OFF_TITLE)} @click=${() => allOff(c, s.offEntities)}>${t("Lights off")}</button>` : nothing}${scope === FLOOR_SCOPE ? floorOffButton(c) : nothing}${histBtn}</div>` : nothing}
-        ${scenesBlock(c)}
-        ${active}
-        <div class="fp-active-group-label">${t("Devices")}</div>
-        <div class="fp-room-devices">
+        ${s.offEntities.length || scope === FLOOR_SCOPE || histBtn !== nothing ? html`<div class="fp-alloff-row">${s.offEntities.length ? html`<button type="button" class="fp-alloff" aria-label=${t("Lights off in {name}", { name: s.name || scope.unnamed })} title=${c._layout ? allOffTitle(c._layout.floors, c._floorKey() ?? "", s) : t(ALL_OFF_TITLE)} @click=${() => allOff(c, s.offEntities)}>${t("Lights off")}</button>` : nothing}${scope === FLOOR_SCOPE ? floorOffButton(c) : nothing}${histBtn}</div>` : nothing}`,
+    }];
+    const f = c._floor(), at = picked(c);
+    if (f && at !== null) {
+      const menu = roomScenes(f, at, c._hass);
+      const sceneCount = menu.ha.length + menu.custom.length + (menu.lights.length ? 1 : 0);
+      if (sceneCount > 0) {
+        cards.push({
+          id: "scenes",
+          title: t("Scenes"),
+          count: sceneCount,
+          btnCls: "fp-cat fp-scenes-head",
+          foldKey: SCENES_OPEN,
+          invertFold: true,
+          body: () => scenesTemplate({ menu, asking: c._sceneAsk, run: (key) => runScene(c, key), cancel: () => { c._sceneAsk = null; c.requestUpdate(); }, open: c._foldedCats.has(SCENES_OPEN), toggle: () => toggleCat(c, SCENES_OPEN), onEdit: !c._kiosk() ? () => openSceneEditor(c, at) : undefined, bare: true }),
+        });
+      }
+    }
+    cards.push({
+      id: "active",
+      title: c._roomFilter ? scope.activeHere : t("Active everywhere"),
+      count: activeCount,
+      hdCls: "fp-filter",
+      extra: html`<button type="button" class="fp-show-all" @click=${() => { c._roomFilter = !c._roomFilter; c.requestUpdate(); }}>${c._roomFilter ? t("Show all") : scope.onlyHere}</button>`,
+      body: () => html`<div class="fp-filtered">${list}</div>`,
+    });
+    cards.push({
+      id: "devices",
+      title: t("Devices"),
+      count: s.devices.length + s.sensors.length,
+      btnCls: "fp-active-group-label",
+      body: () => html`<div class="fp-room-devices">
           ${s.devices.length || s.sensors.length
           ? groupByCategory([...s.devices.map((r) => ({ type: r.type, tpl: roomDeviceRow(c, r) })), ...s.sensors.map((r) => ({ type: (r.kind === "temps" ? "temp" : r.kind) as DeviceType, tpl: roomSensorRow(c, r) }))])
               .map((g) => catGroup(c, "r", g.id, t(g.label), g.items.length, g.items.map((i) => i.tpl)))
           : html`<p class="fp-active-empty">${scope.noDevices}</p>`}
-        </div>
-      </div>`;
+        </div>`,
+    });
+    return html`<div class="fp-room">${renderCardDeck(c, "room", cards)}</div>`;
   }
 
   /** An Attention item as a row: the name, then what is wrong and for how long ("open · 12 min"). */
@@ -316,12 +451,10 @@ export function make(d: OverviewDeps) {
       </button>`;
   }
 
-  /** S34.4 (F2, F3): the Favourites section, or nothing. Every floor the card shows, whatever "All floors" says. A row is the
-   *  Active row (a tap goes to the thing) and the popup's own button beside it, from `_popupOp` and `_runOp`; a turn OFF that
-   *  asks turns the button into Confirm and Cancel. A thing with no button (a sensor, `NO_TOGGLE`, unavailable) has none. */
-  function favouriteSection(c: FloorplanStudioCard) {
+  /** S34.4 / S115: Favourites as a sidebar CardSpec, or null when empty. */
+  function favouriteCard(c: FloorplanStudioCard): CardSpec | null {
     const layout = c._layout;
-    if (!layout || !c._fav.ids.length) return nothing;
+    if (!layout || !c._fav.ids.length) return null;
     const shown = c._floorList()?.map(([k]) => k) ?? [c._floorKey() ?? ""];
     const badge = shown.length > 1;
     const rows = favouriteRefs(layout, c._fav.ids, shown).flatMap((r) => {
@@ -337,8 +470,8 @@ export function make(d: OverviewDeps) {
         : html`<button type="button" class="fp-fav-act" @click=${() => favAct(c, s, op)}>${op.label}</button>`;
       return [html`<div class=${state === "unavailable" || state === "unknown" ? "fp-fav-row fp-fav-gone" : "fp-fav-row"} data-entity=${r.entity}>${ovRow(c, row, badge)}${act}</div>`];
     });
-    if (!rows.length) return nothing;
-    return html`<section class="fp-ov-section fp-ov-fav">${catGroup(c, "f", "favourites", t("Favourites"), rows.length, rows)}</section>`;
+    if (!rows.length) return null;
+    return { id: "favs", title: t("Favourites"), count: rows.length, cls: "fp-ov-section fp-ov-fav", btnCls: "fp-cat", foldKey: "f:favourites", body: () => rows };
   }
 
   /** The confirm text a row button asks with, or null when it acts at once. Same rule as `tap_action: toggle`: only a plain
@@ -356,7 +489,45 @@ export function make(d: OverviewDeps) {
     c.requestUpdate();
   }
 
-  /** S24.7: Attention on top, then Active by category, over `attn` and `items` (already cut to the scope). */
+  /** S115: Attention and Active as sidebar CardSpecs for the Home deck. */
+  function homeListCards(c: FloorplanStudioCard, attn: Attention, items: ActiveDevice[], badge: boolean, empty: string): CardSpec[] {
+    const now = c._now();
+    const unOpen = c._foldedCats.has(UNAVAILABLE_OPEN);
+    const snoozedCount = Object.keys(c._snooze).length;
+    const snoozeItem = (it: AttentionItem) => {
+      const k = `${it.floor}\u0000${it.kind}\u0000${it.entity}`;
+      c._saveSnooze({ ...c._snooze, [k]: it.state });
+    };
+    const groups = groupByCategory(items.map((it) => ({ type: it.type, row: activeRow(c, it) })));
+    const out: CardSpec[] = [];
+    if (attn.items.length || attn.unavailable.length || snoozedCount) {
+      out.push({
+        id: "attn",
+        title: t("Attention · {n}", { n: attn.items.length }),
+        cls: "fp-ov-section fp-ov-attn",
+        hdCls: "fp-ov-head",
+        extra: snoozedCount ? html`<button type="button" class="fp-ov-snooze-clear" @click=${() => c._saveSnooze({})}>${t("Clear snooze ({n})", { n: snoozedCount })}</button>` : nothing,
+        body: () => html`
+          ${attn.items.map((it) => html`<div class="fp-fav-row">${ovRow(c, attnRow(c, it, now), badge)}<button type="button" class="fp-ov-snooze" data-snooze=${it.entity} title=${t("Hide until state changes")} @click=${() => snoozeItem(it)}>${t("Snooze")}</button></div>`)}
+          ${attn.unavailable.length ? html`<div class="fp-active-group" data-cat="unavailable">
+            <button type="button" class="fp-active-group-label fp-cat" aria-expanded=${unOpen ? "true" : "false"} @click=${() => toggleCat(c, UNAVAILABLE_OPEN)}>
+              <span class="fp-cat-chev" aria-hidden="true">${unOpen ? "▾" : "▸"}</span><span class="fp-cat-name">${t("Unavailable")}</span><span class="fp-active-count">${attn.unavailable.length}</span>
+            </button>${unOpen ? attn.unavailable.map((it) => ovRow(c, attnRow(c, it, now), badge)) : nothing}
+          </div>` : nothing}`,
+      });
+    }
+    out.push({
+      id: "active",
+      title: t("Active · {n}", { n: items.length }),
+      cls: "fp-ov-section fp-ov-act",
+      hdCls: "fp-ov-head",
+      rawBody: true,
+      body: () => (groups.length ? groups.map((g) => catGroup(c, "a", g.id, t(g.label), g.items.length, g.items.map((i) => ovRow(c, i.row, badge)))) : html`<p class="fp-active-empty">${empty}</p>`),
+    });
+    return out;
+  }
+
+  /** S24.7: Attention on top, then Active by category, over `attn` and `items` (used inside Room's Active card). */
   function overviewList(c: FloorplanStudioCard, attn: Attention, items: ActiveDevice[], badge: boolean, empty: string) {
     const now = c._now();
     const unOpen = c._foldedCats.has(UNAVAILABLE_OPEN);
@@ -553,14 +724,24 @@ export function make(d: OverviewDeps) {
     const allLightIds = [...new Set(Object.values(c._layout.floors).flatMap((fl) => floorSummary(fl, state, opts).offEntities))];
     const noLightsOn = c._replayGuard().replaying() || allLightIds.length === 0;
     const lightsOffBtn = html`<button type="button" class="fp-alloff fp-ov-lights-off" ?disabled=${noLightsOn} title=${t(ALL_OFF_TITLE)} @click=${() => allOff(c, allLightIds)}>${t("Lights off")}</button>`;
-    const content = () => summary
-      ? roomSection(c, summary, html`<div class="fp-filter"><span>${c._roomFilter ? scope.activeHere : t("Active everywhere")}</span><button type="button" class="fp-show-all" @click=${() => { c._roomFilter = !c._roomFilter; c.requestUpdate(); }}>${c._roomFilter ? t("Show all") : scope.onlyHere}</button></div>
-                  <div class="fp-filtered">${list}</div>`, scope)
-      : html`${glanceSection(c, state, items, attn, all)}
-                  <div class="fp-ov-search" data-slot="search"><fp-search .entries=${searchEntries(c)} .first=${c._favSet} label=${t("Search the plan")} placeholder=${t("Search rooms and devices")} @fp-pick=${(e: CustomEvent<SearchEntry>) => onSearchPick(c, e)}></fp-search></div>
-                  <div class="fp-ov-scopes">${lightsOffBtn}${floorOffButton(c)}${many ? html`<button type="button" class="fp-ov-scope" aria-pressed=${c._overviewAll ? "true" : "false"} @click=${() => toggleOverviewAll(c)}>${t("All floors")}</button>` : nothing}${!c._kiosk() ? html`<button type="button" class="fp-ov-legend" @click=${() => openLegend(c)}>${t("Legend")}</button>` : nothing}</div>
-                  <div class="fp-ov-layers" data-slot="layers">${layerNote(c)}</div>
-                  ${favouriteSection(c)}${list}`;
+    const content = () => {
+      if (summary) return roomSection(c, summary, list, attn.items.length + items.length, scope);
+      const glance = glanceSection(c, state, items, attn, all);
+      const cards: CardSpec[] = [];
+      if (glance !== nothing) cards.push({ id: "summary", title: t("Overview"), body: () => glance });
+      cards.push({
+        id: "controls",
+        title: t("Search"),
+        body: () => html`
+          <div class="fp-ov-search" data-slot="search"><fp-search .entries=${searchEntries(c)} .first=${c._favSet} label=${t("Search the plan")} placeholder=${t("Search rooms and devices")} @fp-pick=${(e: CustomEvent<SearchEntry>) => onSearchPick(c, e)}></fp-search></div>
+          <div class="fp-ov-scopes">${lightsOffBtn}${floorOffButton(c)}${many ? html`<button type="button" class="fp-ov-scope" aria-pressed=${c._overviewAll ? "true" : "false"} @click=${() => toggleOverviewAll(c)}>${t("All floors")}</button>` : nothing}${!c._kiosk() ? html`<button type="button" class="fp-ov-legend" @click=${() => openLegend(c)}>${t("Legend")}</button>` : nothing}</div>
+          <div class="fp-ov-layers" data-slot="layers">${layerNote(c)}</div>`,
+      });
+      const fav = favouriteCard(c);
+      if (fav) cards.push(fav);
+      cards.push(...homeListCards(c, attn, items, badge, t("Nothing on")));
+      return renderCardDeck(c, "home", cards);
+    };
     if (!side) return bottomSheet(c, name, crumb, summary !== null, chips(c, items, attn.items.length), content);
     const folded = c._activeCollapsed && !summary;
     const cls = ["fp-active", "fp-side", summary ? "fp-room-open" : folded ? "fp-rail" : ""].filter(Boolean).join(" ");

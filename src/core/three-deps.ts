@@ -20,6 +20,7 @@ import { worktopFrame, worktopPts } from "./polygon";
 import { carStatus } from "./car-status";
 import { linkedStatus } from "./link";
 import { roomHazards } from "./air-quality";
+import { badgeInfo, BADGE_ICON_PATH } from "./room-badges";
 import { wattsOf } from "./power";
 import { wingRoofGeometry, roofElevationAt } from "./roof-wing";
 import { buildRoofFaces, resolvedRoofLines } from "./roof-graph";
@@ -35,7 +36,7 @@ export const sceneDeps: SceneDeps = {
   DEVICE_TYPES, ROOM_KINDS, WALL_KINDS, treeShape, carParts, carSpec, wallColourMap, wallEdgeKey, furniturePaint, worktopFrame, worktopPts, wingRoofGeometry, roofElevationAt, buildRoofFaces, resolvedRoofLines,
 };
 export const liveDeps: LiveDeps = {
-  acMode, attachedTest, classOf, deviceMarkup, heatedRooms, lightFill, lightOpacity, MOTION_PULSE_S, MOTION_PULSES, motionRooms, personRoom, pieceDevice, bodyAir, pieceOn, polyCentre, roomAt, roomReadout, ROOM_OWNS, doorStateOf, fxScale, carStatus, linkedStatus, thumbBox, thumbUrl, roomHazards, wattsOf, vacuumLiveAt,
+  acMode, attachedTest, classOf, deviceMarkup, heatedRooms, lightFill, lightOpacity, MOTION_PULSE_S, MOTION_PULSES, motionRooms, personRoom, pieceDevice, bodyAir, pieceOn, polyCentre, roomAt, roomReadout, ROOM_OWNS, doorStateOf, fxScale, carStatus, linkedStatus, thumbBox, thumbUrl, roomHazards, wattsOf, vacuumLiveAt, badgeInfo, BADGE_ICON_PATH,
 };
 export const textureDeps = { texture: textureTile };
 export type TextureDeps = typeof textureDeps;
