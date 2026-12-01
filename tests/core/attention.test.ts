@@ -51,6 +51,11 @@ describe("S24.3: every DeviceType has a written attention rule (finding 17)", ()
       return;
     }
     if (rule === "hazard") {
+      if (t === "smoke") {
+        expect(kinds(st("on"))).toEqual(["smoke"]);
+        expect(kinds(st("off"))).toEqual([]);
+        return;
+      }
       expect(kinds(st("on", { device_class: "moisture" }))).toEqual(["leak"]);
       for (const dc of ["smoke", "carbon_monoxide", "gas"]) expect(kinds(st("on", { device_class: dc })), dc).toEqual(["smoke"]);
       expect(kinds(st("off", { device_class: "moisture" }))).toEqual([]);

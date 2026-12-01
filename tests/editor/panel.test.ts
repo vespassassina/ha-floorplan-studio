@@ -184,7 +184,7 @@ describe("<floorplan-studio-panel>", () => {
     const el = await mount(stubHass(() => ({ layout: null })));
     // S36.2: Load demo puts in the home (three levels), not the fixture the other tests here pin.
     const given = editorOf(el)!.demo!;
-    expect(Object.keys(given.floors)).toEqual(["basement", "ground", "first"]);
+    expect(Object.keys(given.floors)).toEqual(["basement", "ground", "first", "roof"]);
     expect(given.floors.ground.rooms.length).toBe((home as unknown as Layout).floors.ground.rooms.length);
   });
 

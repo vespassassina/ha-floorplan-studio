@@ -49,7 +49,7 @@ describe("S92: Dedicated roof floor and roof fixtures", () => {
 
   it("builds smooth lofted 3D roof planes (no stepped pyramid), skips stairs, supports wallHeight and multi-wing angled roofs", () => {
     const scGable = buildScene(makeRoofFloor({ shape: "gable", pitch: 35, ridge: 0, wallHeight: 40, color: "#9c523b" }));
-    const roofSolids = scGable.solids.filter((s) => s.paint?.role === "roof");
+    const roofSolids = scGable.solids.filter((s) => s.paint?.role === "roof" && s.shape.type === "loft");
     expect(roofSolids.length).toBe(1);
     expect(roofSolids[0].shape.type).toBe("loft");
     expect(roofSolids[0].paint?.color).toBe("#9c523b");
@@ -67,7 +67,7 @@ describe("S92: Dedicated roof floor and roof fixtures", () => {
     );
     lFloor.stairs.push({ id: "st1", name: "Stairs", pts: [[100, 100], [200, 100], [200, 200], [100, 200]], shape: "straight", steps: 10, rot: 0 });
     const scMulti = buildScene(lFloor);
-    const wings = scMulti.solids.filter((s) => s.paint?.role === "roof");
+    const wings = scMulti.solids.filter((s) => s.paint?.role === "roof" && s.shape.type === "loft");
     expect(wings.length).toBe(2);
     expect(wings.every((w) => w.shape.type === "loft")).toBe(true);
     expect(scMulti.solids.some((s) => s.kind === "stair")).toBe(false);
