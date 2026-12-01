@@ -140,8 +140,8 @@ export function sampleDrawerSignals(
   }
   const list: DrawerSignal[] = [];
   if (anyHeat) list.push({ key: "heating", label: t("Heating"), colorVar: "--fp-dev-ac-heat", unit: "", mode: "bar", buckets: heatB });
-  if (anyTemp) list.push({ key: "temp", label: t("Temp"), colorVar: "--fp-dev-climate", unit: tempUnit, mode: "line", buckets: tempB });
-  if (anyCo2) list.push({ key: "co2", label: "CO₂", colorVar: "--fp-warn", unit: "ppm", mode: "line", buckets: co2B });
+  if (anyTemp) list.push({ key: "temp", label: t("Temperature"), colorVar: "--fp-dev-climate", unit: tempUnit, mode: "line", buckets: tempB });
+  if (anyCo2) list.push({ key: "co2", label: t("CO₂"), colorVar: "--fp-warn", unit: "ppm", mode: "line", buckets: co2B });
   if (anyBat) list.push({ key: "battery", label: t("Battery"), colorVar: "--fp-car-charge", unit: "%", mode: "line", buckets: batB });
   return list;
 }

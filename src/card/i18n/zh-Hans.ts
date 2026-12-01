@@ -356,5 +356,17 @@ const c: Catalogue = {
   "Smoke / gas": "烟雾 / 燃气",
   "Smoke / gas detected": "检测到烟雾 / 燃气",
   "Smoke detector": "烟雾探测器",
+  "CO₂": "CO₂",
+  "HVOC": "HVOC",
+  "PM": "PM",
+  "Tilt up": "向上倾斜",
+  "Tilt down": "向下倾斜",
+  "Events": "事件",
+  "Hide timeline graphs": "隐藏时间轴图表",
+  "No timeline data yet": "暂无时间轴数据",
+  "Select a signal above": "请在上方选择信号",
+  "Show timeline graphs": "显示时间轴图表",
+  "Signals": "信号",
+  "Timeline graphs": "时间轴图表",
 };
 export default c;

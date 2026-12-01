@@ -356,5 +356,17 @@ const c: Catalogue = {
   "Smoke / gas": "Rook / gas",
   "Smoke / gas detected": "Rook / gas gedetecteerd",
   "Smoke detector": "Rookmelder",
+  "CO₂": "CO₂",
+  "HVOC": "HVOC",
+  "PM": "PM",
+  "Tilt up": "Omhoog kantelen",
+  "Tilt down": "Omlaag kantelen",
+  "Events": "Gebeurtenissen",
+  "Hide timeline graphs": "Tijdlijngrafieken verbergen",
+  "No timeline data yet": "Nog geen tijdlijngegevens",
+  "Select a signal above": "Selecteer hierboven een signaal",
+  "Show timeline graphs": "Tijdlijngrafieken tonen",
+  "Signals": "Signalen",
+  "Timeline graphs": "Tijdlijngrafieken",
 };
 export default c;

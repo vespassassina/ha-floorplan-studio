@@ -5195,3 +5195,57 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 ## Sprint 104 — Freehand roof spine/hip planar graph, always-on 3D preview, Clear all & attic toggle
 
 - [x] **S104.1** Added planar roof graph face builder (`src/core/roof-graph.ts`), 3D `face` mesh (`faceTriangles` in `mesh.ts`, `scene-build.ts`, `view3d.ts`), `RoofSpec.ridgeHeight`/`ridges`/`hips`/`showCover`, always-on live mini-3D roof preview in Studio (`editor-app.ts`, `editor-3d.ts`), Clear all, Draw spine/hip tools (`draw.ts`, `editor-draw.ts`, `panels.ts`), and unit tests (`tests/core/roof-graph.test.ts`).
+
+---
+
+## Sprint 105 — Roof `owc` fix, Clear all outline wipe, and Overview Lights off + red floor-off
+
+- [x] **S105.1** Fixed `owc` length mismatch when creating/converting roof floors (`editor-actions.ts`, `panels.ts`) and healed mismatched `owc` in `migrate.ts`; updated roof `Clear all` to wipe `outline`/`owk`/`owc`/`stairs`; added one-click **Lights off** button (all floors) next to red `--fp-danger` **Turn off on this floor…** in Overview (`src/card/overview/panel.ts`, `css.ts`).
+
+---
+
+## Sprint 106 — Interactive red ridge points and orange hip edge points
+
+- [x] **S106.1** Extended `RoofSpec` with `ridgePts`, `ridgeEdges`, and `hipPts` (`src/core/schema.ts`), draggable red ridge dots (auto-connecting to nearest ridge with thick `#e05252` line) and border-snapped orange hip dots (auto-connecting to nearest ridge with `#f59e0b` line), default 4-sided hip seed (`seedDefaultRoofGraph`), and right-click delete (`editor-overlay.ts`, `editor-pointer.ts`, `panels.ts`).
+
+---
+
+## Sprint 107 — Rebuilt roof creation with true overhang offset and Connect ridge
+
+- [x] **S107.1** Added true polygon outward edge-normal offset (`offsetOutline`, default `40 cm`, custom `0–150 cm`) for non-convex/L-shaped roof perimeters, removed auto-generated roof on `Add Roof floor`, removed overlapping legacy `data-rh` handles on roof floors, rendered thick red/orange ridge & hip lines directly in the Studio overlay, and added **Connect ridge** (`Shift+click` two red dots, `toggleRidgeEdge`).
+
+---
+
+## Sprint 108 — Full-height Studio canvas, floating notices, and icon top bar
+
+- [x] **S108.1** Removed blank space under Studio canvas (`calc(100dvh - 64px)` + flex panel host), floated top update/draft/conflict and error banners at `z-index: 60`, moved **Fullscreen** & **3D** out of the floating canvas palette into the top bar / **View** menu, and converted **3D**, **Help**, **Undo**, and **Redo** to icon-only buttons (`panel.ts`, `editor-app.ts`, `inspector.ts`, `tool-palette.ts`, `toolbar.ts`).
+
+---
+
+## Sprint 109 — Card 3D vertical angle (pitch) controls
+
+- [x] **S109.1** Added **Tilt up (`▲`)** and **Tilt down (`▼`)** buttons to the card's 3D view stack (`floorplan-studio-card.ts`) wired through `View3D.tiltBy` (`view3d.ts`) and `Orbit.pitchBy` (`orbit.ts`), clamped to `[MIN_POLAR, MAX_POLAR]` and persisted per floor, with unit tests (`tests/card/three-orbit.test.ts`).
+
+---
+
+## Sprint 110 — Glowing 3D light fixtures
+
+- [x] **S110.1** Coloured and illuminated emitting 3D lamp fixture parts (`:strip`, `:shade`, `:ceil`, `:spot`, `:head`, `:flood`) in their live Home Assistant RGB/kelvin colour + emissive glow when ON (`src/card/three/view3d.ts`).
+
+---
+
+## Sprint 111 — Overview Air Quality gauge and CO₂ / HVOC / PM KPIs
+
+- [x] **S111.1** Added Air Quality status gauge (`Good` / `Fair` / `Poor`) and 3 main KPIs (`CO₂`, `HVOC`, `PM`) to the Overview left-bar glance strip and room summary whenever `room.airQuality` or `air_quality` devices are associated (`src/card/overview/panel.ts`, `css.ts`).
+
+---
+
+## Sprint 112–113 — Expandable Replay timeline drawer with selectable signals
+
+- [x] **S112–S113.1** Added collapsed-by-default expandable drawer under the Replay bar (`energyDrawerView` + `sampleDrawerSignals` in `src/card/energy/index.ts`, `replay/bar.ts`, `card-replay.ts`) with ultra-slim `22 px` lanes for **Energy**, **Solar**, **Gas**, **Water**, **Heating**, **Temperature**, **CO₂**, **Battery**, and **Events**, direct lane scrubbing, per-signal checkboxes persisted in `localStorage`, and full 2D/3D/Overview resize on toggle.
+
+---
+
+## Sprint 114 — Test suite & docs hygiene
+
+- [x] **S114.1** Fixed all 14 Vitest drifts (`tests/core/attention.test.ts` smoke rule, `tests/core/roof.test.ts` loft filter with ridge caps, `tests/editor/panel.test.ts` 4-floor demo home, and `tests/card/i18n-catalogue.test.ts` raw-string wrapping + translations across all 9 languages) and logged S105–S114 in `docs/PLAN.md`.

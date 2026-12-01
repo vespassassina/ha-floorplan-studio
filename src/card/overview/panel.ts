@@ -433,9 +433,9 @@ export function make(d: OverviewDeps) {
       <div class="fp-gl-top"><span style="display:inline-flex;align-items:center;gap:4px;min-width:0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d=${DEVICE_ICONS.air_quality}></path></svg><span class="fp-gl-lbl">${t("Air quality")}</span></span><span class="fp-gl-air-st">${status}</span></div>
       <div class="fp-gl-bar"><span style="width:${pct}%"></span></div>
       <div class="fp-aq-kpis">
-        <div class="fp-aq-k"><span class="fp-aq-kl">CO₂</span><span class="fp-aq-kv">${fmt(co2)}</span></div>
-        <div class="fp-aq-k"><span class="fp-aq-kl">HVOC</span><span class="fp-aq-kv">${fmt(voc)}</span></div>
-        <div class="fp-aq-k"><span class="fp-aq-kl">PM</span><span class="fp-aq-kv">${fmt(pm)}</span></div>
+        <div class="fp-aq-k"><span class="fp-aq-kl">${t("CO₂")}</span><span class="fp-aq-kv">${fmt(co2)}</span></div>
+        <div class="fp-aq-k"><span class="fp-aq-kl">${t("HVOC")}</span><span class="fp-aq-kv">${fmt(voc)}</span></div>
+        <div class="fp-aq-k"><span class="fp-aq-kl">${t("PM")}</span><span class="fp-aq-kv">${fmt(pm)}</span></div>
       </div>
     </div>`;
   }
