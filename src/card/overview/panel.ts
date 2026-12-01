@@ -153,8 +153,8 @@ export function make(d: OverviewDeps) {
   function defaultCardPos(scope: CardScope, id: string, stageW: number, hasAttn: boolean): CardPos {
     const rightX = Math.max(306, stageW - 412);
     if (scope === "home") {
-      if (id === "summary") return { x: 10, y: 134, z: 1 };
-      if (id === "favs") return { x: 10, y: 446, z: 2 };
+      if (id === "summary") return { x: 10, y: 168, z: 1 };
+      if (id === "favs") return { x: 10, y: 478, z: 2 };
       if (id === "attn") return { x: rightX, y: 58, z: 3 };
       return { x: rightX, y: hasAttn ? 206 : 58, z: 4 };
     }
@@ -936,9 +936,11 @@ export function make(d: OverviewDeps) {
     const allLightIds = [...new Set(Object.values(c._layout.floors).flatMap((fl) => floorSummary(fl, state, opts).offEntities))];
     const noLightsOn = c._replayGuard().replaying() || allLightIds.length === 0;
     const lightsOffBtn = html`<button type="button" class="fp-alloff fp-ov-lights-off" ?disabled=${noLightsOn} title=${t(ALL_OFF_TITLE)} @click=${() => allOff(c, allLightIds)}>${t("Lights off")}</button>`;
-    const topControls = html`<div class="fp-head-bar">
+    const allFloorsBtn = many ? html`<button type="button" class="fp-ov-scope" aria-pressed=${c._overviewAll ? "true" : "false"} @click=${() => toggleOverviewAll(c)}>${t("All floors")}</button>` : nothing;
+    const legendBtn = !c._kiosk() ? html`<button type="button" class="fp-ov-legend" @click=${() => openLegend(c)}>${t("Legend")}</button>` : nothing;
+    const topControls = (inHead: boolean) => html`<div class="fp-head-bar">
       <div class="fp-ov-search" data-slot="search"><fp-search .entries=${searchEntries(c)} .first=${c._favSet} label=${t("Search the plan")} placeholder=${t("Search rooms and devices")} @fp-pick=${(e: CustomEvent<SearchEntry>) => onSearchPick(c, e)}></fp-search></div>
-      <div class="fp-ov-scopes">${lightsOffBtn}${floorOffButton(c)}${many ? html`<button type="button" class="fp-ov-scope" aria-pressed=${c._overviewAll ? "true" : "false"} @click=${() => toggleOverviewAll(c)}>${t("All floors")}</button>` : nothing}${!c._kiosk() ? html`<button type="button" class="fp-ov-legend" @click=${() => openLegend(c)}>${t("Legend")}</button>` : nothing}</div>
+      <div class="fp-ov-scopes">${lightsOffBtn}${floorOffButton(c)}${inHead ? nothing : allFloorsBtn}${legendBtn}</div>
       <div class="fp-ov-layers" data-slot="layers">${layerNote(c)}</div>
     </div>`;
     const content = () => {
@@ -949,7 +951,7 @@ export function make(d: OverviewDeps) {
       const fav = favouriteCard(c);
       if (fav) cards.push(fav);
       cards.push(...homeListCards(c, attn, items, badge, t("Nothing on")));
-      return side ? renderCardDeck(c, "home", cards) : html`${topControls}${renderCardDeck(c, "home", cards)}`;
+      return side ? renderCardDeck(c, "home", cards) : html`${topControls(false)}${renderCardDeck(c, "home", cards)}`;
     };
     if (!side) return bottomSheet(c, name, crumb, summary !== null, chips(c, items, attn.items.length), content);
     const folded = c._activeCollapsed && !summary;
@@ -964,6 +966,7 @@ export function make(d: OverviewDeps) {
         <div class="fp-active-head">
           ${summary ? html`<button type="button" class="fp-back" aria-label=${t("Back")} title=${t("Back")} @click=${() => back(c)}>←</button>` : nothing}
           <span class="fp-active-title">${t("Home")}${crumb ? html`<span class="fp-crumb"> › ${crumb}</span>` : nothing}</span>
+          ${summary ? nothing : allFloorsBtn}
           <button type="button" class="fp-active-collapse fp-ov-reset" aria-label=${t("Reset view")} title=${t("Reset view")} @click=${() => resetPositions(c, summary ? "room" : "home", shown)}>↺</button>
           ${summary
           ? nothing
@@ -975,7 +978,7 @@ export function make(d: OverviewDeps) {
             @click=${() => toggleActiveCollapsed(c)}
           >${c._activeCollapsed ? "▸" : "▾"}</button>`}
           ${chips(c, items, attn.items.length)}
-          ${summary ? nothing : topControls}
+          ${summary ? nothing : topControls(true)}
         </div>
         <div class="fp-active-body">${content()}</div>
       </div>`;
