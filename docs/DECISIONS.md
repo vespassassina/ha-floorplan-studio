@@ -2,6 +2,13 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-01: Free-floating draggable canvas cards & 2-column Active/Devices blocks (S116)
+
+1. Removed the docked desktop left sidebar column (`sheetW = 0` in `src/card/card-sheet.ts`) so the 2D/3D floorplan spans 100% of the card stage, and converted `.fp-active.fp-side` into a transparent click-through overlay hosting translucent glass cards (`src/card/overview/panel.ts`, `css.ts`).
+2. Added pointer-drag free placement (`left`, `top`, `zIndex`) clamped inside the stage bounds with persistence in `localStorage` (`fp-ov-pos-v1`, per `home`/`room` scope) plus a one-click `↺` Reset view button in the floating header pill.
+3. Styled `.fp-ov-act` (Home and Room) and `.fp-room-devices` as 2-column grids where each category group (`.fp-active-group`) is rendered as its own distinct rounded block card (falling back to 1 column on narrow phone bottom sheets).
+4. Raised `OVERVIEW_CHUNK_LIMIT` in `tests/card/size-budget.spec.ts` from `13500` to `15000` gz (measured `14,138` gz; lazy chunk, 0 B in main card).
+
 ## 2026-12-01: Replay drawer SVG fix, 3D room badges, and draggable collapsible sidebar cards (S115)
 
 1. Fixed empty timeline graphs in `src/card/energy/index.ts` by rendering `<path>`, `<polygon>`, `<polyline>`, and `<rect>` directly inside the single `html\`<svg>...\`` template (avoiding nested `html\`<rect/>\`` which Lit creates in the HTML namespace).

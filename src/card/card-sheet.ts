@@ -43,7 +43,8 @@ export function measureFrame(c: FloorplanStudioCard): boolean {
   const width = c.getBoundingClientRect().width;
   if (!(width > 0)) return false;
   const mode = frameMode(width, { kiosk: c._kiosk(), sheet: c._config?.active_list !== false }), was = c._frame;
-  const sheetW = mode === "side" ? (sheetOpen(c) ? sideWidth(width) : HEADER_H) : 0;
+  // S116: desktop Overview cards float freely over the full floorplan stage instead of reserving a docked side column.
+  const sheetW = 0;
   c.style.setProperty("--fp-sheet-w", `${sheetW}px`);
   c._sheetPx = sheetW;
   c._frame = mode; // `_fitHeight` reads it: the peek is chrome on a phone

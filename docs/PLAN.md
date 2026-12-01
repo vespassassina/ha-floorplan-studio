@@ -5255,3 +5255,9 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 ## Sprint 115 — Replay drawer SVG fix, 3D room badges, and draggable sidebar cards
 
 - [x] **S115.1** Fixed empty Replay timeline drawer graphs (`src/card/energy/index.ts` SVG namespace fix), centered the collapsed Replay button (`src/card/card-replay.ts`), rendered enabled room corner badges in 3D view (`src/core/room-badges.ts`, `three-deps.ts`, `live-build.ts`, `src/card/three/overlay.ts`), and redesigned the Floor/Room left sidebar into draggable, reorderable, collapsible cards with persisted order and fold state (`src/card/overview/panel.ts`, `css.ts`, `room-scenes-ui.ts`, all 9 i18n catalogues).
+
+---
+
+## Sprint 116 — Free-floating canvas cards and 2-column Active/Devices blocks
+
+- [x] **S116.1** Detached desktop Overview/Room cards from the docked left sidebar so they float freely over the full floorplan stage with pointer-drag `(x, y, z)` placement persisted in `localStorage` (`fp-ov-pos-v1`) + `↺` reset button (`src/card/card-sheet.ts`, `src/card/overview/panel.ts`, `css.ts`), and styled Active and Devices category groups as 2-column rounded blocks.

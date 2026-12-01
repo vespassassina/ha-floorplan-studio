@@ -108,16 +108,76 @@ export function make(d: OverviewDeps) {
   /** S24.7: the Overview's Unavailable row starts folded, like Scenes: its entry means "opened". */
   const UNAVAILABLE_OPEN = "a:unavailable:open";
 
-  /** S115: sidebar card order persisted in localStorage per scope (`home` vs `room`). */
+  /** S115 / S116: sidebar card order (mobile) and free-floating (x, y, z) positions over the stage (desktop), persisted in localStorage. */
   type CardScope = "home" | "room";
+  interface CardPos { x: number; y: number; z: number }
   const ORDER_KEY = "fp-ov-order-v1";
+  const POS_KEY = "fp-ov-pos-v1";
   const DEFAULT_ORDER: Record<CardScope, string[]> = {
     home: ["summary", "controls", "favs", "attn", "active"],
     room: ["summary", "scenes", "active", "devices"],
   };
   let orderCache: Partial<Record<CardScope, string[]>> | null = null;
+  let posCache: Partial<Record<CardScope, Record<string, CardPos>>> | null = null;
+  let topZ = 10;
   let dragState: { scope: CardScope; id: string } | null = null;
   let dragOverId: string | null = null;
+  let suppressToggle = false;
+
+  function loadPositions(): Partial<Record<CardScope, Record<string, CardPos>>> {
+    if (!posCache) {
+      try {
+        const raw = globalThis.localStorage?.getItem(POS_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        const loaded: Partial<Record<CardScope, Record<string, CardPos>>> = parsed && typeof parsed === "object" ? parsed : {};
+        posCache = loaded;
+        for (const sc of Object.values(loaded)) {
+          if (!sc || typeof sc !== "object") continue;
+          for (const p of Object.values(sc)) if (p && typeof p.z === "number" && p.z > topZ) topZ = p.z;
+        }
+      } catch {
+        posCache = {};
+      }
+    }
+    return posCache!;
+  }
+
+  function defaultCardPos(scope: CardScope, id: string, stageW: number, hasAttn: boolean): CardPos {
+    const rightX = Math.max(306, stageW - 412);
+    if (scope === "home") {
+      if (id === "summary") return { x: 10, y: 78, z: 1 };
+      if (id === "controls") return { x: 10, y: 392, z: 2 };
+      if (id === "favs") return { x: 10, y: 536, z: 3 };
+      if (id === "attn") return { x: rightX, y: 58, z: 4 };
+      return { x: rightX, y: hasAttn ? 206 : 58, z: 5 };
+    }
+    if (id === "summary") return { x: 10, y: 72, z: 1 };
+    if (id === "scenes") return { x: 10, y: 406, z: 2 };
+    if (id === "active") return { x: rightX, y: 58, z: 3 };
+    return { x: rightX, y: 320, z: 4 };
+  }
+
+  function cardPos(scope: CardScope, id: string, stageW: number, hasAttn: boolean): CardPos {
+    const saved = loadPositions()[scope]?.[id];
+    if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) return saved;
+    return defaultCardPos(scope, id, stageW, hasAttn);
+  }
+
+  function saveCardPos(c: FloorplanStudioCard, scope: CardScope, id: string, pos: CardPos): void {
+    const all = loadPositions();
+    posCache = { ...all, [scope]: { ...(all[scope] ?? {}), [id]: pos } };
+    try { globalThis.localStorage?.setItem(POS_KEY, JSON.stringify(posCache)); } catch { /* storage blocked */ }
+    c.requestUpdate();
+  }
+
+  function resetPositions(c: FloorplanStudioCard, scope: CardScope): void {
+    const all = loadPositions();
+    const next = { ...all };
+    delete next[scope];
+    posCache = next;
+    try { globalThis.localStorage?.setItem(POS_KEY, JSON.stringify(posCache)); } catch { /* storage blocked */ }
+    c.requestUpdate();
+  }
 
   function loadOrder(scope: CardScope): string[] {
     if (!orderCache) {
@@ -175,26 +235,81 @@ export function make(d: OverviewDeps) {
     const byId = new Map(cards.map((k) => [k.id, k]));
     const ordered = loadOrder(scope).map((id) => byId.get(id)).filter((x): x is CardSpec => !!x);
     const visIds = ordered.map((k) => k.id);
+    const floating = c._frame === "side";
+    const stageW = Math.max(640, c.getBoundingClientRect().width || 1000);
+    const hasAttn = byId.has("attn");
     return html`<div class="fp-ov-cards" data-scope=${scope}>${ordered.map((k, idx) => {
       const fKey = k.foldKey ?? `card:${scope}:${k.id}`;
       const folded = k.invertFold ? !c._foldedCats.has(fKey) : c._foldedCats.has(fKey);
       const isDrag = dragState?.scope === scope && dragState.id === k.id;
       const isOver = dragState?.scope === scope && dragOverId === k.id && dragState.id !== k.id;
       const secCls = ["fp-ov-card", k.cls ?? "", folded ? "fp-card-folded" : "", isDrag ? "fp-card-dragging" : "", isOver ? "fp-card-over" : ""].filter(Boolean).join(" ");
+      const pos = floating ? cardPos(scope, k.id, stageW, hasAttn) : null;
+      const posStyle = pos ? `left:${Math.round(pos.x)}px;top:${Math.round(pos.y)}px;z-index:${pos.z}` : "";
+
+      const onPtrDown = (e: PointerEvent) => {
+        if (!floating || e.button !== 0) return;
+        const tgt = e.target as HTMLElement | null;
+        if (tgt?.closest(".fp-show-all, .fp-room-clear, .fp-ov-snooze-clear, .fp-ov-mv-b")) return;
+        const hd = e.currentTarget as HTMLElement;
+        const sec = hd.closest(".fp-ov-card") as HTMLElement | null;
+        const stage = sec?.closest(".fp-ov-cards") as HTMLElement | null;
+        if (!sec || !stage) return;
+        const startX = e.clientX, startY = e.clientY;
+        const origX = pos ? pos.x : sec.offsetLeft, origY = pos ? pos.y : sec.offsetTop;
+        const sRect = stage.getBoundingClientRect();
+        const cRect = sec.getBoundingClientRect();
+        let moved = false, curX = origX, curY = origY;
+        const z = ++topZ;
+        sec.style.zIndex = String(z);
+        const onMove = (ev: PointerEvent) => {
+          const dx = ev.clientX - startX, dy = ev.clientY - startY;
+          if (!moved && Math.hypot(dx, dy) < 5) return;
+          if (!moved) {
+            moved = true;
+            sec.classList.add("fp-card-dragging");
+            try { hd.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+          }
+          const maxX = Math.max(8, sRect.width - Math.min(cRect.width, sRect.width - 16) - 8);
+          const maxY = Math.max(8, sRect.height - 44);
+          curX = Math.max(8, Math.min(maxX, origX + dx));
+          curY = Math.max(8, Math.min(maxY, origY + dy));
+          sec.style.left = `${Math.round(curX)}px`;
+          sec.style.top = `${Math.round(curY)}px`;
+        };
+        const onUp = () => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
+          sec.classList.remove("fp-card-dragging");
+          if (moved) {
+            suppressToggle = true;
+            setTimeout(() => { suppressToggle = false; }, 0);
+            saveCardPos(c, scope, k.id, { x: Math.round(curX), y: Math.round(curY), z });
+          } else {
+            saveCardPos(c, scope, k.id, { x: Math.round(origX), y: Math.round(origY), z });
+          }
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+      };
+
       const onDragStart = (e: DragEvent) => {
+        if (floating) { e.preventDefault(); return; }
         dragState = { scope, id: k.id };
         e.dataTransfer?.setData("text/plain", k.id);
         if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
         c.requestUpdate();
       };
       const onDragOver = (e: DragEvent) => {
-        if (dragState?.scope !== scope) return;
+        if (floating || dragState?.scope !== scope) return;
         e.preventDefault();
         if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
         if (dragOverId !== k.id) { dragOverId = k.id; c.requestUpdate(); }
       };
       const onDrop = (e: DragEvent) => {
-        if (dragState?.scope !== scope) return;
+        if (floating || dragState?.scope !== scope) return;
         e.preventDefault();
         const from = dragState.id;
         dragState = null; dragOverId = null;
@@ -203,14 +318,14 @@ export function make(d: OverviewDeps) {
       const onDragEnd = () => {
         if (dragState || dragOverId) { dragState = null; dragOverId = null; c.requestUpdate(); }
       };
-      const mvBtns = visIds.length > 1 ? html`<span class="fp-ov-mv">
+      const mvBtns = !floating && visIds.length > 1 ? html`<span class="fp-ov-mv">
         <button type="button" class="fp-ov-mv-b" aria-label=${t("Move up")} ?disabled=${idx === 0} @click=${(e: Event) => { e.stopPropagation(); stepCard(c, scope, k.id, -1, visIds); }}>↑</button>
         <button type="button" class="fp-ov-mv-b" aria-label=${t("Move down")} ?disabled=${idx === visIds.length - 1} @click=${(e: Event) => { e.stopPropagation(); stepCard(c, scope, k.id, 1, visIds); }}>↓</button>
       </span>` : nothing;
-      return html`<section class=${secCls} data-card=${k.id} @dragover=${onDragOver} @drop=${onDrop} @dragend=${onDragEnd}>
-        <div class=${["fp-ov-card-hd", k.hdCls ?? ""].filter(Boolean).join(" ")} draggable="true" @dragstart=${onDragStart}>
+      return html`<section class=${secCls} data-card=${k.id} style=${posStyle} @dragover=${onDragOver} @drop=${onDrop} @dragend=${onDragEnd}>
+        <div class=${["fp-ov-card-hd", k.hdCls ?? ""].filter(Boolean).join(" ")} draggable=${floating ? "false" : "true"} @pointerdown=${onPtrDown} @dragstart=${onDragStart}>
           <span class="fp-ov-grip" aria-hidden="true">⋮⋮</span>
-          <button type="button" class=${["fp-ov-card-toggle", k.btnCls ?? ""].filter(Boolean).join(" ")} aria-expanded=${folded ? "false" : "true"} @click=${() => toggleCat(c, fKey)}>
+          <button type="button" class=${["fp-ov-card-toggle", k.btnCls ?? ""].filter(Boolean).join(" ")} aria-expanded=${folded ? "false" : "true"} @click=${() => { if (!suppressToggle) toggleCat(c, fKey); }}>
             <span class="fp-cat-chev" aria-hidden="true">${folded ? "▸" : "▾"}</span>
             <span class="fp-cat-name">${k.title}</span>
             ${k.count !== undefined ? html`<span class="fp-active-count">${k.count}</span>` : nothing}
@@ -755,6 +870,7 @@ export function make(d: OverviewDeps) {
         <div class="fp-active-head">
           ${summary ? html`<button type="button" class="fp-back" aria-label=${t("Back")} title=${t("Back")} @click=${() => back(c)}>←</button>` : nothing}
           <span class="fp-active-title">${t("Home")}${crumb ? html`<span class="fp-crumb"> › ${crumb}</span>` : nothing}</span>
+          <button type="button" class="fp-active-collapse fp-ov-reset" aria-label=${t("Reset view")} title=${t("Reset view")} @click=${() => resetPositions(c, summary ? "room" : "home")}>↺</button>
           ${summary
           ? nothing
           : html`<button
