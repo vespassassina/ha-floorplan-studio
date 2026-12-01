@@ -108,7 +108,7 @@ export function menuSections(c: FloorplanStudioCard): MenuSection[] {
     const scope = picked(c) !== null || pickedFloorKey(c) !== null ? "room" : "home";
     const hidden = hiddenCards(scope);
     const defs: readonly [string, string][] = scope === "home"
-      ? [["summary", t("Overview")], ["controls", t("Search")], ["favs", t("Favourites")], ["attn", t("Attention")], ["active", t("Active")]]
+      ? [["summary", t("Overview")], ["favs", t("Favourites")], ["attn", t("Attention")], ["active", t("Active")]]
       : [["summary", t("Overview")], ["scenes", t("Scenes")], ["active", t("Active")], ["devices", t("Devices")]];
     out.push({ label: t("Cards"), items: defs.map(([id, label]): MenuItem => ({ kind: "check", label, value: `card:${scope}:${id}`, checked: !hidden.has(id) })) });
   }

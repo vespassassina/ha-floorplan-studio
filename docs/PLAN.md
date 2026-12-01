@@ -5267,3 +5267,9 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 ## Sprint 117 — Scene button colors and View-menu Cards visibility
 
 - [x] **S117.1** Colored scene buttons with their scene colors/gradients (`src/core/room-scenes.ts`, `src/card/room-scenes-ui.ts`), added a `×` hide button to every floating/sidebar card (`src/card/overview/panel.ts`, `css.ts`), and added a **Cards** checkbox section in the `⋯` View menu (`src/card/card-menu.ts`, `card-overview.ts`) with full persistence in `localStorage` (`fp-ov-hidden-v1`, `fp-ov-pos-v1`, `_foldedCats`).
+
+---
+
+## Sprint 118 — Top command pill controls & v0.69.0 release
+
+- [x] **S118.1** Moved Search, Lights off, Turn off on this floor, All floors, and Legend into the top unmovable header pill (`.fp-active-head .fp-head-bar` in `src/card/overview/panel.ts`, `css.ts`) and removed the separate Search floating card (`card-menu.ts`).
