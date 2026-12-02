@@ -455,7 +455,12 @@ function roofFloorPanel(c: PanelCtx) {
     ` : nothing}
     <label class="chk" title="Uncheck to hide the roof surface in 3D so you can inspect attic rooms and devices underneath"><input id="froofCover" type="checkbox" .checked=${rf.showCover !== false} @change=${(e: Event) => set({ showCover: (e.target as HTMLInputElement).checked })}> Show roof covering in 3D</label>
     <label for="froofCol" title="Default colour for roof sections without their own colour">default colour</label><div class="rotrow">${ROOF_PRESETS.map(([n, hex]) => html`<button class="btn" type="button" title=${`${n} (${hex})`} aria-pressed=${String(rf.color === hex)} @click=${() => set({ color: hex })}>${n}</button>`)}<input id="froofCol" type="color" title="Pick a custom default roof colour" .value=${live(rf.color ?? "#5a5d64")} @change=${(e: Event) => set({ color: val(e) })}></div>
-    ${hint("Click a roof section on the plan (or draw one with the Room tool) to set its shape, height, and ridge/hip points.")}
+    <ol class="guide" style="margin:6px 0;padding-left:18px;font-size:12px;line-height:1.45">
+      <li><strong>Create section:</strong> Click <b>Use floor below</b> or draw a <b>Room</b> polygon for each roof section.</li>
+      <li><strong>Select section:</strong> Click a section on the plan to set its shape (Flat or Pitched), height, and colour.</li>
+      <li><strong>Add points:</strong> For pitched roofs, click <b>+ Ridge (red)</b> for peaks and <b>+ Hip (orange)</b> on the border for corners.</li>
+      <li><strong>Refine:</strong> Drag points to adjust, use <b>Connect ridge</b> to link/unlink lines, or right-click a point to delete.</li>
+    </ol>
     <p>${button("froofOff", "Remove roof mode", () => c.commit((f) => { delete f.roof; }), "", "Convert this floor back to a normal floor")}</p>`;
 }
 
