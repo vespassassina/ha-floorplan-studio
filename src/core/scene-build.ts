@@ -306,11 +306,13 @@ export function makeBuildScene(d: SceneDeps): (floor: Floor, opts?: SceneOpts) =
       const wallH = fin(rf.wallHeight) ? Math.max(0, Math.min(250, rf.wallHeight)) : 0;
       const ridgeH = fin(rf.ridgeHeight) ? Math.max(20, Math.min(500, rf.ridgeHeight)) : 180;
       const baseCol = typeof rf.color === "string" ? rf.color : undefined;
+      const gl = resolvedRoofLines(rf);
+      const hasFloorGraph = gl.ridges.length > 0 || gl.hips.length > 0 || gl.ridgePts.length > 0;
       const roofWings: { id: string; poly: Pt[]; wingRoof?: Floor["rooms"][number]["roof"] }[] = [];
       rooms.forEach((r, i) => {
         const p = rings[i];
         if (!p || !isObj(r)) return;
-        if (r.roof || r.kind === "room" || r.kind === "structure") roofWings.push({ id: `wing:${i}`, poly: p, wingRoof: r.roof });
+        if (r.roof || (!hasFloorGraph && (r.kind === "room" || r.kind === "structure"))) roofWings.push({ id: `wing:${i}`, poly: p, wingRoof: r.roof });
       });
       if (roofWings.length > 0) {
         for (const wing of roofWings) {
@@ -337,7 +339,7 @@ export function makeBuildScene(d: SceneDeps): (floor: Floor, opts?: SceneOpts) =
               const h = fin(rg.h) ? Math.max(20, Math.min(500, rg.h)) : rh;
               if (l > 4) add("floor", `roof:${wing.id}:spine:${ri}`, "roof", { type: "prism", base: slab(rg.a, rg.b, 0, l, 8), z0: wh + h - 2, z1: wh + h + 6 }, {}, ridgePaint);
             });
-          } else {
+          } else if ((Array.isArray(wr?.topPts) && wr!.topPts!.length === poly.length) || (wr?.ridgePts === undefined && rf.ridgePts === undefined)) {
             const g = wingRoofGeometry(poly, wr, rf);
             if (g.shape === "flat") {
               add("floor", `roof:${wing.id}:flat`, "roof", { type: "prism", base: poly, z0: g.wallH, z1: g.wallH + g.peak }, {}, paint);
@@ -352,7 +354,6 @@ export function makeBuildScene(d: SceneDeps): (floor: Floor, opts?: SceneOpts) =
         }
         return;
       }
-      const gl = resolvedRoofLines(rf);
       if ((gl.ridges.length > 0 || gl.hips.length > 0) && out) {
         const paint: Paint = { role: "roof", ...(baseCol ? { color: baseCol } : {}) };
         const ridgePaint: Paint = { role: "roof", ...(baseCol ? { color: darkHex(baseCol) } : {}) };

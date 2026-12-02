@@ -1,7 +1,8 @@
 import { stopDraw } from "./editor-draw";
-import { type DeviceType, floorPlace, offsetOutline, placePoint, type Pt, rotateAbout, type WallColourKey } from "../core";
+import { type DeviceType, type EdgeKind, floorPlace, offsetOutline, placePoint, type Pt, rotateAbout, type WallColourKey } from "../core";
 import { applyLinks, linkScopeFor, linkSuggestions } from "./bulk";
 import { roomMiddle, spawnInView, spawnPoint } from "./ops";
+import { newId } from "./state";
 import { floorDone } from "./editor-ha";
 import { hasOwn } from "./editor-kit";
 import type { FloorplanStudioEditor } from "./editor-app";
@@ -122,28 +123,40 @@ export const onNewFloorKey = (ed: FloorplanStudioEditor, ev: KeyboardEvent) => {
   else ed.refused();
 };
 
-/** S92 / S95 / S107: creates a new Roof floor above the top floor using its perimeter + outward overhang (default 40 cm), with NO auto-generated roof. */
+/** S92 / S95 / S107 / S127: creates a new Roof floor above the top floor with a selectable Roof section room (+overhang cm), with NO auto-generated ridge points. */
 export function addRoofFloor(ed: FloorplanStudioEditor, overhang = 40) {
   const oh = Math.max(0, Math.min(150, Math.round(overhang)));
   const keys = Object.keys(ed.st.layout.floors);
   const top = ed.st.layout.floors[keys[keys.length - 1]];
   if (!ed.st.addFloor("Roof")) { ed.refused(); return; }
+  const floorKey = ed.st.floor;
   ed.commit((f) => {
     f.stairs = [];
     if (top?.offset) f.offset = [top.offset[0], top.offset[1]]; else delete f.offset;
     if (typeof top?.rotation === "number" && Number.isFinite(top.rotation) && top.rotation !== 0) f.rotation = top.rotation; else delete f.rotation;
     f.roof = { shape: "hip", pitch: 30, ridge: 0, overhang: oh, wallHeight: 0, ridgeHeight: 180, color: "#5a5d64", ridgePts: [], ridgeEdges: [], hipPts: [] };
+    f.outline = [];
+    delete f.owk;
+    delete f.owc;
     if (top?.outline?.length >= 3) {
-      f.outline = offsetOutline(top.outline, oh);
-      f.owk = f.outline.map(() => "none");
-      delete f.owc;
+      const pts = offsetOutline(top.outline, oh);
+      f.rooms.push({
+        id: newId(f, floorKey, "room"),
+        name: "Roof",
+        area: "roof",
+        kind: "structure",
+        pts,
+        wk: pts.map((): EdgeKind => "none"),
+        roof: { shape: "hip", ridgePts: [], ridgeEdges: [], hipPts: [] },
+      });
     }
   });
+  if (ed.st.f.rooms.length > 0) ed.st.sel = { t: "room", i: 0 };
   ed.st.setGhostFloor(true);
   floorDone(ed, `Added Roof floor (+${oh} cm overhang). Add red ridge points and orange hip points to shape it.`);
 }
 
-/** S107 / S123: re-derives the current roof floor's outline from the floor below with a custom outward overhang (cm), preserving alignment (rotation & offset). */
+/** S107 / S123 / S127: re-derives a selectable Roof section room from the floor below with a custom outward overhang (cm), preserving alignment (rotation & offset) and without auto-creating ridge points. */
 export function applyRoofOverhang(ed: FloorplanStudioEditor, overhang: number) {
   const oh = Math.max(0, Math.min(150, Math.round(overhang)));
   const keys = Object.keys(ed.st.layout.floors);
@@ -156,23 +169,49 @@ export function applyRoofOverhang(ed: FloorplanStudioEditor, overhang: number) {
     return;
   }
   const cur = ed.st.f;
-  const adoptPose = cur.outline.length === 0 && !cur.offset && !cur.rotation;
+  const adoptPose = cur.outline.length === 0 && cur.rooms.length === 0 && !cur.offset && !cur.rotation;
   const basePts = adoptPose
     ? below.outline
     : (() => {
         const place = floorPlace(ed.st.layout, belowKey, ed.st.floor);
         return below.outline.map((p) => placePoint(place, p));
       })();
+  const floorKey = ed.st.floor;
+  let selIdx = -1;
   ed.commit((f) => {
     if (adoptPose) {
       if (below.offset) f.offset = [below.offset[0], below.offset[1]];
       if (typeof below.rotation === "number" && Number.isFinite(below.rotation) && below.rotation !== 0) f.rotation = below.rotation;
     }
-    f.outline = offsetOutline(basePts, oh);
-    f.owk = f.outline.map(() => "none");
+    const pts = offsetOutline(basePts, oh);
+    const wk = pts.map((): EdgeKind => "none");
+    f.outline = [];
+    delete f.owk;
     delete f.owc;
+    const existing = f.rooms.findIndex((r) => r.area === "roof" || (f.rooms.length === 1 && !!r.roof));
+    if (existing >= 0) {
+      f.rooms[existing] = {
+        ...f.rooms[existing],
+        pts,
+        wk,
+        roof: f.rooms[existing].roof ?? { shape: f.roof?.shape ?? "hip", ridgePts: [], ridgeEdges: [], hipPts: [] },
+      };
+      selIdx = existing;
+    } else {
+      f.rooms.push({
+        id: newId(f, floorKey, "room"),
+        name: "Roof",
+        area: "roof",
+        kind: "structure",
+        pts,
+        wk,
+        roof: { shape: f.roof?.shape ?? "hip", ridgePts: [], ridgeEdges: [], hipPts: [] },
+      });
+      selIdx = f.rooms.length - 1;
+    }
     if (f.roof) f.roof = { ...f.roof, overhang: oh };
   });
+  if (selIdx >= 0) ed.st.sel = { t: "room", i: selIdx };
   ed.status = `Applied +${oh} cm overhang from ${below.title || belowKey}`;
   ed.requestUpdate();
 }

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import demo from "../../demo/layout.json";
 import type { Layout } from "../../src/core/schema";
 import { FloorplanStudioEditor } from "../../src/editor/editor-app";
-import { applyRoofOverhang } from "../../src/editor/editor-actions";
+import { addRoofFloor, applyRoofOverhang } from "../../src/editor/editor-actions";
+import { applyShape } from "../../src/editor/draw";
 import { planOverlay } from "../../src/editor/editor-overlay";
 import { onDown } from "../../src/editor/editor-pointer";
 import { buildScene } from "../../src/core/scene";
@@ -121,7 +122,32 @@ describe("S123: Studio contextmenu suppression, manual roof points, and underlyi
     applyRoofOverhang(ed, 40);
     expect(ed.st.f.rotation).toBe(7.5);
     expect(ed.st.f.offset).toEqual([120, -45]);
-    expect(ed.st.f.outline.length).toBe(lay.floors.ground.outline.length);
+    expect(ed.st.f.outline.length).toBe(0);
+    expect(ed.st.f.rooms.length).toBe(1);
+    expect(ed.st.f.rooms[0].pts.length).toBe(lay.floors.ground.outline.length);
+    expect(ed.st.f.rooms[0].roof?.ridgePts).toEqual([]);
+    expect(ed.st.f.rooms[0].roof?.topPts).toBeUndefined();
+    ed.remove();
+  });
+
+  it("S127: auto roof and drawn roof sections do not auto-create ridge points or duplicate roofs", () => {
+    const ed = new FloorplanStudioEditor();
+    document.body.appendChild(ed);
+    ed.st.setLayout(structuredClone(L));
+    ed.st.planLocked = false;
+    addRoofFloor(ed, 40);
+    expect(ed.st.f.outline).toEqual([]);
+    expect(ed.st.f.rooms.length).toBe(1);
+    expect(ed.st.f.rooms[0].roof).toEqual({ shape: "hip", ridgePts: [], ridgeEdges: [], hipPts: [] });
+    expect(ed.st.sel).toEqual({ t: "room", i: 0 });
+    expect(planOverlay(ed, 1)).not.toContain("data-rh=");
+    expect(buildScene(ed.st.f).solids.filter((s) => s.id.startsWith("roof:"))).toEqual([]);
+
+    const drawn = applyShape(ed.st.f, ed.st.floor, { kind: "room", wall: "wall", pts: [[0, 0], [400, 0], [400, 300], [0, 300]] });
+    const sec = drawn.floor.rooms[1];
+    expect(sec.kind).toBe("structure");
+    expect(sec.roof).toEqual({ shape: "hip", ridgePts: [], ridgeEdges: [], hipPts: [] });
+    expect(sec.roof?.topPts).toBeUndefined();
     ed.remove();
   });
 

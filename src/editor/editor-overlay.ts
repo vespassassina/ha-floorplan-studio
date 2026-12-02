@@ -104,7 +104,7 @@ export function planOverlay(ed: FloorplanStudioEditor, k: number): string {
   if (open) o.push(line(open.a, open.b, "door open", `stroke-width="${wallWidthAt(f, open.a, open.b)}" pointer-events="none"`));
   for (const r of looseEnds(f)) { const p = f[r.k][r.i][r.end]; o.push(`<circle class="h" data-hp="${r.k}:${r.i}:${r.end}" cx="${num(p[0])}" cy="${num(p[1])}" r="${num(4.5 * k)}"/>`); }
   if (s?.t === "door" && f.doors[s.i]) for (const end of ["a", "b"] as const) { const p = f.doors[s.i][end]; o.push(`<circle class="h" data-dh="${s.i}:${end}" cx="${num(p[0])}" cy="${num(p[1])}" r="${num(5 * k)}"/>`); }
-  if (s?.t === "room" && f.rooms[s.i] && f.rooms[s.i].roof && !(f.rooms[s.i].roof!.ridgePts?.length || f.rooms[s.i].roof!.hipPts?.length)) {
+  if (s?.t === "room" && f.rooms[s.i] && f.rooms[s.i].roof?.topPts?.length && !(f.rooms[s.i].roof!.ridgePts?.length || f.rooms[s.i].roof!.hipPts?.length)) {
     const r = f.rooms[s.i];
     const wg = wingRoofGeometry(r.pts, r.roof, f.roof);
     if (wg.shape !== "flat") {
