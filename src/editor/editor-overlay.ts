@@ -113,7 +113,7 @@ export function planOverlay(ed: FloorplanStudioEditor, k: number): string {
       });
     }
   }
-  if (f.roof && f.roof.showCover !== false) {
+  if (f.roof) {
     const gl = resolvedRoofLines(f.roof);
     for (const h of gl.hips) {
       o.push(`<line pointer-events="none" x1="${num(h.a[0])}" y1="${num(h.a[1])}" x2="${num(h.b[0])}" y2="${num(h.b[1])}" style="stroke:#f59e0b;stroke-width:${num(2.5 * k)};stroke-linecap:round;stroke-opacity:.95"/>`);

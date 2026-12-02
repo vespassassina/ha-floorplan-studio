@@ -5286,3 +5286,10 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 ## Sprint 121 — Scene deduplication & colours, and Music Assistant room card
 
 - [x] **S121.1** Deduplicated room scenes by normalized name and added Hue/standard scene name colour palettes (`src/core/room-scenes.ts`, `src/card/room-scenes-ui.ts`), and added a floating **Music** player & Music Assistant media selector card for rooms with music players (`src/card/overview/panel.ts`, `css.ts`, `card-menu.ts`, all 9 i18n catalogues).
+
+---
+
+## Sprint 122–123 — Header pill polish and Studio contextmenu / roof fixes
+
+- [x] **S122.1** Reorganized top header pill (`All floors` top-right beside `↺`/`▾`, Search on line 1, off buttons + `Legend` on line 2).
+- [x] **S123.1** Added capture-phase `contextmenu` suppression on `FloorplanStudioEditor.renderRoot`, cleared competing modes and `showCover` guard for manual roof ridge/hip point placement, and preserved floor-below `rotation`/`offset` in `applyRoofOverhang` (`editor-app.ts`, `editor-overlay.ts`, `editor-actions.ts`).
