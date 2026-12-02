@@ -1,4 +1,4 @@
-import { dist, floorPivot, type Pt, resolvedRoofLines, type Stairs, wallWidthAt, wingRoofGeometry, worktopIndex, worktopPts } from "../core";
+import { dist, floorPivot, type Pt, resolvedRoofLines, type RoofSpec, type Stairs, wallWidthAt, wingRoofGeometry, worktopIndex, worktopPts } from "../core";
 import { num, planZero } from "./editor-kit";
 import { polyPts, ptOf } from "./state";
 import { type Corner, looseEnds } from "./ops";
@@ -104,7 +104,7 @@ export function planOverlay(ed: FloorplanStudioEditor, k: number): string {
   if (open) o.push(line(open.a, open.b, "door open", `stroke-width="${wallWidthAt(f, open.a, open.b)}" pointer-events="none"`));
   for (const r of looseEnds(f)) { const p = f[r.k][r.i][r.end]; o.push(`<circle class="h" data-hp="${r.k}:${r.i}:${r.end}" cx="${num(p[0])}" cy="${num(p[1])}" r="${num(4.5 * k)}"/>`); }
   if (s?.t === "door" && f.doors[s.i]) for (const end of ["a", "b"] as const) { const p = f.doors[s.i][end]; o.push(`<circle class="h" data-dh="${s.i}:${end}" cx="${num(p[0])}" cy="${num(p[1])}" r="${num(5 * k)}"/>`); }
-  if (s?.t === "room" && f.rooms[s.i] && !f.roof && f.rooms[s.i].roof) {
+  if (s?.t === "room" && f.rooms[s.i] && f.rooms[s.i].roof && !(f.rooms[s.i].roof!.ridgePts?.length || f.rooms[s.i].roof!.hipPts?.length)) {
     const r = f.rooms[s.i];
     const wg = wingRoofGeometry(r.pts, r.roof, f.roof);
     if (wg.shape !== "flat") {
@@ -113,22 +113,24 @@ export function planOverlay(ed: FloorplanStudioEditor, k: number): string {
       });
     }
   }
-  if (f.roof) {
-    const gl = resolvedRoofLines(f.roof);
+  const drawRoofGraph = (rfObj: { ridgePts?: Pt[]; ridgeEdges?: [number, number][]; hipPts?: Pt[]; ridges?: { a: Pt; b: Pt }[]; hips?: { a: Pt; b: Pt }[] }, ri: number) => {
+    const gl = resolvedRoofLines(rfObj as RoofSpec);
     for (const h of gl.hips) {
       o.push(`<line pointer-events="none" x1="${num(h.a[0])}" y1="${num(h.a[1])}" x2="${num(h.b[0])}" y2="${num(h.b[1])}" style="stroke:#f59e0b;stroke-width:${num(2.5 * k)};stroke-linecap:round;stroke-opacity:.95"/>`);
     }
     for (const r of gl.ridges) {
       o.push(`<line pointer-events="none" x1="${num(r.a[0])}" y1="${num(r.a[1])}" x2="${num(r.b[0])}" y2="${num(r.b[1])}" style="stroke:#e05252;stroke-width:${num(4.5 * k)};stroke-linecap:round;stroke-opacity:.98"/>`);
     }
-    (f.roof.hipPts ?? []).forEach((p, i) => {
-      o.push(`<circle class="h h-rhp" data-rhp="${i}" cx="${num(p[0])}" cy="${num(p[1])}" r="${num(6 * k)}" style="fill:#f59e0b;stroke:#fff;stroke-width:${num(1.5 * k)}"><title>Hip edge point ${i + 1} (drag along border, right-click to delete)</title></circle>`);
+    (rfObj.hipPts ?? []).forEach((p, i) => {
+      o.push(`<circle class="h h-rhp" data-rhp="${ri}:${i}" cx="${num(p[0])}" cy="${num(p[1])}" r="${num(6 * k)}" style="fill:#f59e0b;stroke:#fff;stroke-width:${num(1.5 * k)}"><title>Hip edge point ${i + 1} (drag along border, right-click to delete)</title></circle>`);
     });
-    (f.roof.ridgePts ?? []).forEach((p, i) => {
-      const picked = ed.roofLinkFrom === i;
-      o.push(`<circle class="h h-rrp" data-rrp="${i}" cx="${num(p[0])}" cy="${num(p[1])}" r="${num((picked ? 8.5 : 7) * k)}" style="fill:#e05252;stroke:${picked ? "#fde047" : "#fff"};stroke-width:${num((picked ? 2.5 : 1.5) * k)}"><title>Ridge point ${i + 1} (drag to move, Shift+click two points to link/unlink ridge, right-click to delete)</title></circle>`);
+    (rfObj.ridgePts ?? []).forEach((p, i) => {
+      const picked = ed.roofLinkFrom?.ri === ri && ed.roofLinkFrom?.i === i;
+      o.push(`<circle class="h h-rrp" data-rrp="${ri}:${i}" cx="${num(p[0])}" cy="${num(p[1])}" r="${num((picked ? 8.5 : 7) * k)}" style="fill:#e05252;stroke:${picked ? "#fde047" : "#fff"};stroke-width:${num((picked ? 2.5 : 1.5) * k)}"><title>Ridge point ${i + 1} (drag to move, Shift+click two points to link/unlink ridge, right-click to delete)</title></circle>`);
     });
-  }
+  };
+  if (f.roof) drawRoofGraph(f.roof, -1);
+  f.rooms.forEach((r, ri) => { if (r.roof) drawRoofGraph(r.roof, ri); });
   if (s?.t === "dev") {
     const dv = f.devices[s.i];
     if (dv?.type === "light" && dv.lamp && "x" in dv) {

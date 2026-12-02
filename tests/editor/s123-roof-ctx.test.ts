@@ -5,6 +5,7 @@ import { FloorplanStudioEditor } from "../../src/editor/editor-app";
 import { applyRoofOverhang } from "../../src/editor/editor-actions";
 import { planOverlay } from "../../src/editor/editor-overlay";
 import { onDown } from "../../src/editor/editor-pointer";
+import { buildScene } from "../../src/core/scene";
 
 const L = demo as unknown as Layout;
 
@@ -56,9 +57,52 @@ describe("S123: Studio contextmenu suppression, manual roof points, and underlyi
     expect(ed.st.f.roof?.hipPts?.length).toBe(1);
 
     const ov = planOverlay(ed, 1);
-    expect(ov).toContain("data-rrp=\"0\"");
-    expect(ov).toContain("data-rhp=\"0\"");
+    expect(ov).toContain('data-rrp="-1:0"');
+    expect(ov).toContain('data-rhp="-1:0"');
     ed.remove();
+  });
+
+  it("S124: builds independent 3D roof faces per room section (e.g. L-shaped custom + flat section)", () => {
+    const lay = structuredClone(L);
+    lay.floors = {
+      roof: {
+        title: "Roof",
+        outline: [[0, 0], [800, 0], [800, 600], [0, 600]],
+        roof: { shape: "hip", ridgeHeight: 180, wallHeight: 0, ridgePts: [], ridgeEdges: [], hipPts: [] },
+        rooms: [
+          {
+            id: "sec1",
+            name: "Main L",
+            area: "main_l",
+            kind: "room",
+            pts: [[0, 0], [500, 0], [500, 300], [300, 300], [300, 600], [0, 600]],
+            wk: ["none", "none", "none", "none", "none", "none"],
+            roof: {
+              shape: "hip",
+              ridgeHeight: 180,
+              ridgePts: [[150, 150], [380, 150], [150, 450]],
+              ridgeEdges: [[0, 1], [0, 2]],
+              hipPts: [[0, 0], [500, 0], [500, 300], [300, 300], [300, 600], [0, 600]],
+            },
+          },
+          {
+            id: "sec2",
+            name: "Flat wing",
+            area: "flat_wing",
+            kind: "room",
+            pts: [[500, 0], [800, 0], [800, 600], [300, 600], [300, 300], [500, 300]],
+            wk: ["none", "none", "none", "none", "none", "none"],
+            roof: { shape: "flat" },
+          },
+        ],
+        walls: [], stairs: [], doors: [], openings: [], extras: [], devices: [], furniture: [], unlinked: [],
+      },
+    };
+    const sc = buildScene(lay.floors.roof);
+    const faces = sc.solids.filter((s) => s.id.startsWith("roof:wing:0:face:"));
+    const flats = sc.solids.filter((s) => s.id === "roof:wing:1:flat");
+    expect(faces.length).toBeGreaterThanOrEqual(4);
+    expect(flats.length).toBe(1);
   });
 
   it("aligns roof outline from floor below even when floor below is rotated and offset", () => {

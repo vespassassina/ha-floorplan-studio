@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-02: Per-section (per-room) independent roof ridge & hip graphs (S124)
+
+1. Extended `RoomRoof` (`src/core/schema.ts`) with `ridgeHeight`, `ridgePts`, `ridgeEdges`, and `hipPts` (validated in `roomRoofProblem`) so each room/section on a roof floor owns its own independent roof graph (supporting 2, 12, or any number of sections mixing flat and custom sloped roofs).
+2. Updated `scene-build.ts` to evaluate each roof wing/section independently: `flat` sections render flat slabs, custom `ridgePts`/`hipPts` sections build exact 3D sloped faces against their own `room.pts` polygon via `buildRoofFaces`, and remaining sections use `wingRoofGeometry` (with floor-level `f.roof` fallback when a roof floor has no rooms).
+3. Updated `editor-overlay.ts`, `editor-pointer.ts` (`data-rrp="ri:i"` / `data-rhp="ri:i"`), and `panels.ts` (`roomRoofPanel`) so clicking `+ Ridge (red)` / `+ Hip (orange)` inside any section (or via its section panel) adds, drags, connects, seeds, and deletes points independently for that section.
+
 ## 2026-12-02: Studio contextmenu capture suppression, manual roof points, and underlying floor alignment (S123)
 
 1. Added a capture-phase `contextmenu` listener on `FloorplanStudioEditor.renderRoot` (`src/editor/editor-app.ts`) calling `e.preventDefault()` everywhere except `<input>` / `<textarea>` / `contenteditable`, preventing Windows/Chromium from opening the native menu on top of `.ctxmenu`.

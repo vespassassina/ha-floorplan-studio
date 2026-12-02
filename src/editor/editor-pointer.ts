@@ -1,4 +1,4 @@
-import { addHipPoint, addRidgePoint, dist, edgePoint, edgeRooms, removeHipPoint, removeRidgePoint, snapToOutline, toggleRidgeEdge, wingRoofGeometry, worktopIndex, worktopPts, worktopShift, type Floor, insertPoint, LAMP_BOUNDS, nearestEdge, polys, type Pt, rotateAbout, snapped, snapPoint, stitch, type WallKind } from "../core";
+import { addHipPoint, addRidgePoint, dist, edgePoint, edgeRooms, inside, removeHipPoint, removeRidgePoint, snapToOutline, toggleRidgeEdge, wingRoofGeometry, worktopIndex, worktopPts, worktopShift, type Floor, insertPoint, LAMP_BOUNDS, nearestEdge, polys, type Pt, rotateAbout, snapped, snapPoint, stitch, type WallKind } from "../core";
 import { type LooseRef, polyPts, ptOf, type PtRef, type Sel } from "./state";
 import { type Drag, type Hit, HOST, mirrorOnWall, round } from "./editor-kit";
 import { type Corner, furnitureNear, gridRound, looseEnds, movePointAll, pivotOnArc, pointsNear, scaleFurniture, segmentAt, snapRoomTo } from "./ops";
@@ -45,9 +45,9 @@ function hitOf(el: Element | null): Hit {
   const rh = el.closest("[data-rh]");
   if (rh) { const [i, hi] = (rh.getAttribute("data-rh") ?? "").split(":"); return { k: "roofh", i: +i, hi: +hi }; }
   const rrp = el.closest("[data-rrp]");
-  if (rrp) return { k: "rrp", i: +(rrp.getAttribute("data-rrp") ?? -1) };
+  if (rrp) { const raw = rrp.getAttribute("data-rrp") ?? ""; const parts = raw.split(":"); return parts.length === 2 ? { k: "rrp", ri: +parts[0], i: +parts[1] } : { k: "rrp", ri: -1, i: +raw }; }
   const rhp = el.closest("[data-rhp]");
-  if (rhp) return { k: "rhp", i: +(rhp.getAttribute("data-rhp") ?? -1) };
+  if (rhp) { const raw = rhp.getAttribute("data-rhp") ?? ""; const parts = raw.split(":"); return parts.length === 2 ? { k: "rhp", ri: +parts[0], i: +parts[1] } : { k: "rhp", ri: -1, i: +raw }; }
   const d = el.closest("[data-d]");
   if (d) return { k: "door", i: +(d.getAttribute("data-d") ?? -1) };
   // An opening line has no data attribute (core draws it, the card must not change): it is the n-th `line.opening` of the plan.
@@ -139,15 +139,21 @@ export const onDown = (ed: FloorplanStudioEditor, ev: PointerEvent) => {
     ev.preventDefault();
     if (ev.button === 2 || ev.ctrlKey) {
       const h0 = hitOf(ev.target as Element);
-      if (h0.k === "rrp" && f.roof?.ridgePts?.[h0.i]) {
-        ed.commit((fl) => { if (fl.roof) removeRidgePoint(fl.roof, h0.i); });
-        ed.status = "Removed ridge point (Ctrl+Z to undo)";
-        return;
+      if (h0.k === "rrp") {
+        const tg = h0.ri >= 0 ? f.rooms[h0.ri]?.roof : f.roof;
+        if (tg?.ridgePts?.[h0.i]) {
+          ed.commit((fl) => { const rf = h0.ri >= 0 ? fl.rooms[h0.ri]?.roof : fl.roof; if (rf) removeRidgePoint(rf as NonNullable<Floor["roof"]>, h0.i); });
+          ed.status = "Removed ridge point (Ctrl+Z to undo)";
+          return;
+        }
       }
-      if (h0.k === "rhp" && f.roof?.hipPts?.[h0.i]) {
-        ed.commit((fl) => { if (fl.roof) removeHipPoint(fl.roof, h0.i); });
-        ed.status = "Removed hip edge point (Ctrl+Z to undo)";
-        return;
+      if (h0.k === "rhp") {
+        const tg = h0.ri >= 0 ? f.rooms[h0.ri]?.roof : f.roof;
+        if (tg?.hipPts?.[h0.i]) {
+          ed.commit((fl) => { const rf = h0.ri >= 0 ? fl.rooms[h0.ri]?.roof : fl.roof; if (rf) removeHipPoint(rf as NonNullable<Floor["roof"]>, h0.i); });
+          ed.status = "Removed hip edge point (Ctrl+Z to undo)";
+          return;
+        }
       }
     }
     ed.drag = { type: "pan", sx: ev.clientX, sy: ev.clientY, v: { ...st.view }, button: ev.button, moved: false, ctrl: ev.ctrlKey };
@@ -190,12 +196,33 @@ export const onDown = (ed: FloorplanStudioEditor, ev: PointerEvent) => {
   if (ed.roofAddMode && f.roof && ed.roofAddMode !== "link" && hit.k !== "rrp" && hit.k !== "rhp") {
     const mode = ed.roofAddMode;
     const pt: Pt = ev.altKey ? round(p) : [gridRound(p[0], st.snapGrid), gridRound(p[1], st.snapGrid)];
+    // S124: target the roof section (room) under the pointer, else selected room, else floor-level if no rooms.
+    let ri = hit.k === "room" ? hit.i : f.rooms.findIndex((r) => Array.isArray(r.pts) && r.pts.length >= 3 && inside(p, r.pts));
+    if (ri < 0 && st.sel?.t === "room") ri = st.sel.i;
+    if (ri < 0 && f.rooms.length > 0) {
+      // For hip clicks slightly outside a room's border, snap to the closest room border
+      let bestD = Infinity;
+      f.rooms.forEach((r, idx) => {
+        if (!Array.isArray(r.pts) || r.pts.length < 3) return;
+        const q = snapToOutline(r.pts, p, 0);
+        const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (d < bestD) { bestD = d; ri = idx; }
+      });
+    }
     ed.commit((fl) => {
       if (!fl.roof) return;
-      if (mode === "ridge") addRidgePoint(fl.roof, pt);
-      else addHipPoint(fl.roof, fl.outline, p);
+      if (ri >= 0 && fl.rooms[ri]) {
+        const rm = fl.rooms[ri];
+        rm.roof = rm.roof ?? { shape: fl.roof.shape === "flat" ? "hip" : fl.roof.shape };
+        if (mode === "ridge") addRidgePoint(rm.roof as NonNullable<Floor["roof"]>, pt);
+        else addHipPoint(rm.roof as NonNullable<Floor["roof"]>, rm.pts, p);
+      } else {
+        if (mode === "ridge") addRidgePoint(fl.roof, pt);
+        else addHipPoint(fl.roof, fl.outline, p);
+      }
     });
-    ed.status = mode === "ridge" ? "Added red ridge point (linked to nearest ridge). Click again or press Esc." : "Added orange hip edge point (linked to nearest ridge). Click again or press Esc.";
+    if (ri >= 0) st.sel = { t: "room", i: ri };
+    ed.status = mode === "ridge" ? "Added red ridge point to section. Click again or press Esc." : "Added orange hip edge point to section border. Click again or press Esc.";
     return;
   }
   if (hit.k === "bg" || hit.k === "room" || hit.k === "stairs") hit = edgeNear(ed, p) ?? hit;
@@ -298,30 +325,32 @@ export const onDown = (ed: FloorplanStudioEditor, ev: PointerEvent) => {
       break;
     }
     case "rrp": {
-      if (!f.roof?.ridgePts?.[hit.i]) break;
+      const tg = hit.ri >= 0 ? f.rooms[hit.ri]?.roof : f.roof;
+      if (!tg?.ridgePts?.[hit.i]) break;
       if (ed.roofAddMode === "link" || ev.shiftKey) {
-        if (ed.roofLinkFrom === null) {
-          ed.roofLinkFrom = hit.i;
-          ed.status = `Ridge point ${hit.i + 1} picked — click another red ridge point to link/unlink a ridge line.`;
-        } else if (ed.roofLinkFrom === hit.i) {
+        if (ed.roofLinkFrom === null || ed.roofLinkFrom.ri !== hit.ri) {
+          ed.roofLinkFrom = { ri: hit.ri, i: hit.i };
+          ed.status = `Ridge point ${hit.i + 1} picked — click another red ridge point in the same section to link/unlink.`;
+        } else if (ed.roofLinkFrom.i === hit.i) {
           ed.roofLinkFrom = null;
           ed.status = "Cancelled ridge link.";
         } else {
-          const a = ed.roofLinkFrom, b = hit.i;
+          const a = ed.roofLinkFrom.i, b = hit.i;
           ed.roofLinkFrom = null;
           let added = false;
-          ed.commit((fl) => { if (fl.roof) added = toggleRidgeEdge(fl.roof, a, b); });
+          ed.commit((fl) => { const rf = hit.ri >= 0 ? fl.rooms[hit.ri]?.roof : fl.roof; if (rf) added = toggleRidgeEdge(rf as NonNullable<Floor["roof"]>, a, b); });
           ed.status = added ? `Linked ridge points ${a + 1} and ${b + 1} with a red ridge line.` : `Removed ridge line between points ${a + 1} and ${b + 1}.`;
         }
         ed.requestUpdate();
         break;
       }
-      ed.drag = { type: "rrp", base, i: hit.i, moved: false };
+      ed.drag = { type: "rrp", base, ri: hit.ri, i: hit.i, moved: false };
       break;
     }
     case "rhp": {
-      if (!f.roof?.hipPts?.[hit.i]) break;
-      ed.drag = { type: "rhp", base, i: hit.i, moved: false };
+      const tg = hit.ri >= 0 ? f.rooms[hit.ri]?.roof : f.roof;
+      if (!tg?.hipPts?.[hit.i]) break;
+      ed.drag = { type: "rhp", base, ri: hit.ri, i: hit.i, moved: false };
       break;
     }
     case "unl": {
@@ -609,19 +638,24 @@ export const onMove = (ed: FloorplanStudioEditor, ev: PointerEvent) => {
       break;
     }
     case "rrp": {
-      if (!d.base.roof?.ridgePts?.[d.i]) break;
+      const tg = d.ri >= 0 ? d.base.rooms[d.ri]?.roof : d.base.roof;
+      if (!tg?.ridgePts?.[d.i]) break;
       const to: Pt = alt ? round(p) : [gridRound(p[0], st.snapGrid), gridRound(p[1], st.snapGrid)];
       begin(ed, d);
       g = structuredClone(d.base);
-      g.roof!.ridgePts![d.i] = [to[0], to[1]];
+      const rf = d.ri >= 0 ? g.rooms[d.ri].roof! : g.roof!;
+      rf.ridgePts![d.i] = [to[0], to[1]];
       break;
     }
     case "rhp": {
-      if (!d.base.roof?.hipPts?.[d.i]) break;
-      const to = snapToOutline(d.base.outline, p, alt ? 0 : 25);
+      const tg = d.ri >= 0 ? d.base.rooms[d.ri]?.roof : d.base.roof;
+      if (!tg?.hipPts?.[d.i]) break;
+      const border = d.ri >= 0 ? d.base.rooms[d.ri].pts : d.base.outline;
+      const to = snapToOutline(border, p, alt ? 0 : 25);
       begin(ed, d);
       g = structuredClone(d.base);
-      g.roof!.hipPts![d.i] = [to[0], to[1]];
+      const rf = d.ri >= 0 ? g.rooms[d.ri].roof! : g.roof!;
+      rf.hipPts![d.i] = [to[0], to[1]];
       break;
     }
     case "room": {
