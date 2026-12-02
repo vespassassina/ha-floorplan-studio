@@ -114,7 +114,7 @@ export class FloorplanStudioEditor extends LitElement {
   declare mini3dSize: { w: number; h: number };
   declare roofAddMode: "ridge" | "hip" | "link" | null;
   declare roofLinkFrom: { ri: number; i: number } | null;
-  get showMini3d(): boolean { return !this.open3d && !!this.st.f.roof && this.roofPreview; }
+  get showMini3d(): boolean { return !this.open3d && this.roofPreview; }
   get any3d(): boolean { return this.open3d || this.showMini3d; }
   studio3d = new Studio3D(this);
 
@@ -231,6 +231,10 @@ export class FloorplanStudioEditor extends LitElement {
     this.haListErr = "";
     this.open3d = false;
     this.roofPreview = true;
+    try {
+      const savedOn = globalThis.localStorage?.getItem("fp-mini3d-on-v1");
+      if (savedOn === "0" || savedOn === "false") this.roofPreview = false;
+    } catch { /* storage blocked */ }
     this.mini3dSize = { w: 320, h: 210 };
     try {
       const raw = globalThis.localStorage?.getItem("fp-mini3d-size-v1");
@@ -704,7 +708,12 @@ export class FloorplanStudioEditor extends LitElement {
     try { return matchMedia("(prefers-color-scheme: dark)").matches; } catch { return false; }
   }
 
-  /** Shows a message as a banner low in the plan for 20 s, coloured by its situation. `level` overrides the guess from the text. */
+  toggleMini3d(on?: boolean) {
+    this.roofPreview = on ?? !this.roofPreview;
+    try { globalThis.localStorage?.setItem("fp-mini3d-on-v1", this.roofPreview ? "1" : "0"); } catch { /* storage blocked */ }
+    this.requestUpdate();
+  }
+/** Shows a message as a banner low in the plan for 20 s, coloured by its situation. `level` overrides the guess from the text. */
   notify(text: string, level?: BannerLevel, action?: { id: string; label: string; run: () => void }) {
     clearTimeout(this.bannerTimer);
     if (isQuiet(text)) { this.banner = null; return; }
@@ -795,7 +804,7 @@ export class FloorplanStudioEditor extends LitElement {
   rotateItem = (on: "furniture" | "unlinked", i: number, rot: number, phase: "live" | "commit") => rotateItem(this, on, i, rot, phase); // editor-changes.ts
   scaleTexture = (on: "rooms" | "stairs" | "furniture", i: number, scale: number, phase: "live" | "commit") => scaleTexture(this, on, i, scale, phase); // editor-changes.ts
   ctx(): PanelCtx {
-    return { st: this.st, tempUnit: this.tempUnit, commit: this.commit, attachEntity: this.attachEntity, attachToRoom: this.attachToRoom, paint: (on, i, p) => { if (this.st.paint(on, i, p)) this.changed(); else this.refused(); }, edited: (ok) => { if (ok) this.changed(); else this.refused(); }, rotateTexture: this.rotateTexture, rotateItem: this.rotateItem, scaleTexture: this.scaleTexture, select: this.select, say: (m) => { this.status = m; this.requestUpdate(); }, refresh: () => this.requestUpdate(), help: () => { if (!this.st.helpOpen) this.toggleHelp(); }, areaDiff: (i) => { const a = areaDiff(this, i); return a ? { name: a.name } : null; }, moveArea: (i) => void offerAreaMove(this, i, true), createArea: this.writer && this.st.ha ? (i) => void createArea(this, i) : undefined, drawArea: (a) => { startDraw(this, "room", "wall", a); if (this.draw) this.status = `Drawing a room for ${a.name}. ${DRAW_HINT}`; }, drawRoofLine: (k) => { startDraw(this, k); if (this.draw) this.status = k === "ridge" ? "Click points for roof spine (ridge), double-click or Enter to finish." : "Click spine point and outer roof corner for hip line."; }, roofPreview: this.roofPreview, toggleRoofPreview: () => { this.roofPreview = !this.roofPreview; this.requestUpdate(); }, roofAddMode: this.roofAddMode, setRoofAddMode: (m) => { const next = this.roofAddMode === m ? null : m; if (next) { stopDraw(this, ""); this.open3d = false; this.traceMove = false; this.ruler = null; closeAlign(this, false); } this.roofAddMode = next; this.roofLinkFrom = null; this.status = this.roofAddMode === "ridge" ? "Click plan to add red ridge points (auto-links to nearest ridge). Esc to finish." : this.roofAddMode === "hip" ? "Click roof border to add orange hip points (auto-links to nearest ridge). Esc to finish." : this.roofAddMode === "link" ? "Click two red ridge points to connect or disconnect a red ridge line. Esc to finish." : "Ready"; this.requestUpdate(); }, addRoofWithOverhang: (oh) => addRoofFloor(this, oh), applyRoofOverhang: (oh) => applyRoofOverhang(this, oh), placeArea: (i) => openPlace(this, i), designScene: (i, id) => openScene(this, i, id), makeLight: this.writer && this.st.ha ? (i) => void makeLight(this, i) : undefined, createGroup: this.writer && this.st.ha ? (is, kind, name) => void createGroup(this, is, kind, name) : undefined, controlsAutomation: this.writer ? (i, targets) => void controlsAutomation(this, i, targets) : undefined, scheduleAutomation: this.writer ? (i, on, off) => void scheduleAutomation(this, i, on, off) : undefined, linkMotion: this.writer && this.st.ha ? (i, motionEntity, minutes) => void motionAutomation(this, motionEntity, this.st.f.devices[i].entity, minutes, i) : undefined, moreInfo: (id) => moreInfo(this, id), runScene: this.writer ? (id) => void runScene(this, id) : undefined, addToArea: this.writer ? (i, id) => void addToArea(this, i, id) : undefined, floors: { rename: (k, t) => renameFloor(this, k, t), move: (k, d) => moveFloor(this, k, d), remove: (k) => deleteFloor(this, k) } };
+    return { st: this.st, tempUnit: this.tempUnit, commit: this.commit, attachEntity: this.attachEntity, attachToRoom: this.attachToRoom, paint: (on, i, p) => { if (this.st.paint(on, i, p)) this.changed(); else this.refused(); }, edited: (ok) => { if (ok) this.changed(); else this.refused(); }, rotateTexture: this.rotateTexture, rotateItem: this.rotateItem, scaleTexture: this.scaleTexture, select: this.select, say: (m) => { this.status = m; this.requestUpdate(); }, refresh: () => this.requestUpdate(), help: () => { if (!this.st.helpOpen) this.toggleHelp(); }, areaDiff: (i) => { const a = areaDiff(this, i); return a ? { name: a.name } : null; }, moveArea: (i) => void offerAreaMove(this, i, true), createArea: this.writer && this.st.ha ? (i) => void createArea(this, i) : undefined, drawArea: (a) => { startDraw(this, "room", "wall", a); if (this.draw) this.status = `Drawing a room for ${a.name}. ${DRAW_HINT}`; }, drawRoofLine: (k) => { startDraw(this, k); if (this.draw) this.status = k === "ridge" ? "Click points for roof spine (ridge), double-click or Enter to finish." : "Click spine point and outer roof corner for hip line."; }, roofPreview: this.roofPreview, toggleRoofPreview: () => this.toggleMini3d(), roofAddMode: this.roofAddMode, setRoofAddMode: (m) => { const next = this.roofAddMode === m ? null : m; if (next) { stopDraw(this, ""); this.open3d = false; this.traceMove = false; this.ruler = null; closeAlign(this, false); } this.roofAddMode = next; this.roofLinkFrom = null; this.status = this.roofAddMode === "ridge" ? "Click plan to add red ridge points (auto-links to nearest ridge). Esc to finish." : this.roofAddMode === "hip" ? "Click roof border to add orange hip points (auto-links to nearest ridge). Esc to finish." : this.roofAddMode === "link" ? "Click two red ridge points to connect or disconnect a red ridge line. Esc to finish." : "Ready"; this.requestUpdate(); }, addRoofWithOverhang: (oh) => addRoofFloor(this, oh), applyRoofOverhang: (oh) => applyRoofOverhang(this, oh), placeArea: (i) => openPlace(this, i), designScene: (i, id) => openScene(this, i, id), makeLight: this.writer && this.st.ha ? (i) => void makeLight(this, i) : undefined, createGroup: this.writer && this.st.ha ? (is, kind, name) => void createGroup(this, is, kind, name) : undefined, controlsAutomation: this.writer ? (i, targets) => void controlsAutomation(this, i, targets) : undefined, scheduleAutomation: this.writer ? (i, on, off) => void scheduleAutomation(this, i, on, off) : undefined, linkMotion: this.writer && this.st.ha ? (i, motionEntity, minutes) => void motionAutomation(this, motionEntity, this.st.f.devices[i].entity, minutes, i) : undefined, moreInfo: (id) => moreInfo(this, id), runScene: this.writer ? (id) => void runScene(this, id) : undefined, addToArea: this.writer ? (i, id) => void addToArea(this, i, id) : undefined, floors: { rename: (k, t) => renameFloor(this, k, t), move: (k, d) => moveFloor(this, k, d), remove: (k) => deleteFloor(this, k) } };
   }
 
   // ---- pointer -------------------------------------------------------------
@@ -1125,7 +1134,7 @@ export class FloorplanStudioEditor extends LitElement {
               <div class="bar3d">
                 ${this.showMini3d ? html`
                   <button class="btn" id="expand3d" title="Open full 3D view" @click=${() => { this.open3d = true; }}>Full 3D</button>
-                  <button class="btn" id="hide3d" title="Hide 3D roof preview" @click=${() => { this.roofPreview = false; }}>Hide</button>
+                  <button class="btn" id="hide3d" title="Hide 3D preview" @click=${() => this.toggleMini3d(false)}>Hide</button>
                 ` : html`
                   <button class="btn" id="walls3d" title="Cycle 3D walls: Cut / Low / Full" @click=${() => this.studio3d.cycleWalls()}>Walls: ${this.studio3d.walls}</button>
                   <button class="btn" id="reset3d" title="Reset 3D camera" @click=${() => this.studio3d.resetCamera()}>Reset</button>

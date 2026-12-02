@@ -258,6 +258,7 @@ export function toolbarView(h: FloorplanStudioEditor, entries: SearchEntry[]) {
           <button class="btn" id="recenter" @click=${() => { st.recenter(); h.requestUpdate(); }}>Re-center</button>
           <button class="btn keyed" id="fit" title="Fit the whole floor in the window" @click=${() => { st.fit(); h.requestUpdate(); }}>Fit to window${kbd(MENU_KEYS.fit)}</button>
           <button class="btn" id="view3dMenu" aria-pressed=${pressed(h.open3d)} title=${h.open3d ? "Switch to 2D plan" : "Switch to 3D view"} @click=${() => { h.toggle3d(); h.closeMenus(); }}>3D view</button>
+          <button class="btn" id="mini3dMenu" aria-pressed=${pressed(h.roofPreview)} title="Show resizable 3D preview in 2D mode" @click=${() => { h.toggleMini3d(); h.closeMenus(); }}>3D preview</button>
           <button class="btn" id="fullscreenBtn" aria-pressed=${pressed(h.fullscreenOn)} title="Expand Studio to fullscreen (shortcut: F)" @click=${() => { h.toggleFullscreen(); h.closeMenus(); }}>Fullscreen</button>
           <button class="btn" id="copyCardView" title="Copies center and zoom_level for a card pinned to what's on screen now" @click=${() => h.copyCardView()}>Copy card view</button>
         </div></details>
