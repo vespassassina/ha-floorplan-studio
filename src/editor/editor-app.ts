@@ -83,6 +83,7 @@ export class FloorplanStudioEditor extends LitElement {
     haListErr: { state: true },
     open3d: { state: true },
     roofPreview: { state: true },
+    mini3dSize: { state: true },
     roofAddMode: { state: true },
     roofLinkFrom: { state: true },
   };
@@ -110,6 +111,7 @@ export class FloorplanStudioEditor extends LitElement {
   declare haListErr: string;
   declare open3d: boolean;
   declare roofPreview: boolean;
+  declare mini3dSize: { w: number; h: number };
   declare roofAddMode: "ridge" | "hip" | "link" | null;
   declare roofLinkFrom: { ri: number; i: number } | null;
   get showMini3d(): boolean { return !this.open3d && !!this.st.f.roof && this.roofPreview; }
@@ -229,6 +231,16 @@ export class FloorplanStudioEditor extends LitElement {
     this.haListErr = "";
     this.open3d = false;
     this.roofPreview = true;
+    this.mini3dSize = { w: 320, h: 210 };
+    try {
+      const raw = globalThis.localStorage?.getItem("fp-mini3d-size-v1");
+      if (raw) {
+        const p = JSON.parse(raw) as { w?: unknown; h?: unknown };
+        if (typeof p.w === "number" && Number.isFinite(p.w) && typeof p.h === "number" && Number.isFinite(p.h)) {
+          this.mini3dSize = { w: Math.max(220, Math.round(p.w)), h: Math.max(150, Math.round(p.h)) };
+        }
+      }
+    } catch { /* storage blocked */ }
     this.roofAddMode = null;
     this.roofLinkFrom = null;
   }
@@ -519,6 +531,9 @@ export class FloorplanStudioEditor extends LitElement {
     .pane3d{width:100%;height:100%;position:relative;overflow:hidden;background:var(--fp-bg)}
     .pane3d.mini3d{position:absolute;right:12px;bottom:38px;width:320px;height:210px;border:1px solid var(--fp-idle);border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.35);z-index:8}
     .pane3d.mini3d .stage3d,.pane3d.mini3d .ov3d{inset:0;height:100%}
+    .mini3d-resize{position:absolute;top:0;left:0;z-index:4;width:20px;height:20px;padding:0;border:0;border-bottom-right-radius:6px;background:color-mix(in srgb,var(--fp-bg) 82%,transparent);color:var(--fp-ink);font:700 12px/1 system-ui,sans-serif;cursor:nwse-resize;opacity:.75;touch-action:none}
+    .mini3d-resize:hover{opacity:1;color:var(--fp-primary)}
+    .pane3d.mini3d .bar3d{left:24px}
     .stage3d{position:absolute;inset:0 0 24px 0}
     .ov3d{position:absolute;inset:0 0 24px 0;width:100%;height:calc(100% - 24px);pointer-events:none;overflow:hidden;cursor:default}
     .ov3d .w3d{fill:none;stroke:var(--fp-window);stroke-width:1.75;pointer-events:none}
@@ -602,6 +617,33 @@ export class FloorplanStudioEditor extends LitElement {
       bubbles: true, composed: true,
     }));
   }
+
+  private onMini3dResizeDown = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const sx = e.clientX, sy = e.clientY;
+    const { w: w0, h: h0 } = this.mini3dSize;
+    const canvas = this.renderRoot.querySelector(".canvas") as HTMLElement | null;
+    const rect = canvas?.getBoundingClientRect();
+    const maxW = rect ? Math.max(240, Math.round(rect.width - 24)) : 900;
+    const maxH = rect ? Math.max(180, Math.round(rect.height - 56)) : 700;
+    const move = (ev: PointerEvent) => {
+      const w = Math.max(220, Math.min(maxW, Math.round(w0 + (sx - ev.clientX))));
+      const h = Math.max(150, Math.min(maxH, Math.round(h0 + (sy - ev.clientY))));
+      this.mini3dSize = { w, h };
+      this.studio3d.view?.resize();
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      try { globalThis.localStorage?.setItem("fp-mini3d-size-v1", JSON.stringify(this.mini3dSize)); } catch { /* storage blocked */ }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
 
   onEditorContextMenu = (e: Event) => {
     const t = e.target as HTMLElement | null;
@@ -1076,7 +1118,8 @@ export class FloorplanStudioEditor extends LitElement {
           </div>
           ${toolPaletteView(this)}
           ${this.any3d ? html`
-            <div class=${`pane3d${this.showMini3d ? " mini3d" : ""}`} id="pane3d" @contextmenu=${(e: MouseEvent) => { e.preventDefault(); this.studio3d.openCtxAt(e.clientX, e.clientY); }}>
+            <div class=${`pane3d${this.showMini3d ? " mini3d" : ""}`} id="pane3d" style=${this.showMini3d ? `width:${this.mini3dSize.w}px;height:${this.mini3dSize.h}px` : ""} @contextmenu=${(e: MouseEvent) => { e.preventDefault(); this.studio3d.openCtxAt(e.clientX, e.clientY); }}>
+              ${this.showMini3d ? html`<button type="button" class="mini3d-resize" title="Drag to resize 3D preview" aria-label="Resize 3D preview" @pointerdown=${this.onMini3dResizeDown}>↖</button>` : nothing}
               <div class="stage3d" id="stage3d"></div>
               <svg class="ov3d" id="ov3d" aria-hidden="true"></svg>
               <div class="bar3d">

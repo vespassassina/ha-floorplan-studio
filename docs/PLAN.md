@@ -5299,3 +5299,9 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 ## Sprint 124 — Per-section independent roof ridge & hip graphs
 
 - [x] **S124.1** Moved interactive ridge/hip graphs to per-section `RoomRoof` (`src/core/schema.ts`, `roof-graph.ts`, `scene-build.ts`) with section-targeted placement, dragging, linking, deletion, and UI controls (`editor-overlay.ts`, `editor-pointer.ts`, `panels.ts`).
+
+---
+
+## Sprint 125 — Resizable Studio mini 3D preview
+
+- [x] **S125.1** Added top-left drag-resize handle (`.mini3d-resize`, `fp-mini3d-size-v1` persisted in `localStorage`) and live Three.js viewport resize on `#pane3d.mini3d` (`src/editor/editor-app.ts`).
