@@ -147,8 +147,17 @@ export function applyShape(f: Floor, floor: string, s: Shape): { floor: Floor; s
     g.outline = pts;
     sel = { t: "edge", poly: "o", i: 0 };
   } else if (s.kind === "room" || s.kind === "zone" || s.kind === "water") {
-    const name = s.area?.name ?? `New ${s.kind}`, dotted = s.kind !== "room";
-    g.rooms.push({ id: newId(g, floor, "room"), name, area: s.kind === "water" ? "" : s.area?.id ?? slug(name), kind: s.kind, pts, wk: pts.map((): WallKind => (dotted ? "boundary" : "wall")) });
+    const name = s.area?.name ?? (g.roof && s.kind === "room" ? "Roof section" : `New ${s.kind}`), dotted = s.kind !== "room";
+    const isRoofSec = Boolean(g.roof && s.kind === "room");
+    g.rooms.push({
+      id: newId(g, floor, "room"),
+      name,
+      area: s.kind === "water" ? "" : s.area?.id ?? slug(name),
+      kind: isRoofSec ? "structure" : s.kind,
+      pts,
+      wk: pts.map((): EdgeKind => (isRoofSec ? "none" : dotted ? "boundary" : "wall")),
+      ...(isRoofSec ? { roof: { shape: g.roof!.shape === "flat" ? "flat" : g.roof!.shape, ridgePts: [], ridgeEdges: [], hipPts: [] } } : {}),
+    });
     sel = { t: "room", i: g.rooms.length - 1 };
   } else if (s.kind === "wall") {
     for (let i = 1; i < pts.length; i++) g.walls.push({ id: newId(g, floor, "wall"), a: pts[i - 1], b: [pts[i][0], pts[i][1]], kind: s.wall });

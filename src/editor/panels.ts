@@ -900,17 +900,15 @@ function roomRoofPanel(c: PanelCtx, i: number) {
   const wallH = cur?.wallHeight ?? f0.roof?.wallHeight ?? 0;
   const ridgeH = cur?.ridgeHeight ?? f0.roof?.ridgeHeight ?? 180;
   const wrCount = cur?.ridgePts?.length ?? 0, weCount = cur?.ridgeEdges?.length ?? 0, whCount = cur?.hipPts?.length ?? 0;
-  const setRoof = (patch: Partial<NonNullable<Room["roof"]>>, regenTop = false) => c.commit((f) => {
+  const setRoof = (patch: Partial<NonNullable<Room["roof"]>>) => c.commit((f) => {
     const rm = f.rooms[i];
     const next = { shape, ...(rm.roof ?? {}), ...patch };
     if (next.shape === "flat") delete next.topPts;
-    else if (regenTop || (!next.ridgePts?.length && !next.hipPts?.length && (!Array.isArray(next.topPts) || next.topPts.length !== rm.pts.length))) {
-      next.topPts = defaultRoofTop(rm.pts, next.shape, next.ridge);
-    }
     rm.roof = next;
   });
+  const hasLegacyTop = Array.isArray(cur?.topPts) && cur.topPts.length === r.pts.length;
   return section(c, "room:roof", "Roof section", html`
-    ${select("Shape", "wrs", shape, [...ROOF_SHAPES], (v) => setRoof({ shape: v as RoofShape }, true), WING_ROOF_SHAPES)}
+    ${select("Shape", "wrs", shape, [...ROOF_SHAPES], (v) => setRoof({ shape: v as RoofShape }), WING_ROOF_SHAPES)}
     ${shape === "flat" ? nothing : html`
       ${c.setRoofAddMode ? html`
         <div class="row">
@@ -936,9 +934,9 @@ function roomRoofPanel(c: PanelCtx, i: number) {
         ${number(c, "spine height (cm)", "wrh", ridgeH, (v) => setRoof({ ridgeHeight: Math.max(20, Math.min(500, Math.round(v))) }))}
         ${number(c, "pitch (°)", "wrp", pitch, (v) => setRoof({ pitch: Math.max(0, Math.min(60, Math.round(v))) }))}
       </div>
-      ${!(wrCount || whCount) ? html`
-        ${select("Ridge", "wrr", String(ridge), ["0", "90"], (v) => setRoof({ ridge: v === "90" ? 90 : 0 }, true), { "0": "Along wing", "90": "Across wing" })}
-        <p>${button("wrrst", "Reset ridge", () => setRoof({}, true))}</p>
+      ${hasLegacyTop && !(wrCount || whCount) ? html`
+        ${select("Ridge", "wrr", String(ridge), ["0", "90"], (v) => setRoof({ ridge: v === "90" ? 90 : 0, topPts: defaultRoofTop(r.pts, shape, v === "90" ? 90 : 0) }), { "0": "Along wing", "90": "Across wing" })}
+        <p>${button("wrrst", "Reset ridge", () => setRoof({ topPts: defaultRoofTop(r.pts, shape, ridge) }))}</p>
       ` : nothing}
     `}
     ${number(c, "wall under wing (cm)", "wrw", wallH, (v) => setRoof({ wallHeight: Math.max(0, Math.min(250, Math.round(v))) }))}

@@ -1179,25 +1179,41 @@ export function renderFloor(f: Floor, o: RenderOpts): string {
   const roofRidges: string[] = [];
   if (f.roof && f.roof.showCover !== false) {
     const rf = f.roof, gl = resolvedRoofLines(rf);
-    if (gl.ridges.length > 0 || gl.hips.length > 0 || gl.ridgePts.length > 0) {
-      const col = typeof rf.color === "string" && COLOR.test(rf.color) ? ` style="fill:${rf.color}"` : "";
-      if (f.outline.length >= 3) out.push(`<polygon class="roof-surf" data-roof="graph"${col} points="${pts(f.outline)}"/>`);
-      const rPath = gl.ridges.map((s) => `M${num(s.a[0])} ${num(s.a[1])}L${num(s.b[0])} ${num(s.b[1])}`).join("");
-      const hPath = gl.hips.map((s) => `M${num(s.a[0])} ${num(s.a[1])}L${num(s.b[0])} ${num(s.b[1])}`).join("");
+    const drawGraphLines = (g: { ridges: { a: Pt; b: Pt }[]; hips: { a: Pt; b: Pt }[] }) => {
+      const rPath = g.ridges.map((s) => `M${num(s.a[0])} ${num(s.a[1])}L${num(s.b[0])} ${num(s.b[1])}`).join("");
+      const hPath = g.hips.map((s) => `M${num(s.a[0])} ${num(s.a[1])}L${num(s.b[0])} ${num(s.b[1])}`).join("");
       if (hPath) roofRidges.push(`<path class="roof-ridge" style="stroke:#f59e0b;stroke-width:2.5;stroke-opacity:.9;stroke-linecap:round" d="${hPath}"/>`);
       if (rPath) roofRidges.push(`<path class="roof-ridge" style="stroke:#e05252;stroke-width:4.5;stroke-opacity:.95;stroke-linecap:round" d="${rPath}"/>`);
-    } else if (f.outline.length >= 3) {
-      const drawWing = (poly: Pt[], wingRoof?: Floor["rooms"][number]["roof"]) => {
-        const g = wingRoofGeometry(poly, wingRoof, rf);
-        const colHex = typeof wingRoof?.color === "string" && COLOR.test(wingRoof.color) ? wingRoof.color : typeof rf.color === "string" && COLOR.test(rf.color) ? rf.color : "";
+    };
+    const hasFloorGraph = gl.ridges.length > 0 || gl.hips.length > 0 || gl.ridgePts.length > 0;
+    const wings = f.rooms.filter((r, idx) => rings[idx] && (r.roof || (!hasFloorGraph && (r.kind === "room" || r.kind === "structure"))));
+    if (wings.length > 0) {
+      for (const r of wings) {
+        const wr = r.roof;
+        const colHex = typeof wr?.color === "string" && COLOR.test(wr.color) ? wr.color : typeof rf.color === "string" && COLOR.test(rf.color) ? rf.color : "";
         const col = colHex ? ` style="fill:${colHex}"` : "";
-        const segs = [...g.ridges, ...g.hips].map(([a, b]) => `M${num(a[0])} ${num(a[1])}L${num(b[0])} ${num(b[1])}`).join("");
-        out.push(`<polygon class="roof-surf" data-roof="${esc(g.shape)}"${col} points="${pts(poly)}"/>`);
-        if (segs) roofRidges.push(`<path class="roof-ridge" d="${segs}"/>`);
-      };
-      const wings = f.rooms.filter((r, idx) => rings[idx] && (r.roof || r.kind === "room" || r.kind === "structure"));
-      if (wings.length) wings.forEach((r) => drawWing(r.pts, r.roof));
-      else if (rf.ridgePts === undefined) drawWing(f.outline); // Legacy roof floors without ridgePts keep auto shape; new S107 roof floors (ridgePts: []) stay clean until user adds points
+        out.push(`<polygon class="roof-surf" data-roof="${esc(wr?.shape ?? rf.shape)}"${col} points="${pts(r.pts)}"/>`);
+        const wgl = wr ? resolvedRoofLines(wr as unknown as NonNullable<Floor["roof"]>) : { ridges: [], hips: [], ridgePts: [] };
+        if (wgl.ridges.length > 0 || wgl.hips.length > 0) {
+          drawGraphLines(wgl);
+        } else if (Array.isArray(wr?.topPts) && wr!.topPts!.length === r.pts.length) {
+          const g = wingRoofGeometry(r.pts, wr, rf);
+          const segs = [...g.ridges, ...g.hips].map(([a, b]) => `M${num(a[0])} ${num(a[1])}L${num(b[0])} ${num(b[1])}`).join("");
+          if (segs) roofRidges.push(`<path class="roof-ridge" d="${segs}"/>`);
+        }
+      }
+      if (gl.ridges.length > 0 || gl.hips.length > 0) drawGraphLines(gl);
+    } else if (gl.ridges.length > 0 || gl.hips.length > 0 || gl.ridgePts.length > 0) {
+      const col = typeof rf.color === "string" && COLOR.test(rf.color) ? ` style="fill:${rf.color}"` : "";
+      if (f.outline.length >= 3) out.push(`<polygon class="roof-surf" data-roof="graph"${col} points="${pts(f.outline)}"/>`);
+      drawGraphLines(gl);
+    } else if (f.outline.length >= 3 && rf.ridgePts === undefined) {
+      const g = wingRoofGeometry(f.outline, undefined, rf);
+      const colHex = typeof rf.color === "string" && COLOR.test(rf.color) ? rf.color : "";
+      const col = colHex ? ` style="fill:${colHex}"` : "";
+      const segs = [...g.ridges, ...g.hips].map(([a, b]) => `M${num(a[0])} ${num(a[1])}L${num(b[0])} ${num(b[1])}`).join("");
+      out.push(`<polygon class="roof-surf" data-roof="${esc(g.shape)}"${col} points="${pts(f.outline)}"/>`);
+      if (segs) roofRidges.push(`<path class="roof-ridge" d="${segs}"/>`);
     }
   }
   const depth = rings.map((p, i) => (p ? rings.reduce((n, q, j) => n + +(j !== i && !!q && areas[j] > areas[i] && p.every((v) => inside(v, q))), 0) : 0));
