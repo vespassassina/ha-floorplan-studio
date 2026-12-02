@@ -3,7 +3,7 @@ import { live } from "./live-keep";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 import { repeat } from "lit/directives/repeat.js";
 import { DEVICE_TYPE_LABELS, DEFAULT_FLOOR_HEIGHT, drawsEffect, FX_MAX, FX_MIN, DEFAULT_SLAB, deviceZDefault, FURNITURE_HEIGHTS, FURNITURE_Z, UNLINKED_BASE, furnitureHeight, carSpec, carTop, unlinkedHeight, MAX_HEIGHT, ROOM_OWNS, UNLINKED_HEIGHTS, wallHeight, doorCeiling, doorSpan, entitiesForType, groupKind, inside, mainEntitiesByDevice, placedEntities, roomHaBox, typeForEntity, UI_ICONS } from "../core";
-import { worktopIndex, worktopPts, worktopTurn, STAIR_DIRECTIONS, STAIR_DIRECTION_LABELS, areaChoices, floorsAroundKey, resolveStairDirection, defaultRoofTop, seedDefaultRoofGraph } from "../core";
+import { worktopIndex, worktopPts, worktopTurn, STAIR_DIRECTIONS, STAIR_DIRECTION_LABELS, areaChoices, floorsAroundKey, resolveStairDirection, seedDefaultRoofGraph } from "../core";
 import { DOOR_KINDS, FLOOR_COLOURS, wallColourMap, wallEdgeKey, TEXTURES, FURNITURE_SYMBOLS, ROOM_KINDS, STAIR_SHAPES, WALL_KINDS, EDGE_KINDS, dist, edgeRooms, deleteEdge, onEdge, insertPoint, removePoint, rotatePoly, setEdgeKind, snapped, stairSteps } from "../core";
 import { BADGE_KINDS, CAR_MODELS, DEVICE_BODIES, ENERGY_KINDS, ENERGY_SHOWS, LAMP_BOUNDS, LAMP_KINDS, MAX_CAR_ATTACHED, MIN_MOISTURE, ROOF_SHAPES, ROOM_CORNERS, isEntityId, isLinkable, strictEntity, validate, type BadgeKind, type RoofShape } from "../core/schema";
 import { LAMP_DEFAULTS, bodyOf, furniturePaintable } from "../core";
@@ -187,8 +187,8 @@ function text(label: string, id: string, value: string, on: (v: string) => void,
   return html`<label for=${id}>${label}</label><input id=${id} type="text" ?disabled=${disabled} .value=${live(value)} title=${title ?? nothing} @change=${(e: Event) => on(val(e))}>`;
 }
 /** A number field. It always shows what the state holds: `refresh` re-renders it after every change, so a refused or clamped value snaps back. */
-function number(c: PanelCtx, label: string, id: string, value: number | string, on: (v: number) => void) {
-  return html`<label for=${id}>${label}</label><input id=${id} type="number" .value=${live(String(value))} @change=${(e: Event) => { const n = numVal(e); if (n !== null) on(n); c.refresh(); }}>`;
+function number(c: PanelCtx, label: string, id: string, value: number | string, on: (v: number) => void, title?: string) {
+  return html`<label for=${id} title=${title ?? nothing}>${label}</label><input id=${id} type="number" title=${title ?? nothing} .value=${live(String(value))} @change=${(e: Event) => { const n = numVal(e); if (n !== null) on(n); c.refresh(); }}>`;
 }
 /**
  * An optional height in cm (docs/specs/heights-and-2-5d.md). Empty means "not set": the property is removed and the
@@ -247,8 +247,8 @@ const rotationSlider = (c: PanelCtx, id: string, on: "furniture" | "unlinked", i
     @input=${(e: Event) => c.rotateItem(on, i, Number(val(e)), "live")}
     @change=${(e: Event) => c.rotateItem(on, i, Number(val(e)), "commit")}>
   <span class="rot-val" id=${`${id}val`}>${Math.round(rot) % 360}°</span></div>`;
-function select(label: string, id: string, value: string, options: readonly string[], on: (v: string) => void, names: Record<string, string> = {}) {
-  return html`<label for=${id}>${label}</label><select id=${id} .value=${live(value)} @change=${(e: Event) => on(val(e))}>${options.map((o) => html`<option value=${o} ?selected=${o === value}>${names[o] ?? o}</option>`)}</select>`;
+function select(label: string, id: string, value: string, options: readonly string[], on: (v: string) => void, names: Record<string, string> = {}, title?: string) {
+  return html`<label for=${id} title=${title ?? nothing}>${label}</label><select id=${id} title=${title ?? nothing} .value=${live(value)} @change=${(e: Event) => on(val(e))}>${options.map((o) => html`<option value=${o} ?selected=${o === value}>${names[o] ?? o}</option>`)}</select>`;
 }
 /** What the door type select shows where it differs from the stored kind id (`slit` is stored, "slit window" is read). */
 const DOOR_KIND_NAMES: Record<string, string> = { slit: "slit window", glass: "Glass door", fullwindow: "Full-height window" };
@@ -427,16 +427,16 @@ function roofFloorPanel(c: PanelCtx) {
   if (!rf) return html`
     ${c.addRoofWithOverhang ? html`
       <div class="grid2">
-        <div><label for="froofNewOh">overhang (cm)</label><input id="froofNewOh" type="number" min="0" max="150" step="5" .value=${String(newRoofOverhang)} @change=${(e: Event) => { newRoofOverhang = Math.max(0, Math.min(150, Math.round(Number(val(e)) || 0))); }}></div>
-        <div style="display:flex;align-items:flex-end">${button("froofAddFloor", "Add Roof floor", () => c.addRoofWithOverhang!(newRoofOverhang))}</div>
+        <div><label for="froofNewOh" title="Outward overhang past the top floor's outline, in cm">overhang (cm)</label><input id="froofNewOh" type="number" min="0" max="150" step="5" title="Outward overhang past the top floor's outline, in cm" .value=${String(newRoofOverhang)} @change=${(e: Event) => { newRoofOverhang = Math.max(0, Math.min(150, Math.round(Number(val(e)) || 0))); }}></div>
+        <div style="display:flex;align-items:flex-end">${button("froofAddFloor", "Add Roof floor", () => c.addRoofWithOverhang!(newRoofOverhang), "", "Create a new Roof floor above the top floor using its outline plus this overhang")}</div>
       </div>
-      ${hint("Creates a new 'Roof' floor above the top floor using its perimeter + overhang (no auto roof).")}
+      ${hint("Creates a new 'Roof' floor above the top floor with a selectable roof section.")}
     ` : nothing}
-    <p>${button("froofOn", "Convert this floor to roof", () => c.commit((f) => { f.stairs = []; f.owk = f.outline.map(() => "none"); delete f.owc; f.roof = { shape: "hip", pitch: 30, ridge: 0, overhang: 40, wallHeight: 0, ridgeHeight: 180, color: "#5a5d64", ridgePts: [], ridgeEdges: [], hipPts: [] }; }))}</p>`;
+    <p>${button("froofOn", "Convert this floor to roof", () => c.commit((f) => { f.stairs = []; f.owk = f.outline.map(() => "none"); delete f.owc; f.roof = { shape: "hip", pitch: 30, ridge: 0, overhang: 40, wallHeight: 0, ridgeHeight: 180, color: "#5a5d64", ridgePts: [], ridgeEdges: [], hipPts: [] }; }), "", "Mark this existing floor as a roof floor without adding a new floor")}</p>`;
   const set = (patch: Partial<NonNullable<Floor["roof"]>>) => c.commit((f) => { if (f.roof) f.roof = { ...f.roof, ...patch }; });
   return html`
     <div class="row">
-      ${c.toggleRoofPreview ? button("froof3d", `3D preview: ${c.roofPreview !== false ? "On" : "Off"}`, () => c.toggleRoofPreview!()) : nothing}
+      ${c.toggleRoofPreview ? button("froof3d", `3D preview: ${c.roofPreview !== false ? "On" : "Off"}`, () => c.toggleRoofPreview!(), "", "Toggle the resizable 3D mini preview in 2D mode") : nothing}
       ${button("froofClear", "Clear all", () => {
         c.setRoofAddMode?.(null);
         c.commit((f) => {
@@ -445,18 +445,18 @@ function roofFloorPanel(c: PanelCtx) {
           if (f.roof) { delete f.roof.ridges; delete f.roof.hips; f.roof.ridgePts = []; f.roof.ridgeEdges = []; f.roof.hipPts = []; }
         });
         c.say("Roof floor cleared. Apply overhang from floor below or draw a roof section.");
-      }, "warn")}
+      }, "warn", "Remove all roof sections, points, walls, and items on this floor")}
     </div>
     ${c.applyRoofOverhang ? html`
       <div class="grid2">
-        <div>${number(c, "overhang (cm)", "froofOh", rf.overhang ?? 40, (n) => set({ overhang: Math.max(0, Math.min(150, Math.round(n))) }))}</div>
-        <div style="display:flex;align-items:flex-end">${button("froofApplyOh", "Use floor below", () => c.applyRoofOverhang!(rf.overhang ?? 40))}</div>
+        <div>${number(c, "overhang (cm)", "froofOh", rf.overhang ?? 40, (n) => set({ overhang: Math.max(0, Math.min(150, Math.round(n))) }), "Outward overhang past the floor below, in cm (0–150)")}</div>
+        <div style="display:flex;align-items:flex-end">${button("froofApplyOh", "Use floor below", () => c.applyRoofOverhang!(rf.overhang ?? 40), "", "Create or update a Roof section from the floor below's outline plus this overhang")}</div>
       </div>
     ` : nothing}
-    <label class="chk"><input id="froofCover" type="checkbox" .checked=${rf.showCover !== false} @change=${(e: Event) => set({ showCover: (e.target as HTMLInputElement).checked })}> Show roof covering in 3D</label>
-    ${hint("Select a roof section on the plan (or draw one with the Room tool) to set its shape, height, and ridge/hip points.")}
-    <label for="froofCol">default colour</label><div class="rotrow">${ROOF_PRESETS.map(([n, hex]) => html`<button class="btn" type="button" title=${`${n} (${hex})`} aria-pressed=${String(rf.color === hex)} @click=${() => set({ color: hex })}>${n}</button>`)}<input id="froofCol" type="color" .value=${live(rf.color ?? "#5a5d64")} @change=${(e: Event) => set({ color: val(e) })}></div>
-    <p>${button("froofOff", "Remove roof mode", () => c.commit((f) => { delete f.roof; }))}</p>`;
+    <label class="chk" title="Uncheck to hide the roof surface in 3D so you can inspect attic rooms and devices underneath"><input id="froofCover" type="checkbox" .checked=${rf.showCover !== false} @change=${(e: Event) => set({ showCover: (e.target as HTMLInputElement).checked })}> Show roof covering in 3D</label>
+    <label for="froofCol" title="Default colour for roof sections without their own colour">default colour</label><div class="rotrow">${ROOF_PRESETS.map(([n, hex]) => html`<button class="btn" type="button" title=${`${n} (${hex})`} aria-pressed=${String(rf.color === hex)} @click=${() => set({ color: hex })}>${n}</button>`)}<input id="froofCol" type="color" title="Pick a custom default roof colour" .value=${live(rf.color ?? "#5a5d64")} @change=${(e: Event) => set({ color: val(e) })}></div>
+    ${hint("Click a roof section on the plan (or draw one with the Room tool) to set its shape, height, and ridge/hip points.")}
+    <p>${button("froofOff", "Remove roof mode", () => c.commit((f) => { delete f.roof; }), "", "Convert this floor back to a normal floor")}</p>`;
 }
 
 /** Shown when nothing is selected: the current floor. */
@@ -860,8 +860,6 @@ function roomRoofPanel(c: PanelCtx, i: number) {
   const f0 = c.st.f, r = f0.rooms[i];
   const cur = r.roof;
   const shape: RoofShape = cur?.shape ?? (r.kind === "terrace" ? "flat" : f0.roof?.shape ?? "hip");
-  const pitch = cur?.pitch ?? f0.roof?.pitch ?? (shape === "flat" ? 0 : shape === "shed" ? 18 : 32);
-  const ridge = cur?.ridge ?? f0.roof?.ridge ?? 0;
   const wallH = cur?.wallHeight ?? f0.roof?.wallHeight ?? 0;
   const ridgeH = cur?.ridgeHeight ?? f0.roof?.ridgeHeight ?? 180;
   const wrCount = cur?.ridgePts?.length ?? 0, weCount = cur?.ridgeEdges?.length ?? 0, whCount = cur?.hipPts?.length ?? 0;
@@ -871,47 +869,41 @@ function roomRoofPanel(c: PanelCtx, i: number) {
     if (next.shape === "flat") delete next.topPts;
     rm.roof = next;
   });
-  const hasLegacyTop = Array.isArray(cur?.topPts) && cur.topPts.length === r.pts.length;
   return section(c, "room:roof", "Roof section", html`
-    ${select("Shape", "wrs", shape, [...ROOF_SHAPES], (v) => setRoof({ shape: v as RoofShape }), WING_ROOF_SHAPES)}
-    ${shape === "flat" ? nothing : html`
+    ${select("Shape", "wrs", shape, [...ROOF_SHAPES], (v) => setRoof({ shape: v as RoofShape }), WING_ROOF_SHAPES, "Flat renders a flat slab; Hip, Gable, and Shed are pitched sections shaped by your ridge and hip points")}
+    ${shape === "flat" ? html`
+      <div class="grid2">
+        <div>${number(c, "roof thickness (cm)", "wrh", cur?.height ?? 14, (v) => setRoof({ height: Math.max(10, Math.min(400, Math.round(v))) }), "Slab height/thickness of this flat roof section, in cm (10–400)")}</div>
+        <div>${number(c, "wall under section (cm)", "wrw", wallH, (v) => setRoof({ wallHeight: Math.max(0, Math.min(250, Math.round(v))) }), "Vertical parapet/wall height under this flat section, in cm (0–250)")}</div>
+      </div>
+    ` : html`
       ${c.setRoofAddMode ? html`
         <div class="row">
-          <button class="btn" id="wroofAddRidge" aria-pressed=${String(c.roofAddMode === "ridge")} style=${c.roofAddMode === "ridge" ? "border-color:#e05252;color:#e05252;font-weight:600" : ""} @click=${() => c.setRoofAddMode!("ridge")}>+ Ridge (red)</button>
-          <button class="btn" id="wroofAddHip" aria-pressed=${String(c.roofAddMode === "hip")} style=${c.roofAddMode === "hip" ? "border-color:#f59e0b;color:#f59e0b;font-weight:600" : ""} @click=${() => c.setRoofAddMode!("hip")}>+ Hip (orange)</button>
+          <button class="btn" id="wroofAddRidge" title="Click inside this section to place red peak/ridge points (auto-links to nearest ridge)" aria-pressed=${String(c.roofAddMode === "ridge")} style=${c.roofAddMode === "ridge" ? "border-color:#e05252;color:#e05252;font-weight:600" : ""} @click=${() => c.setRoofAddMode!("ridge")}>+ Ridge (red)</button>
+          <button class="btn" id="wroofAddHip" title="Click along this section's border to place orange eave/hip corner points" aria-pressed=${String(c.roofAddMode === "hip")} style=${c.roofAddMode === "hip" ? "border-color:#f59e0b;color:#f59e0b;font-weight:600" : ""} @click=${() => c.setRoofAddMode!("hip")}>+ Hip (orange)</button>
         </div>
         <div class="row">
-          <button class="btn" id="wroofLinkRidge" aria-pressed=${String(c.roofAddMode === "link")} style=${c.roofAddMode === "link" ? "border-color:#e05252;color:#e05252;font-weight:600" : ""} @click=${() => c.setRoofAddMode!("link")}>Connect ridge</button>
-          ${button("wroofSeed", "Seed 4-sided hip", () => c.commit((f) => {
+          <button class="btn" id="wroofLinkRidge" title="Click two red ridge points to add or remove a ridge line between them" aria-pressed=${String(c.roofAddMode === "link")} style=${c.roofAddMode === "link" ? "border-color:#e05252;color:#e05252;font-weight:600" : ""} @click=${() => c.setRoofAddMode!("link")}>Connect ridge</button>
+          ${button("wroofSeed", "Auto 4-sided", () => c.commit((f) => {
             const rm = f.rooms[i];
             if (!rm || rm.pts.length < 3) return;
             const seed = seedDefaultRoofGraph(rm.pts);
             rm.roof = { shape, ...(rm.roof ?? {}), ...seed };
-          }))}
+          }), "", "Place 2 ridge points and 4 corner hip points for a standard 4-sided hip roof")}
           ${wrCount || whCount ? button("wroofClr", "Clear points", () => c.commit((f) => {
             const rm = f.rooms[i];
             if (rm?.roof) { delete rm.roof.ridgePts; delete rm.roof.ridgeEdges; delete rm.roof.hipPts; }
-          })) : nothing}
+          }), "warn", "Delete all red ridge and orange hip points in this section") : nothing}
         </div>
-        ${hint(`${wrCount} red ridge (${weCount} lines), ${whCount} orange hip points in this section.`)}
+        ${hint(`${wrCount} ridge pts (${weCount} lines) · ${whCount} hip pts`)}
       ` : nothing}
       <div class="grid2">
-        ${number(c, "roof height (cm)", "wrh", ridgeH, (v) => setRoof({ ridgeHeight: Math.max(20, Math.min(500, Math.round(v))) }))}
-        ${number(c, "wall under wing (cm)", "wrw", wallH, (v) => setRoof({ wallHeight: Math.max(0, Math.min(250, Math.round(v))) }))}
+        <div>${number(c, "roof height (cm)", "wrh", ridgeH, (v) => setRoof({ ridgeHeight: Math.max(20, Math.min(500, Math.round(v))) }), "Peak height above this section's base wall, in cm (20–500)")}</div>
+        <div>${number(c, "wall under section (cm)", "wrw", wallH, (v) => setRoof({ wallHeight: Math.max(0, Math.min(250, Math.round(v))) }), "Vertical knee/eave wall height under this roof section, in cm (0–250)")}</div>
       </div>
-      ${hasLegacyTop && !(wrCount || whCount) ? html`
-        ${number(c, "pitch (°)", "wrp", pitch, (v) => setRoof({ pitch: Math.max(0, Math.min(60, Math.round(v))) }))}
-        ${select("Ridge", "wrr", String(ridge), ["0", "90"], (v) => setRoof({ ridge: v === "90" ? 90 : 0, topPts: defaultRoofTop(r.pts, shape, v === "90" ? 90 : 0) }), { "0": "Along wing", "90": "Across wing" })}
-        <p>${button("wrrst", "Reset ridge", () => setRoof({ topPts: defaultRoofTop(r.pts, shape, ridge) }))}</p>
-      ` : nothing}
     `}
-    ${shape === "flat" ? html`
-      <div class="grid2">
-        ${number(c, "roof height (cm)", "wrh", cur?.height ?? 14, (v) => setRoof({ height: Math.max(10, Math.min(400, Math.round(v))) }))}
-        ${number(c, "wall under wing (cm)", "wrw", wallH, (v) => setRoof({ wallHeight: Math.max(0, Math.min(250, Math.round(v))) }))}
-      </div>
-    ` : nothing}
-    <div class="swatches">${WING_ROOF_COLORS.map(([lbl, hex]) => html`<button class="sw" style="background:${hex}" title="${lbl}" @click=${() => setRoof({ color: hex })}></button>`)}</div>
+    <label for="wrcol" title="Roof colour for this section">colour</label>
+    <div class="rotrow">${WING_ROOF_COLORS.map(([lbl, hex]) => html`<button class="btn" type="button" title=${`${lbl} (${hex})`} aria-pressed=${String(cur?.color === hex)} @click=${() => setRoof({ color: hex })}>${lbl}</button>`)}<input id="wrcol" type="color" title="Pick a custom colour for this roof section" .value=${live(cur?.color ?? f0.roof?.color ?? "#5a5d64")} @change=${(e: Event) => setRoof({ color: val(e) })}></div>
   `);
 }
 
