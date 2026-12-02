@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import demo from "../../demo/layout.json";
+import type { Layout } from "../../src/core/schema";
+import { FloorplanStudioEditor } from "../../src/editor/editor-app";
+import { applyRoofOverhang } from "../../src/editor/editor-actions";
+import { planOverlay } from "../../src/editor/editor-overlay";
+import { onDown } from "../../src/editor/editor-pointer";
+
+const L = demo as unknown as Layout;
+
+describe("S123: Studio contextmenu suppression, manual roof points, and underlying floor alignment", () => {
+  it("prevents native contextmenu across the editor shadowRoot except inside text inputs", () => {
+    const ed = new FloorplanStudioEditor();
+    document.body.appendChild(ed);
+    const canvasDiv = document.createElement("div");
+    ed.renderRoot.appendChild(canvasDiv);
+    const ev1 = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, composed: true });
+    canvasDiv.dispatchEvent(ev1);
+    expect(ev1.defaultPrevented).toBe(true);
+
+    const inp = document.createElement("input");
+    ed.renderRoot.appendChild(inp);
+    const ev2 = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, composed: true });
+    inp.dispatchEvent(ev2);
+    expect(ev2.defaultPrevented).toBe(false);
+    ed.remove();
+  });
+
+  it("clears draw/3D/moving/ruler when entering roofAddMode and renders points even with showCover=false", async () => {
+    const ed = new FloorplanStudioEditor();
+    document.body.appendChild(ed);
+    ed.st.setLayout(structuredClone(L));
+    ed.st.planLocked = false;
+    ed.st.addFloor("Roof");
+    ed.commit((f) => {
+      f.outline = [[0, 0], [600, 0], [600, 400], [0, 400]];
+      f.roof = { shape: "hip", pitch: 30, ridge: 0, overhang: 40, wallHeight: 0, ridgeHeight: 180, showCover: false, ridgePts: [], ridgeEdges: [], hipPts: [] };
+    });
+    await ed.updateComplete;
+
+    // Simulate active draw mode + full 3D before clicking + Ridge (red)
+    ed.open3d = true;
+    ed.traceMove = true;
+    ed.ctx().setRoofAddMode!("ridge");
+    expect(ed.open3d).toBe(false);
+    expect(ed.traceMove).toBe(false);
+    expect(ed.roofAddMode).toBe("ridge");
+
+    const svg = ed.svgEl!;
+    ed.toSvg = (ev) => [ev.clientX, ev.clientY];
+    onDown(ed, { button: 0, clientX: 200, clientY: 200, target: svg, altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, pointerId: 1, preventDefault: () => {} } as unknown as PointerEvent);
+    expect(ed.st.f.roof?.ridgePts?.length).toBe(1);
+
+    ed.ctx().setRoofAddMode!("hip");
+    onDown(ed, { button: 0, clientX: 100, clientY: 100, target: svg, altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, pointerId: 1, preventDefault: () => {} } as unknown as PointerEvent);
+    expect(ed.st.f.roof?.hipPts?.length).toBe(1);
+
+    const ov = planOverlay(ed, 1);
+    expect(ov).toContain("data-rrp=\"0\"");
+    expect(ov).toContain("data-rhp=\"0\"");
+    ed.remove();
+  });
+
+  it("aligns roof outline from floor below even when floor below is rotated and offset", () => {
+    const ed = new FloorplanStudioEditor();
+    document.body.appendChild(ed);
+    const lay = structuredClone(L);
+    lay.floors.ground.rotation = 7.5;
+    lay.floors.ground.offset = [120, -45];
+    ed.st.setLayout(lay);
+    ed.st.planLocked = false;
+    ed.st.addFloor("Roof");
+    ed.commit((f) => {
+      f.roof = { shape: "hip", pitch: 30, ridge: 0, overhang: 40, wallHeight: 0, ridgeHeight: 180, ridgePts: [], ridgeEdges: [], hipPts: [] };
+    });
+
+    applyRoofOverhang(ed, 40);
+    expect(ed.st.f.rotation).toBe(7.5);
+    expect(ed.st.f.offset).toEqual([120, -45]);
+    expect(ed.st.f.outline.length).toBe(lay.floors.ground.outline.length);
+    ed.remove();
+  });
+});

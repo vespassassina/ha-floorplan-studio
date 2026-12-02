@@ -1,5 +1,5 @@
 import { stopDraw } from "./editor-draw";
-import { type DeviceType, type Pt, type WallColourKey, offsetOutline, rotateAbout } from "../core";
+import { type DeviceType, floorPlace, offsetOutline, placePoint, type Pt, rotateAbout, type WallColourKey } from "../core";
 import { applyLinks, linkScopeFor, linkSuggestions } from "./bulk";
 import { roomMiddle, spawnInView, spawnPoint } from "./ops";
 import { floorDone } from "./editor-ha";
@@ -143,23 +143,36 @@ export function addRoofFloor(ed: FloorplanStudioEditor, overhang = 40) {
   floorDone(ed, `Added Roof floor (+${oh} cm overhang). Add red ridge points and orange hip points to shape it.`);
 }
 
-/** S107: re-derives the current roof floor's outline from the floor below with a custom outward overhang (cm). */
+/** S107 / S123: re-derives the current roof floor's outline from the floor below with a custom outward overhang (cm), preserving alignment (rotation & offset). */
 export function applyRoofOverhang(ed: FloorplanStudioEditor, overhang: number) {
   const oh = Math.max(0, Math.min(150, Math.round(overhang)));
   const keys = Object.keys(ed.st.layout.floors);
   const idx = keys.indexOf(ed.st.floor);
-  const below = idx > 0 ? ed.st.layout.floors[keys[idx - 1]] : null;
-  if (!below?.outline || below.outline.length < 3) {
+  const belowKey = idx > 0 ? keys[idx - 1] : null;
+  const below = belowKey ? ed.st.layout.floors[belowKey] : null;
+  if (!belowKey || !below?.outline || below.outline.length < 3) {
     ed.status = "No floor below with an outline to copy from.";
     ed.requestUpdate();
     return;
   }
+  const cur = ed.st.f;
+  const adoptPose = cur.outline.length === 0 && !cur.offset && !cur.rotation;
+  const basePts = adoptPose
+    ? below.outline
+    : (() => {
+        const place = floorPlace(ed.st.layout, belowKey, ed.st.floor);
+        return below.outline.map((p) => placePoint(place, p));
+      })();
   ed.commit((f) => {
-    f.outline = offsetOutline(below.outline, oh);
+    if (adoptPose) {
+      if (below.offset) f.offset = [below.offset[0], below.offset[1]];
+      if (typeof below.rotation === "number" && Number.isFinite(below.rotation) && below.rotation !== 0) f.rotation = below.rotation;
+    }
+    f.outline = offsetOutline(basePts, oh);
     f.owk = f.outline.map(() => "none");
     delete f.owc;
     if (f.roof) f.roof = { ...f.roof, overhang: oh };
   });
-  ed.status = `Applied +${oh} cm overhang from ${below.title || keys[idx - 1]}`;
+  ed.status = `Applied +${oh} cm overhang from ${below.title || belowKey}`;
   ed.requestUpdate();
 }

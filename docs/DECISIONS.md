@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-02: Studio contextmenu capture suppression, manual roof points, and underlying floor alignment (S123)
+
+1. Added a capture-phase `contextmenu` listener on `FloorplanStudioEditor.renderRoot` (`src/editor/editor-app.ts`) calling `e.preventDefault()` everywhere except `<input>` / `<textarea>` / `contenteditable`, preventing Windows/Chromium from opening the native menu on top of `.ctxmenu`.
+2. Updated `setRoofAddMode` (`src/editor/editor-app.ts`) to clear competing modes (`stopDraw`, `open3d = false`, `moving = false`, `ruler = null`, `closeAlign`), added `"drawing"` crosshair cursor class for `roofAddMode`, and rendered roof ridge/hip points in `planOverlay` (`src/editor/editor-overlay.ts`) even when `showCover === false`.
+3. Fixed `applyRoofOverhang` ("Use floor below", `src/editor/editor-actions.ts`) to preserve `below.rotation` and `below.offset` (or transform via `floorPlace` + `placePoint`) so the generated roof outline never misaligns by the floor below's rotation.
+
 ## 2026-12-01: Scene deduplication & colour palettes + Music Assistant room player card (S121)
 
 1. Deduplicated room scenes in `src/core/room-scenes.ts` by normalized display name (stripping leading room-name prefix, deduplicating both within `haScenesFor` and between custom and HA scenes), and added `sceneNameColors` palette fallback for Hue and standard HA scenes whose states omit `rgb_color`/`palette`, rendered with stronger 30% tinted button fills in `src/card/room-scenes-ui.ts`.
