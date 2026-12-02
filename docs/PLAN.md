@@ -5305,3 +5305,9 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 ## Sprint 125 — Resizable Studio mini 3D preview
 
 - [x] **S125.1** Added top-left drag-resize handle (`.mini3d-resize`, `fp-mini3d-size-v1` persisted in `localStorage`) and live Three.js viewport resize on `#pane3d.mini3d` (`src/editor/editor-app.ts`).
+
+---
+
+## Sprint 126 — Mini 3D resizable preview on all floors
+
+- [x] **S126.1** Enabled `showMini3d` across all floors in 2D mode (not just roof floors), persisted its toggle (`fp-mini3d-on-v1`), and added a **3D preview** button in the Studio **View** menu (`src/editor/editor-app.ts`, `toolbar.ts`).

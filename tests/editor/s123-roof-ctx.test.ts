@@ -124,4 +124,19 @@ describe("S123: Studio contextmenu suppression, manual roof points, and underlyi
     expect(ed.st.f.outline.length).toBe(lay.floors.ground.outline.length);
     ed.remove();
   });
+
+  it("S126: enables resizable mini 3D preview on all floors in 2D mode and persists toggle", () => {
+    const ed = new FloorplanStudioEditor();
+    document.body.appendChild(ed);
+    ed.st.setLayout(structuredClone(L));
+    expect(ed.st.f.roof).toBeUndefined();
+    expect(ed.open3d).toBe(false);
+    expect(ed.showMini3d).toBe(true);
+    ed.toggleMini3d(false);
+    expect(ed.showMini3d).toBe(false);
+    expect(localStorage.getItem("fp-mini3d-on-v1")).toBe("0");
+    ed.toggleMini3d(true);
+    expect(ed.showMini3d).toBe(true);
+    ed.remove();
+  });
 });
