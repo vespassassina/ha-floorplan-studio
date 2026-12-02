@@ -324,7 +324,8 @@ export function makeBuildScene(d: SceneDeps): (floor: Floor, opts?: SceneOpts) =
           const ridgePaint: Paint = { role: "roof", ...(col ? { color: darkHex(col) } : {}) };
           if (wh > 0) add("wall", `roof:${wing.id}:wall`, "external", { type: "prism", base: poly, z0: 0, z1: wh }, {}, { role: "wall-external" });
           if (wr?.shape === "flat") {
-            add("floor", `roof:${wing.id}:flat`, "roof", { type: "prism", base: poly, z0: wh, z1: wh + 14 }, {}, paint);
+            const fh = fin(wr?.height) ? Math.max(10, Math.min(400, wr.height)) : 14;
+            add("floor", `roof:${wing.id}:flat`, "roof", { type: "prism", base: poly, z0: wh, z1: wh + fh }, {}, paint);
             continue;
           }
           const wgl = wr ? resolvedRoofLines(wr as unknown as NonNullable<Floor["roof"]>) : { ridges: [], hips: [], ridgePts: [] };

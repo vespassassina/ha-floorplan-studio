@@ -151,6 +151,57 @@ describe("S123: Studio contextmenu suppression, manual roof points, and underlyi
     ed.remove();
   });
 
+  it("S129: per-section roof height (pitched ridgeHeight and flat height) reflects in 3D scene solids", () => {
+    const lay = structuredClone(L);
+    lay.floors = {
+      roof: {
+        title: "Roof",
+        outline: [],
+        roof: { shape: "hip", ridgeHeight: 180, wallHeight: 0, ridgePts: [], ridgeEdges: [], hipPts: [] },
+        rooms: [
+          {
+            id: "sec1",
+            name: "Pitched",
+            area: "pitched",
+            kind: "structure",
+            pts: [[0, 0], [400, 0], [400, 400], [0, 400]],
+            wk: ["none", "none", "none", "none"],
+            roof: {
+              shape: "hip",
+              ridgeHeight: 260,
+              wallHeight: 25,
+              ridgePts: [[120, 200], [280, 200]],
+              ridgeEdges: [[0, 1]],
+              hipPts: [[0, 0], [400, 0], [400, 400], [0, 400]],
+            },
+          },
+          {
+            id: "sec2",
+            name: "Flat",
+            area: "flat",
+            kind: "structure",
+            pts: [[400, 0], [700, 0], [700, 400], [400, 400]],
+            wk: ["none", "none", "none", "none"],
+            roof: { shape: "flat", height: 45, wallHeight: 30 },
+          },
+        ],
+        walls: [], stairs: [], doors: [], openings: [], extras: [], devices: [], furniture: [], unlinked: [],
+      },
+    };
+    const sc = buildScene(lay.floors.roof);
+    const pitchedFaces = sc.solids.filter((s) => s.id.startsWith("roof:wing:0:face:"));
+    expect(pitchedFaces.length).toBeGreaterThanOrEqual(4);
+    const maxZ = Math.max(...pitchedFaces.map((s) => (s.shape.type === "face" ? Math.max(...s.shape.pts.map((p) => p[2])) : 0)));
+    expect(maxZ).toBe(285); // wallHeight 25 + ridgeHeight 260
+
+    const flatSolid = sc.solids.find((s) => s.id === "roof:wing:1:flat");
+    expect(flatSolid?.shape.type).toBe("prism");
+    if (flatSolid?.shape.type === "prism") {
+      expect(flatSolid.shape.z0).toBe(30);
+      expect(flatSolid.shape.z1).toBe(75); // wallHeight 30 + height 45
+    }
+  });
+
   it("S126: enables resizable mini 3D preview on all floors in 2D mode and persists toggle", () => {
     const ed = new FloorplanStudioEditor();
     document.body.appendChild(ed);
