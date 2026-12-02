@@ -42,7 +42,7 @@ export function buildRoofFaces(
   flatPolys: Pt[][] = [],
   extraRidgePts: Pt[] = [],
 ): RoofFace3D[] {
-  if (outline.length < 3 || !ridges.length) return [];
+  if (outline.length < 3 || (!ridges.length && !hips.length)) return [];
   const verts: { x: number; y: number; z: number; ridge: boolean }[] = [];
 
   const addVert = (p: Pt, z: number, ridge: boolean): number => {

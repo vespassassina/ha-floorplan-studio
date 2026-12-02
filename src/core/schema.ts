@@ -60,6 +60,11 @@ export interface RoomRoof {
   wallHeight?: number;
   /** S101: editable top-edge/ridge coordinates, 1:1 parallel to `room.pts`. */
   topPts?: Pt[];
+  /** S124: per-section interactive ridge & hip graph (independent of other sections). */
+  ridgeHeight?: number;
+  ridgePts?: Pt[];
+  ridgeEdges?: [number, number][];
+  hipPts?: Pt[];
 }
 export function roomRoofProblem(v: unknown, nPts?: number): string | null {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return "must be an object";
@@ -70,9 +75,21 @@ export function roomRoofProblem(v: unknown, nPts?: number): string | null {
   if (rf.ridge !== undefined && rf.ridge !== 0 && rf.ridge !== 90) return "ridge must be 0 or 90";
   if (rf.color !== undefined && !(typeof rf.color === "string" && /^#[0-9a-fA-F]{6}$/.test(rf.color))) return "color must be #rrggbb";
   if (rf.wallHeight !== undefined && !(typeof rf.wallHeight === "number" && Number.isFinite(rf.wallHeight) && rf.wallHeight >= 0 && rf.wallHeight <= 250)) return "wallHeight must be 0..250";
+  if (rf.ridgeHeight !== undefined && !(typeof rf.ridgeHeight === "number" && Number.isFinite(rf.ridgeHeight) && rf.ridgeHeight >= 20 && rf.ridgeHeight <= 500)) return "ridgeHeight must be 20..500";
   if (rf.topPts !== undefined) {
     if (!Array.isArray(rf.topPts) || rf.topPts.length < 3 || (nPts !== undefined && rf.topPts.length !== nPts)) return "topPts must match room pts length";
     if (!rf.topPts.every((p) => Array.isArray(p) && p.length === 2 && typeof p[0] === "number" && Number.isFinite(p[0]) && typeof p[1] === "number" && Number.isFinite(p[1]))) return "topPts must contain finite [x, y] pairs";
+  }
+  if (rf.ridgePts !== undefined) {
+    if (!Array.isArray(rf.ridgePts) || rf.ridgePts.length > 100 || !rf.ridgePts.every(isPt)) return "ridgePts must be at most 100 [x, y] points";
+  }
+  if (rf.ridgeEdges !== undefined) {
+    const n = Array.isArray(rf.ridgePts) ? rf.ridgePts.length : 0;
+    if (!Array.isArray(rf.ridgeEdges) || rf.ridgeEdges.length > 150 || !rf.ridgeEdges.every((e) => Array.isArray(e) && e.length === 2 && Number.isInteger(e[0]) && Number.isInteger(e[1]) && e[0] >= 0 && e[0] < n && e[1] >= 0 && e[1] < n && e[0] !== e[1]))
+      return "ridgeEdges must be [i, j] index pairs into ridgePts";
+  }
+  if (rf.hipPts !== undefined) {
+    if (!Array.isArray(rf.hipPts) || rf.hipPts.length > 200 || !rf.hipPts.every(isPt)) return "hipPts must be at most 200 [x, y] points";
   }
   return null;
 }

@@ -306,23 +306,58 @@ export function makeBuildScene(d: SceneDeps): (floor: Floor, opts?: SceneOpts) =
       const wallH = fin(rf.wallHeight) ? Math.max(0, Math.min(250, rf.wallHeight)) : 0;
       const ridgeH = fin(rf.ridgeHeight) ? Math.max(20, Math.min(500, rf.ridgeHeight)) : 180;
       const baseCol = typeof rf.color === "string" ? rf.color : undefined;
+      const roofWings: { id: string; poly: Pt[]; wingRoof?: Floor["rooms"][number]["roof"] }[] = [];
+      rooms.forEach((r, i) => {
+        const p = rings[i];
+        if (!p || !isObj(r)) return;
+        if (r.roof || r.kind === "room" || r.kind === "structure") roofWings.push({ id: `wing:${i}`, poly: p, wingRoof: r.roof });
+      });
+      if (roofWings.length > 0) {
+        for (const wing of roofWings) {
+          const poly = wing.poly, wr = wing.wingRoof;
+          const wh = fin(wr?.wallHeight) ? Math.max(0, Math.min(250, wr!.wallHeight!)) : wallH;
+          const rh = fin(wr?.ridgeHeight) ? Math.max(20, Math.min(500, wr!.ridgeHeight!)) : fin(wr?.height) ? Math.max(20, Math.min(500, wr!.height!)) : ridgeH;
+          const col = typeof wr?.color === "string" ? wr.color : baseCol;
+          const paint: Paint = { role: "roof", ...(col ? { color: col } : {}) };
+          const ridgePaint: Paint = { role: "roof", ...(col ? { color: darkHex(col) } : {}) };
+          if (wh > 0) add("wall", `roof:${wing.id}:wall`, "external", { type: "prism", base: poly, z0: 0, z1: wh }, {}, { role: "wall-external" });
+          if (wr?.shape === "flat") {
+            add("floor", `roof:${wing.id}:flat`, "roof", { type: "prism", base: poly, z0: wh, z1: wh + 14 }, {}, paint);
+            continue;
+          }
+          const wgl = wr ? resolvedRoofLines(wr as unknown as NonNullable<Floor["roof"]>) : { ridges: [], hips: [], ridgePts: [] };
+          if (wgl.ridges.length > 0 || wgl.hips.length > 0) {
+            const faces = buildRoofFaces(poly, wgl.ridges, wgl.hips, wh, rh, [], wgl.ridgePts);
+            faces.forEach((fc, fi) => {
+              const zs = fc.pts.map((q) => q[2]);
+              add("floor", `roof:${wing.id}:face:${fi}`, "roof", { type: "face", pts: fc.pts, base: fc.pts.map((q) => [q[0], q[1]] as Pt), z0: Math.min(...zs), z1: Math.max(...zs) }, {}, paint);
+            });
+            wgl.ridges.forEach((rg, ri) => {
+              const l = Math.hypot(rg.b[0] - rg.a[0], rg.b[1] - rg.a[1]);
+              const h = fin(rg.h) ? Math.max(20, Math.min(500, rg.h)) : rh;
+              if (l > 4) add("floor", `roof:${wing.id}:spine:${ri}`, "roof", { type: "prism", base: slab(rg.a, rg.b, 0, l, 8), z0: wh + h - 2, z1: wh + h + 6 }, {}, ridgePaint);
+            });
+          } else {
+            const g = wingRoofGeometry(poly, wr, rf);
+            if (g.shape === "flat") {
+              add("floor", `roof:${wing.id}:flat`, "roof", { type: "prism", base: poly, z0: g.wallH, z1: g.wallH + g.peak }, {}, paint);
+            } else {
+              add("floor", `roof:${wing.id}:${g.shape}`, "roof", { type: "loft", base: poly, top: g.topPts, z0: g.wallH, z1: g.wallH + g.peak }, {}, paint);
+              g.ridges.forEach(([a, b], ri) => {
+                const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+                if (l > 4) add("floor", `roof:${wing.id}:ridge:${ri}`, "roof", { type: "prism", base: slab(a, b, 0, l, 8), z0: g.wallH + g.peak - 2, z1: g.wallH + g.peak + 6 }, {}, ridgePaint);
+              });
+            }
+          }
+        }
+        return;
+      }
       const gl = resolvedRoofLines(rf);
       if ((gl.ridges.length > 0 || gl.hips.length > 0) && out) {
         const paint: Paint = { role: "roof", ...(baseCol ? { color: baseCol } : {}) };
         const ridgePaint: Paint = { role: "roof", ...(baseCol ? { color: darkHex(baseCol) } : {}) };
         if (wallH > 0) add("wall", "roof:main:wall", "external", { type: "prism", base: out, z0: 0, z1: wallH }, {}, { role: "wall-external" });
-        const flatPolys: Pt[][] = [];
-        rooms.forEach((r, i) => {
-          const p = rings[i];
-          if (!p || !isObj(r)) return;
-          if (r.kind === "terrace" || r.roof?.shape === "flat") {
-            flatPolys.push(p);
-            const fh = fin(r.roof?.wallHeight) ? Math.max(0, Math.min(250, r.roof!.wallHeight!)) : wallH;
-            const fc = typeof r.roof?.color === "string" ? r.roof.color : baseCol;
-            add("floor", `roof:flat:${i}`, "roof", { type: "prism", base: p, z0: fh, z1: fh + 14 }, {}, { role: "roof", ...(fc ? { color: fc } : {}) });
-          }
-        });
-        const faces = buildRoofFaces(out, gl.ridges, gl.hips, wallH, ridgeH, flatPolys, gl.ridgePts);
+        const faces = buildRoofFaces(out, gl.ridges, gl.hips, wallH, ridgeH, [], gl.ridgePts);
         faces.forEach((fc, fi) => {
           const zs = fc.pts.map((q) => q[2]);
           add("floor", `roof:face:${fi}`, "roof", { type: "face", pts: fc.pts, base: fc.pts.map((q) => [q[0], q[1]] as Pt), z0: Math.min(...zs), z1: Math.max(...zs) }, {}, paint);
@@ -334,27 +369,18 @@ export function makeBuildScene(d: SceneDeps): (floor: Floor, opts?: SceneOpts) =
         });
         return;
       }
-      const roofWings: { id: string; poly: Pt[]; wingRoof?: Floor["rooms"][number]["roof"] }[] = [];
-      rooms.forEach((r, i) => {
-        const p = rings[i];
-        if (!p || !isObj(r)) return;
-        if (r.roof || r.kind === "room" || r.kind === "structure") roofWings.push({ id: `wing:${i}`, poly: p, wingRoof: r.roof });
-      });
-      if (!roofWings.length && out && rf.ridgePts === undefined) roofWings.push({ id: "main", poly: out });
-      for (const wing of roofWings) {
-        const poly = wing.poly;
-        const g = wingRoofGeometry(poly, wing.wingRoof, rf);
-        const col = typeof wing.wingRoof?.color === "string" ? wing.wingRoof.color : baseCol;
-        const paint: Paint = { role: "roof", ...(col ? { color: col } : {}) };
-        const ridgePaint: Paint = { role: "roof", ...(col ? { color: darkHex(col) } : {}) };
-        if (g.wallH > 0) add("wall", `roof:${wing.id}:wall`, "external", { type: "prism", base: poly, z0: 0, z1: g.wallH }, {}, { role: "wall-external" });
+      if (out && rf.ridgePts === undefined) {
+        const g = wingRoofGeometry(out, undefined, rf);
+        const paint: Paint = { role: "roof", ...(baseCol ? { color: baseCol } : {}) };
+        const ridgePaint: Paint = { role: "roof", ...(baseCol ? { color: darkHex(baseCol) } : {}) };
+        if (g.wallH > 0) add("wall", "roof:main:wall", "external", { type: "prism", base: out, z0: 0, z1: g.wallH }, {}, { role: "wall-external" });
         if (g.shape === "flat") {
-          add("floor", `roof:${wing.id}:flat`, "roof", { type: "prism", base: poly, z0: g.wallH, z1: g.wallH + g.peak }, {}, paint);
+          add("floor", "roof:main:flat", "roof", { type: "prism", base: out, z0: g.wallH, z1: g.wallH + g.peak }, {}, paint);
         } else {
-          add("floor", `roof:${wing.id}:${g.shape}`, "roof", { type: "loft", base: poly, top: g.topPts, z0: g.wallH, z1: g.wallH + g.peak }, {}, paint);
+          add("floor", "roof:main:" + g.shape, "roof", { type: "loft", base: out, top: g.topPts, z0: g.wallH, z1: g.wallH + g.peak }, {}, paint);
           g.ridges.forEach(([a, b], ri) => {
             const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-            if (l > 4) add("floor", `roof:${wing.id}:ridge:${ri}`, "roof", { type: "prism", base: slab(a, b, 0, l, 8), z0: g.wallH + g.peak - 2, z1: g.wallH + g.peak + 6 }, {}, ridgePaint);
+            if (l > 4) add("floor", `roof:main:ridge:${ri}`, "roof", { type: "prism", base: slab(a, b, 0, l, 8), z0: g.wallH + g.peak - 2, z1: g.wallH + g.peak + 6 }, {}, ridgePaint);
           });
         }
       }

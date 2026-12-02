@@ -11,8 +11,8 @@ export type Hit =
   | { k: "fscale"; i: number; corner: Corner }
   | { k: "lamph"; i: number; mode: "strip" | "ceiling" | "flood" }
   | { k: "roofh"; i: number; hi: number }
-  | { k: "rrp"; i: number }
-  | { k: "rhp"; i: number }
+  | { k: "rrp"; ri: number; i: number }
+  | { k: "rhp"; ri: number; i: number }
   | { k: "door" | "opening" | "dev" | "furn" | "unl" | "wall" | "room" | "stairs" | "extra"; i: number }
   | { k: "edge"; poly: string; i: number }
   | { k: "wedge"; i: number; e: number } // B54.3: edge e of worktop i
@@ -35,8 +35,8 @@ export type Drag =
   | { type: "fscale"; base: Floor; i: number; corner: Corner; moved: boolean }
   | { type: "lamph"; base: Floor; i: number; mode: "strip" | "ceiling" | "flood"; moved: boolean }
   | { type: "roofh"; base: Floor; i: number; indices: number[]; moved: boolean }
-  | { type: "rrp"; base: Floor; i: number; moved: boolean }
-  | { type: "rhp"; base: Floor; i: number; moved: boolean }
+  | { type: "rrp"; base: Floor; ri: number; i: number; moved: boolean }
+  | { type: "rhp"; base: Floor; ri: number; i: number; moved: boolean }
   | { type: "room"; base: Floor; list: "rooms" | "stairs"; i: number; start: Pt; moved: boolean; alt?: boolean }
   /** S40.2: Move is on and the plan was pressed: the trace image follows the pointer. `from`: its place at the press; `before`: the layout as the first real move found it. */
   | { type: "trace"; start: Pt; from: Pt; moved: boolean; before: Layout | null };

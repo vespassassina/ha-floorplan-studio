@@ -478,7 +478,7 @@ function roofFloorPanel(c: PanelCtx) {
           if (f.roof) { delete f.roof.ridges; delete f.roof.hips; f.roof.ridgePts = []; f.roof.ridgeEdges = []; f.roof.hipPts = []; }
         })) : nothing}
       </div>
-      ${hint(`${rCount} red ridge (${eCount} lines), ${hCount} orange hip points. Drag dots to move, Shift+click 2 red dots to link/unlink, right-click dot to delete.`)}
+      ${hint(`${rCount} red ridge (${eCount} lines), ${hCount} orange hip points. Click inside any roof section (room) to add points to that section independently, or select a section on the plan.`)}
     ` : nothing}
     <label for="froofShape">default wing shape</label><select id="froofShape" .value=${live(rf.shape)} @change=${(e: Event) => set({ shape: val(e) as RoofShape })}>
       ${ROOF_SHAPES.map((s) => html`<option value=${s} ?selected=${s === rf.shape}>${s[0].toUpperCase() + s.slice(1)}</option>`)}
@@ -898,30 +898,48 @@ function roomRoofPanel(c: PanelCtx, i: number) {
   const pitch = cur?.pitch ?? f0.roof?.pitch ?? (shape === "flat" ? 0 : shape === "shed" ? 18 : 32);
   const ridge = cur?.ridge ?? f0.roof?.ridge ?? 0;
   const wallH = cur?.wallHeight ?? f0.roof?.wallHeight ?? 0;
+  const ridgeH = cur?.ridgeHeight ?? f0.roof?.ridgeHeight ?? 180;
+  const wrCount = cur?.ridgePts?.length ?? 0, weCount = cur?.ridgeEdges?.length ?? 0, whCount = cur?.hipPts?.length ?? 0;
   const setRoof = (patch: Partial<NonNullable<Room["roof"]>>, regenTop = false) => c.commit((f) => {
     const rm = f.rooms[i];
     const next = { shape, ...(rm.roof ?? {}), ...patch };
     if (next.shape === "flat") delete next.topPts;
-    else if (regenTop || !Array.isArray(next.topPts) || next.topPts.length !== rm.pts.length) {
+    else if (regenTop || (!next.ridgePts?.length && !next.hipPts?.length && (!Array.isArray(next.topPts) || next.topPts.length !== rm.pts.length))) {
       next.topPts = defaultRoofTop(rm.pts, next.shape, next.ridge);
     }
     rm.roof = next;
   });
-  return section(c, "room:roof", "Roof wing", html`
+  return section(c, "room:roof", "Roof section", html`
     ${select("Shape", "wrs", shape, [...ROOF_SHAPES], (v) => setRoof({ shape: v as RoofShape }, true), WING_ROOF_SHAPES)}
     ${shape === "flat" ? nothing : html`
-      ${hint("Drag the orange ridge handles on the plan to reshape this wing's top edges.")}
+      ${c.setRoofAddMode ? html`
+        <div class="row">
+          <button class="btn" id="wroofAddRidge" aria-pressed=${String(c.roofAddMode === "ridge")} style=${c.roofAddMode === "ridge" ? "border-color:#e05252;color:#e05252;font-weight:600" : ""} @click=${() => c.setRoofAddMode!("ridge")}>+ Ridge (red)</button>
+          <button class="btn" id="wroofAddHip" aria-pressed=${String(c.roofAddMode === "hip")} style=${c.roofAddMode === "hip" ? "border-color:#f59e0b;color:#f59e0b;font-weight:600" : ""} @click=${() => c.setRoofAddMode!("hip")}>+ Hip (orange)</button>
+        </div>
+        <div class="row">
+          <button class="btn" id="wroofLinkRidge" aria-pressed=${String(c.roofAddMode === "link")} style=${c.roofAddMode === "link" ? "border-color:#e05252;color:#e05252;font-weight:600" : ""} @click=${() => c.setRoofAddMode!("link")}>Connect ridge</button>
+          ${button("wroofSeed", "Seed 4-sided hip", () => c.commit((f) => {
+            const rm = f.rooms[i];
+            if (!rm || rm.pts.length < 3) return;
+            const seed = seedDefaultRoofGraph(rm.pts);
+            rm.roof = { shape, ...(rm.roof ?? {}), ...seed };
+          }))}
+          ${wrCount || whCount ? button("wroofClr", "Clear points", () => c.commit((f) => {
+            const rm = f.rooms[i];
+            if (rm?.roof) { delete rm.roof.ridgePts; delete rm.roof.ridgeEdges; delete rm.roof.hipPts; }
+          })) : nothing}
+        </div>
+        ${hint(`${wrCount} red ridge (${weCount} lines), ${whCount} orange hip points in this section.`)}
+      ` : nothing}
       <div class="grid2">
+        ${number(c, "spine height (cm)", "wrh", ridgeH, (v) => setRoof({ ridgeHeight: Math.max(20, Math.min(500, Math.round(v))) }))}
         ${number(c, "pitch (°)", "wrp", pitch, (v) => setRoof({ pitch: Math.max(0, Math.min(60, Math.round(v))) }))}
-        ${number(c, "height (cm)", "wrh", cur?.height ?? "", (v) => c.commit((f) => {
-          const rm = f.rooms[i];
-          const next = { shape, ...(rm.roof ?? {}) };
-          if (v >= 10) next.height = Math.min(400, Math.round(v)); else delete next.height;
-          rm.roof = next;
-        }))}
       </div>
-      ${select("Ridge", "wrr", String(ridge), ["0", "90"], (v) => setRoof({ ridge: v === "90" ? 90 : 0 }, true), { "0": "Along wing", "90": "Across wing" })}
-      <p>${button("wrrst", "Reset ridge", () => setRoof({}, true))}</p>
+      ${!(wrCount || whCount) ? html`
+        ${select("Ridge", "wrr", String(ridge), ["0", "90"], (v) => setRoof({ ridge: v === "90" ? 90 : 0 }, true), { "0": "Along wing", "90": "Across wing" })}
+        <p>${button("wrrst", "Reset ridge", () => setRoof({}, true))}</p>
+      ` : nothing}
     `}
     ${number(c, "wall under wing (cm)", "wrw", wallH, (v) => setRoof({ wallHeight: Math.max(0, Math.min(250, Math.round(v))) }))}
     <div class="swatches">${WING_ROOF_COLORS.map(([lbl, hex]) => html`<button class="sw" style="background:${hex}" title="${lbl}" @click=${() => setRoof({ color: hex })}></button>`)}</div>

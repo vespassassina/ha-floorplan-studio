@@ -111,7 +111,7 @@ export class FloorplanStudioEditor extends LitElement {
   declare open3d: boolean;
   declare roofPreview: boolean;
   declare roofAddMode: "ridge" | "hip" | "link" | null;
-  declare roofLinkFrom: number | null;
+  declare roofLinkFrom: { ri: number; i: number } | null;
   get showMini3d(): boolean { return !this.open3d && !!this.st.f.roof && this.roofPreview; }
   get any3d(): boolean { return this.open3d || this.showMini3d; }
   studio3d = new Studio3D(this);

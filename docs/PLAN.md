@@ -5293,3 +5293,9 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 
 - [x] **S122.1** Reorganized top header pill (`All floors` top-right beside `↺`/`▾`, Search on line 1, off buttons + `Legend` on line 2).
 - [x] **S123.1** Added capture-phase `contextmenu` suppression on `FloorplanStudioEditor.renderRoot`, cleared competing modes and `showCover` guard for manual roof ridge/hip point placement, and preserved floor-below `rotation`/`offset` in `applyRoofOverhang` (`editor-app.ts`, `editor-overlay.ts`, `editor-actions.ts`).
+
+---
+
+## Sprint 124 — Per-section independent roof ridge & hip graphs
+
+- [x] **S124.1** Moved interactive ridge/hip graphs to per-section `RoomRoof` (`src/core/schema.ts`, `roof-graph.ts`, `scene-build.ts`) with section-targeted placement, dragging, linking, deletion, and UI controls (`editor-overlay.ts`, `editor-pointer.ts`, `panels.ts`).
