@@ -650,7 +650,8 @@ export class FloorplanStudioEditor extends LitElement {
   };
 
   onEditorContextMenu = (e: Event) => {
-    const t = e.target as HTMLElement | null;
+    const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+    const t = (path[0] ?? e.target) as HTMLElement | null;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
     e.preventDefault();
   };
@@ -662,6 +663,8 @@ export class FloorplanStudioEditor extends LitElement {
     this.dispatchEvent(new CustomEvent("floorplan-studio-actions-ready", { detail: { registry: reg }, bubbles: true, composed: true }));
     this.renderRoot.addEventListener("error", this.onThumbError, true);
     this.renderRoot.addEventListener("contextmenu", this.onEditorContextMenu, true);
+    this.addEventListener("contextmenu", this.onEditorContextMenu, true);
+    window.addEventListener("contextmenu", this.onEditorContextMenu, true);
     // Keys are heard on the element only, so Delete or Ctrl+Z elsewhere in a page does nothing here.
     if (!this.hasAttribute("tabindex")) this.tabIndex = 0;
     this.addEventListener("keydown", this.onKey);
@@ -685,6 +688,8 @@ export class FloorplanStudioEditor extends LitElement {
     this.thumbs.want(false);
     this.renderRoot.removeEventListener("error", this.onThumbError, true);
     this.renderRoot.removeEventListener("contextmenu", this.onEditorContextMenu, true);
+    this.removeEventListener("contextmenu", this.onEditorContextMenu, true);
+    window.removeEventListener("contextmenu", this.onEditorContextMenu, true);
     this.removeEventListener("keydown", this.onKey);
     this.removeEventListener("keyup", this.onKeyUp);
     window.removeEventListener("blur", this.onBlur);
