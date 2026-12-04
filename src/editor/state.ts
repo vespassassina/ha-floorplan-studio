@@ -69,6 +69,12 @@ function readGhost(): boolean {
   try { return localStorage.getItem(GHOST_KEY) === "true"; } catch { return false; }
 }
 
+/** S132: localStorage key for View, Floor above. A viewer preference, not part of the layout, never an undo step. */
+export const GHOST_ABOVE_KEY = "floorplan-studio:ghost-floor-above";
+function readGhostAbove(): boolean {
+  try { return localStorage.getItem(GHOST_ABOVE_KEY) === "true"; } catch { return false; }
+}
+
 /** localStorage key for the Help panel's open/closed state (S5.5). A viewer preference, not part of the layout, never an undo step. */
 export const HELP_KEY = "floorplan-studio:help";
 /** The stored choice, or closed when there is none or storage is blocked. */
@@ -239,6 +245,8 @@ export class EditorState {
   detail: DetailMode = readDetail();
   /** S27.11: whether the floor below is drawn as a ghost under the plan (View, Floor below). Kept in localStorage, not in the layout, never an undo step. */
   ghostFloor: boolean = readGhost();
+  /** S132: whether the floor above is drawn as a ghost under the plan (View, Floor above). Kept in localStorage, not in the layout, never an undo step. */
+  ghostFloorAbove: boolean = readGhostAbove();
   /** S5.5: whether the Help panel is open. Kept in localStorage, not in the layout, never an undo step. */
   helpOpen: boolean = readHelp();
   /** S7.6: whether the plan is drawn as at night. Kept in localStorage, not in the layout, never an undo step. */
@@ -1549,6 +1557,11 @@ export class EditorState {
   setGhostFloor(v: boolean) {
     this.ghostFloor = v === true;
     try { localStorage.setItem(GHOST_KEY, String(this.ghostFloor)); } catch { /* private mode: the choice lasts until reload */ }
+  }
+  /** View, Floor above (S132). A viewer preference: no undo step, never written to the layout. */
+  setGhostFloorAbove(v: boolean) {
+    this.ghostFloorAbove = v === true;
+    try { localStorage.setItem(GHOST_ABOVE_KEY, String(this.ghostFloorAbove)); } catch { /* private mode: the choice lasts until reload */ }
   }
   /** Opens or closes the Help panel (S5.5). A viewer preference: no undo step, never written to the layout. */
   setHelp(v: boolean) {

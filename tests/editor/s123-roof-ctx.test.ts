@@ -216,4 +216,28 @@ describe("S123: Studio contextmenu suppression, manual roof points, and underlyi
     expect(ed.showMini3d).toBe(true);
     ed.remove();
   });
+
+  it("S132: View > Floor above shows faint outline of the floor above without align mode", async () => {
+    const ed = new FloorplanStudioEditor();
+    document.body.appendChild(ed);
+    const lay = structuredClone(L);
+    ed.st.setLayout(lay);
+    ed.st.setFloor("ground");
+    await ed.updateComplete;
+
+    const btn = ed.renderRoot.querySelector<HTMLButtonElement>("#ghostFloorAbove");
+    expect(btn).not.toBeNull();
+    expect(btn?.disabled).toBe(false);
+    expect(ed.st.ghostFloorAbove).toBe(false);
+
+    btn?.click();
+    await ed.updateComplete;
+    expect(ed.st.ghostFloorAbove).toBe(true);
+    expect(localStorage.getItem("floorplan-studio:ghost-floor-above")).toBe("true");
+    const svgHtml = ed.svgEl?.innerHTML ?? "";
+    expect(svgHtml).toContain('class="ghost"');
+
+    ed.st.setGhostFloorAbove(false);
+    ed.remove();
+  });
 });
