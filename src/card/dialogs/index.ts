@@ -76,6 +76,7 @@ export interface DialogDeps {
   resetView: (c: FloorplanStudioCard) => void;
   toggleView: (c: FloorplanStudioCard) => void;
   toggleLabels: (c: FloorplanStudioCard) => void;
+  toggleDeviceIcons: (c: FloorplanStudioCard) => void;
 }
 
 function chooserEntityName(card: FloorplanStudioCard, entityId: string): string {
@@ -264,6 +265,7 @@ function renderCtxMenu(d: DialogDeps, c: FloorplanStudioCard): unknown {
     rows.push(html`<button type="button" data-ctx="fit" @click=${act(() => d.resetView(c))}>${t("Fit")}</button>`);
     rows.push(html`<button type="button" data-ctx="view" @click=${act(() => d.toggleView(c))}>${c._shows3d() ? "2D" : "3D"}</button>`);
     rows.push(html`<button type="button" data-ctx="labels" @click=${act(() => d.toggleLabels(c))}>${t("Labels")}</button>`);
+    rows.push(html`<button type="button" data-ctx="devicons" @click=${act(() => d.toggleDeviceIcons(c))}>${t("Device icons")}</button>`);
   }
   if (!rows.length) return null;
   return html`

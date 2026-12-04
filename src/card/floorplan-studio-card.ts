@@ -409,6 +409,7 @@ export class FloorplanStudioCard extends LitElement {
   _pickedTheme: Theme | null = null;
   _pickedLabels: boolean | null = null;
   _pickedNames: boolean | null = null;
+  _pickedDeviceIcons: boolean | null = null;
   _pickedRot: number | null = null;
   /** S33.8: the id of the saved view the viewer last picked from the Views section; it is the checked item until the viewer
    * does anything that is not that view (another floor, Reset view, a new config). View state like `_pickedRot`: never reset by `hass`. */
@@ -1213,6 +1214,10 @@ export class FloorplanStudioCard extends LitElement {
   _labels(): boolean {
     return this._pickedLabels ?? this._config.labels !== false;
   }
+  /** S133: whether floating 2D/3D device icons show (when false, only 3D/2D device meshes and effects show). */
+  _deviceIcons(): boolean {
+    return this._pickedDeviceIcons ?? true;
+  }
 
   /** Whether every device's name shows: the toggle's pick, else `config.names` (only a real `true` shows them). */
   _names(): boolean {
@@ -1834,6 +1839,7 @@ export class FloorplanStudioCard extends LitElement {
       walls: this._walls(),
       labels: this._labels(),
       showNames: this._names(),
+      hideDeviceIcons: !this._deviceIcons(),
       around: floorsAroundKey(this._layout!, this._floorKey()!),
       selectedRoom: this._picked() ?? undefined,
       hiddenLayers: this._hiddenLayers,
@@ -1850,7 +1856,7 @@ export class FloorplanStudioCard extends LitElement {
     });
     // The zoom buttons come after the plan's <svg> in the DOM (they are positioned, so order is not placement):
     // their own icon is an <svg> too, and `querySelector("svg")` must keep finding the plan first.
-    const stage = live3d ? html`<div class="fp-3d" @contextmenu=${this._onCardCtx} style="aspect-ratio:${fit.w} / ${fit.h}${[...deviceColourVars(this._layout!.colors), ...wallColourVars(this._layout!.wallColors)].map((v) => `;${v}`).join("")}"></div>` : html`<svg class=${svgClass} viewBox="${box.x} ${box.y} ${box.w} ${box.h}" tabindex="0" role="group" aria-label=${t("Floor plan, {floor}", { floor: floorTitle(this, this._floorKey() ?? "") })} @focus=${this._onStageFocus} @blur=${this._onStageBlur} @pointerdown=${this._dropFocus} @contextmenu=${this._onCardCtx} ${planPatch(body)}></svg>`;
+    const stage = live3d ? html`<div class="fp-3d" @contextmenu=${this._onCardCtx} style="aspect-ratio:${fit.w} / ${fit.h}${[...deviceColourVars(this._layout!.colors), ...wallColourVars(this._layout!.wallColors)].map((v) => `;${v}`).join("")}"></div>` : html`<svg class=${svgClass} ?data-hide-dev-icons=${!this._deviceIcons()} viewBox="${box.x} ${box.y} ${box.w} ${box.h}" tabindex="0" role="group" aria-label=${t("Floor plan, {floor}", { floor: floorTitle(this, this._floorKey() ?? "") })} @focus=${this._onStageFocus} @blur=${this._onStageBlur} @pointerdown=${this._dropFocus} @contextmenu=${this._onCardCtx} ${planPatch(body)}></svg>`;
     const note = this._fallback3d && this._viewPick() === "3d" ? html`<p class="fp-3d-note">${t(this._fallback3d)}</p>` : null;
     measureFrame(this);
     const stack3d = live3d ? (this._kiosk() ? null : html`<div class="fp-stack"><button type="button" class="fp-3d-tilt" aria-label=${t("Tilt up")} title=${t("Tilt up")} @click=${() => this._view3d?.tiltBy(-0.15)}>▲</button><button type="button" class="fp-3d-tilt" aria-label=${t("Tilt down")} title=${t("Tilt down")} @click=${() => this._view3d?.tiltBy(0.15)}>▼</button><button type="button" aria-label=${t("Reset camera")} title=${t("Reset camera")} @click=${() => { this._forgetCamera(); saveViewNow(this); this.requestUpdate(); }}>${this._icon(UI_ICONS.reset)}</button></div>`) : undefined;
@@ -1910,7 +1916,7 @@ export class FloorplanStudioCard extends LitElement {
   /** Whether anything about the view differs from what the config alone would show: a pick, a zoom, a turn. */
   _modified(): boolean {
     return this._turn !== null || this._view !== null || this._pendingView !== null || this._camMoved
-      || [this._pickedView, this._pickedTilt, this._pickedWalls, this._pickedTheme, this._pickedLabels, this._pickedNames, this._pickedRot, this._pickedDetail, this._pickedGhost, this._pickedBelow, this._pickedHeat, this._pickedCam].some((v) => v !== null);
+      || [this._pickedView, this._pickedTilt, this._pickedWalls, this._pickedTheme, this._pickedLabels, this._pickedNames, this._pickedDeviceIcons, this._pickedRot, this._pickedDetail, this._pickedGhost, this._pickedBelow, this._pickedHeat, this._pickedCam].some((v) => v !== null);
   }
 
   /** The 3D camera goes back to its first view and the shown floor forgets it (Reset view, Reset camera). The floor's

@@ -83,6 +83,7 @@ export function menuSections(c: FloorplanStudioCard): MenuSection[] {
     out.push({ items: [
       { kind: "check", label: t("Labels"), value: "labels", checked: c._labels() },
       { kind: "check", label: t("Device names"), value: "names", checked: c._names() },
+      { kind: "check", label: t("Device icons"), value: "devicons", checked: c._deviceIcons() },
     ] });
   }
   const saved = savedViews(c);
@@ -208,6 +209,7 @@ export function onMenuPick(c: FloorplanStudioCard, ev: Event): void {
     case "theme": if (isTheme(arg)) { c._pickedTheme = arg; done(); } break;
     case "labels": c._pickedLabels = !c._labels(); done(); break;
     case "names": c._pickedNames = !c._names(); done(); break;
+    case "devicons": c._pickedDeviceIcons = !c._deviceIcons(); done(); break;
     case "detail": if ((DETAIL_MODES as readonly string[]).includes(arg)) { c._pickedDetail = arg as DetailMode; done(); } break;
     case "heat": if ((HEAT_KINDS as readonly string[]).includes(arg)) { c._pickedHeat = arg as HeatKind; done(); } break;
     case "cam": if (arg === "on" || arg === "off") { c._pickedCam = { ...c._pickedCam, on: arg === "on" }; done(); } break;

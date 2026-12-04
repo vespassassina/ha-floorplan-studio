@@ -259,7 +259,7 @@ describe("scene: floor slab and rooms", () => {
   });
 
   /** What a room kind becomes. Written out on purpose: a new RoomKind fails until someone decides (finding 17). */
-  const ROOM_DECISION: Record<RoomKind, "fill" | "none" | "named"> = { room: "fill", garden: "fill", pavement: "fill", terrace: "fill", water: "fill", fill: "named", structure: "none", zone: "none" };
+  const ROOM_DECISION: Record<RoomKind, "fill" | "none" | "named"> = { room: "fill", garden: "fill", pavement: "fill", road: "fill", terrace: "fill", water: "fill", fill: "named", structure: "none", zone: "none" };
   it("decides every RoomKind", () => {
     expect(Object.keys(ROOM_DECISION).sort()).toEqual([...ROOM_KINDS].sort());
     for (const kind of ROOM_KINDS) {

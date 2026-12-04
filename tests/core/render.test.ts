@@ -2393,7 +2393,7 @@ describe("S7.6 night", () => {
   });
 
   it("every room kind is a decision: overlaid or not", () => {
-    const decided: Record<RoomKind, boolean> = { room: true, garden: true, pavement: true, fill: true, terrace: true, water: true, structure: false, zone: false };
+    const decided: Record<RoomKind, boolean> = { room: true, garden: true, pavement: true, road: true, fill: true, terrace: true, water: true, structure: false, zone: false };
     for (const kind of ROOM_KINDS) {
       const f = structuredClone(ground);
       f.rooms = [{ id: "k", name: "K", area: "", kind, pts: [[0, 0], [100, 0], [100, 100], [0, 100]], wk: Array(4).fill(kind === "zone" ? "boundary" : "wall") }];
@@ -2404,7 +2404,7 @@ describe("S7.6 night", () => {
   it("marks the outdoor kinds `out` so they get moonlight instead of the veil; every kind decided", () => {
     // ground: 4 Garden, 5 Pavement, 6 Garden pond (water) are outdoors; 0..2 are rooms.
     expect(outRows(renderFloor(ground, { ...base, night: true }))).toEqual([4, 5, 6]);
-    const decided: Record<RoomKind, boolean> = { room: false, garden: true, pavement: true, fill: false, terrace: true, water: true, structure: false, zone: false };
+    const decided: Record<RoomKind, boolean> = { room: false, garden: true, pavement: true, road: true, fill: false, terrace: true, water: true, structure: false, zone: false };
     for (const kind of ROOM_KINDS) {
       const f = structuredClone(ground);
       f.rooms = [{ id: "k", name: "K", area: "", kind, pts: [[0, 0], [100, 0], [100, 100], [0, 100]], wk: Array(4).fill(kind === "zone" ? "boundary" : "wall") }];

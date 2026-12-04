@@ -26,7 +26,7 @@ const SETTLE_MS = 160, LEAD = 1;
 const P_ICON = 100, P_ROOM = 80, P_ZONE = 75, P_GARDEN = 70, P_PAVEMENT = 65, P_WATER = 60, P_FILL = 55, P_READOUT = 50, P_VALUE = 30, P_DNAME = 20;
 /** One rank per room kind (a Record, so a new kind fails to compile). Indoor names (room, structure) win; a zone is a named area on top of rooms, just under them; outdoor ground (garden, terrace) is
  *  next, then pavement and water; a fill is decoration and ranks last of the names, still over a readout. */
-export const ROOM_PRIORITY: Record<RoomKind, number> = { room: P_ROOM, structure: P_ROOM, zone: P_ZONE, garden: P_GARDEN, terrace: P_GARDEN, pavement: P_PAVEMENT, water: P_WATER, fill: P_FILL };
+export const ROOM_PRIORITY: Record<RoomKind, number> = { room: P_ROOM, structure: P_ROOM, zone: P_ZONE, garden: P_GARDEN, terrace: P_GARDEN, pavement: P_PAVEMENT, road: P_PAVEMENT, water: P_WATER, fill: P_FILL };
 /** The rank of a room's name. The kind comes from layout data, so an unknown one ranks as a room. */
 export const roomPriority = (kind: string): number => (Object.prototype.hasOwnProperty.call(ROOM_PRIORITY, kind) ? ROOM_PRIORITY[kind as RoomKind] : P_ROOM);
 const CSS = `.fp3-ov{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
@@ -99,7 +99,7 @@ export function createOverlay(container: HTMLElement) {
   /** Brings the elements in line with the live state: made, changed or removed in place. A change of nothing writes nothing. */
   function set(live: Live3D, anchors: Anchors) {
     const seenD = new Set<number>(), seenR = new Set<number>();
-    anchors.devices.forEach((a, i) => {
+    if (!live.hideDeviceIcons) anchors.devices.forEach((a, i) => {
       const d = live.devices[i];
       if (!d) return;
       seenD.add(i);

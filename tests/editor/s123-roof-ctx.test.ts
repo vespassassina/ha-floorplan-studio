@@ -4,6 +4,9 @@ import type { Layout } from "../../src/core/schema";
 import { FloorplanStudioEditor } from "../../src/editor/editor-app";
 import { addRoofFloor, applyRoofOverhang } from "../../src/editor/editor-actions";
 import { applyShape } from "../../src/editor/draw";
+import { viewBoxFor, FLOORPLAN_CSS, renderFloor } from "../../src/core/render";
+import { FloorplanStudioCard } from "../../src/card/floorplan-studio-card";
+import { menuSections } from "../../src/card/card-menu";
 import { planOverlay } from "../../src/editor/editor-overlay";
 import { onDown } from "../../src/editor/editor-pointer";
 import { buildScene } from "../../src/core/scene";
@@ -239,5 +242,45 @@ describe("S123: Studio contextmenu suppression, manual roof points, and underlyi
 
     ed.st.setGhostFloorAbove(false);
     ed.remove();
+  });
+
+  it("S133: card exposes Device icons toggle near Labels and hides icons while keeping effects", async () => {
+    if (!customElements.get("floorplan-studio-card")) customElements.define("floorplan-studio-card", FloorplanStudioCard);
+    const card = new FloorplanStudioCard();
+    document.body.appendChild(card);
+    card.setConfig({ type: "custom:floorplan-studio-card", layout: structuredClone(L) } as never);
+    await card.updateComplete;
+
+    const secs = menuSections(card);
+    const labelSec = secs.find((s) => s.items.some((i) => i.value === "labels"));
+    expect(labelSec?.items.some((i) => i.value === "devicons" && i.checked === true)).toBe(true);
+    expect(card._deviceIcons()).toBe(true);
+
+    card._onMenuPick(new CustomEvent("fp-menu-pick", { detail: { value: "devicons" } }));
+    await card.updateComplete;
+    expect(card._deviceIcons()).toBe(false);
+    expect(card.renderRoot.querySelector("svg")?.hasAttribute("data-hide-dev-icons")).toBe(true);
+    expect(FLOORPLAN_CSS).toContain("[data-hide-dev-icons] .dev > :not(.cone){display:none}");
+    card.remove();
+  });
+
+  it("S135/S136: road pavement renders and huge garden/road land does not pull focus off the building", () => {
+    const lay = structuredClone(L);
+    const f = structuredClone(lay.floors.ground);
+    const baseFit = viewBoxFor(f, 60);
+    f.rooms.push(
+      { id: "land1", name: "Big Lawn", area: "big_lawn", kind: "garden", pts: [[-5000, -5000], [6000, -5000], [6000, 6000], [-5000, 6000]], wk: ["none", "none", "none", "none"] },
+      { id: "road1", name: "Street", area: "street", kind: "road", pts: [[-5000, 6000], [6000, 6000], [6000, 6800], [-5000, 6800]], wk: ["none", "none", "none", "none"] },
+    );
+    const svg = renderFloor(f, { scale: 1 });
+    expect(svg).toContain("room-road");
+    const withLotFit = viewBoxFor(f, 60);
+    expect(withLotFit).toEqual(baseFit);
+
+    const sc = buildScene(f);
+    expect(sc.bounds.min[0]).toBe(-5000);
+    expect(sc.focusBounds).toBeDefined();
+    expect(sc.focusBounds!.min[0]).toBeGreaterThan(-1000);
+    expect(sc.focusBounds!.max[0]).toBeLessThan(2000);
   });
 });

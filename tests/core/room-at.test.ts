@@ -16,7 +16,7 @@ const st = (state: string, attributes: Record<string, unknown> = {}) => ({ state
 
 describe("roomAt", () => {
   it("decides every RoomKind (finding 17): who may own a point", () => {
-    const owns: Record<RoomKind, boolean> = { room: true, garden: true, pavement: true, terrace: true, water: true, fill: false, structure: false, zone: false };
+    const owns: Record<RoomKind, boolean> = { room: true, garden: true, pavement: true, road: true, terrace: true, water: true, fill: false, structure: false, zone: false };
     expect(Object.keys(ROOM_OWNS).sort()).toEqual([...ROOM_KINDS].sort());
     for (const k of ROOM_KINDS) {
       expect(ROOM_OWNS[k], k).toBe(owns[k]);

@@ -53,7 +53,7 @@ function hslToHex(h: number, s: number, l: number): string {
 
 /** One structural surface's position on the base ramp: 0 is the background, 1 is the strongest linework (an external wall). */
 const RAMP: [string, number][] = [
-  ["bg", 0], ["room", 0.10], ["garden", 0.14], ["water", 0.16], ["terrace", 0.18], ["pavement", 0.20], ["fill", 0.22],
+  ["bg", 0], ["room", 0.10], ["garden", 0.14], ["water", 0.16], ["terrace", 0.18], ["pavement", 0.20], ["road", 0.21], ["fill", 0.22],
   ["fillLine", 0.30], ["idle", 0.42], ["sealed", 0.42], ["tread", 0.55], ["wallEdge", 0.55], ["wallFence", 0.55], ["furniture", 0.62],
   ["wall", 0.78], ["wallExternal", 0.92],
 ];

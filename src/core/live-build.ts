@@ -46,6 +46,8 @@ export interface LiveRoomBadge { kind: string; on: boolean; tone?: "" | "heat" |
 export interface LiveRoom { name: string; at: Pt; readout: string; motion: { radar: boolean; on: boolean; v: number; pulseAge: number | null } | null; /** S100: room hazard warnings (bad air quality / smoke detected), matching 2D. */ airBad?: boolean; smoke?: boolean; /** S115: enabled room corner badges, matching 2D. */ badges?: LiveRoomBadge[] }
 export interface Live3D {
   night: boolean; labels: boolean; names: boolean;
+  /** S133/S134: when true, hides floating 2D device icons in 3D overlay while keeping 3D meshes and effects visible. */
+  hideDeviceIcons?: boolean;
   /** S38.3: `RenderOpts.sun` passed straight through; the view works out the direction. Absent when the card gave none, so the JSON of a floor with no sun is what it was. */
   sun?: { azimuth: number; elevation: number; north?: number } | null;
   /** S82: `RenderOpts.weather` condition string passed straight through to 3D weather atmosphere. */

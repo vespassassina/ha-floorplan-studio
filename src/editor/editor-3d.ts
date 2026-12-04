@@ -335,6 +335,7 @@ export class Studio3D {
         sun,
         labels: st.labels,
         showNames: st.showNames,
+        hideDeviceIcons: this.ed.showMini3d,
         camThumb: st.cam.on ? { ...st.cam, bust: this.ed.thumbs.bust, failed: this.ed.thumbs.failed } : undefined,
         around,
       },

@@ -81,6 +81,7 @@ const deps: DialogDeps = {
   resetView: (c) => { c._view3d?.reset(); c._view = null; c.requestUpdate(); },
   toggleView: (c) => { c._pickedView = c._shows3d() ? "2d" : "3d"; c._fallback3d = null; c.requestUpdate(); },
   toggleLabels: (c) => { c._pickedLabels = !c._labels(); c.requestUpdate(); },
+  toggleDeviceIcons: (c) => { c._pickedDeviceIcons = !c._deviceIcons(); c.requestUpdate(); },
 };
 
 export const dialogsTemplate = (c: FloorplanStudioCard) => (dialogOpen(c) ? dialogsMod.get()?.renderDialogs(deps, c) ?? null : null);
