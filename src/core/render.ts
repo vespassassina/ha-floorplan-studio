@@ -83,6 +83,8 @@ export interface RenderOpts {
   state?: StateOverlay; now?: number; fade?: number; roomGlow?: boolean; editor?: boolean; /** S29.9: false leaves out the editor's corner handles (Align mode is read-only); absent is as before. */ handles?: boolean;
   /** S27.5: the floor below, drawn over the room fills and stairs and under walls, names and devices as faint lines (`g.ghost`: the outline, room edges, walls and stairs; no fill, text, device or hit target), every point placed by `placePoint({ turn, shift })` (`floorPlace`; `turn` in degrees clockwise, absent is 0, so a ghost without a turn is drawn exactly as before; a `turn` that is not a finite number within -360..360 draws nothing). Omitted, or junk (not a floor, a shift that is not two finite numbers within `COORD_LIMIT`), nothing is drawn and the markup is byte for byte as before. */
   ghost?: { floor: Floor; shift: Pt; turn?: number };
+  /** S132: the floor above, drawn as faint ghost lines under the current floor's walls, names, and devices. */
+  ghostAbove?: { floor: Floor; shift: Pt; turn?: number };
   /** S62: optional lazy-loaded lamp renderer for devices with `d.lamp`. */
   lampLib?: LampRenderer;
   /** Turns the whole drawing by `deg` (clockwise) about `pivot`; names, values and icons are turned back so they stay upright. */
@@ -1248,6 +1250,8 @@ export function renderFloor(f: Floor, o: RenderOpts): string {
   // Still one draw path, for the editor and the card.
   const ghost = ghostMarkup(o.ghost);
   if (ghost) out.push(ghost);
+  const ghostAbove = ghostMarkup(o.ghostAbove);
+  if (ghostAbove) out.push(ghostAbove);
 
   // S7.6: the night overlay, over every room fill and staircase, under walls, names and devices, so lines and icons stay
   // crisp. Zones and structures sit on a room and share its overlay; a fill with no name is not drawn, so it gets none.

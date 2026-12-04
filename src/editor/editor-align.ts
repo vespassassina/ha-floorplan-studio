@@ -204,3 +204,14 @@ export function ghostOpts(ed: FloorplanStudioEditor): { floor: Floor; shift: Pt;
   const p = floorPlace(st.layout, bk, st.floor);
   return { floor: st.layout.floors[bk], shift: p.shift, turn: p.turn };
 }
+
+/** S132: the floor above as `renderFloor`'s ghost outline when View > Floor above is toggled on. */
+export function ghostAboveOpts(ed: FloorplanStudioEditor): { floor: Floor; shift: Pt; turn: number } | undefined {
+  const st = ed.st;
+  if (!st.ghostFloorAbove) return undefined;
+  const ak = floorAbove(st.layout, st.floor);
+  if (ak === null) return undefined;
+  if (ed.asideMode === "align" && ed.alignKey === st.floor && refFloorOf(ed, st.floor) === ak) return undefined;
+  const p = floorPlace(st.layout, ak, st.floor);
+  return { floor: st.layout.floors[ak], shift: p.shift, turn: p.turn };
+}
