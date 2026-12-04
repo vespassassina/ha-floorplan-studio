@@ -55,7 +55,7 @@ export interface Solid { id: string; kind: SolidKind; tag: string; shape: Shape;
  * the wall's outward normals (`faces`) and whether the wall has the outside on one side (an outline edge or an `external` wall). A doorway (`open`) leaves no solid, so this is where it is found.
  */
 export interface Aperture { kind: string; a: [number, number]; b: [number, number]; sill: number; head: number; thick: number; faces: [number, number][]; outer: boolean }
-export interface Scene { solids: Solid[]; bounds: { min: [number, number, number]; max: [number, number, number] }; apertures: Aperture[] }
+export interface Scene { solids: Solid[]; bounds: { min: [number, number, number]; max: [number, number, number] }; focusBounds?: { min: [number, number, number]; max: [number, number, number] }; apertures: Aperture[] }
 export interface SceneOpts {
   /** cm: lifts everything. The floor's own `floorElevation`. Default 0. */
   elevation?: number;
@@ -670,14 +670,41 @@ export function makeBuildScene(d: SceneDeps): (floor: Floor, opts?: SceneOpts) =
     }));
 
     const lo: [number, number, number] = [Infinity, Infinity, Infinity], hi: [number, number, number] = [-Infinity, -Infinity, -Infinity];
-    const grow = (x: number, y: number, z: number) => { lo[0] = Math.min(lo[0], x); lo[1] = Math.min(lo[1], y); lo[2] = Math.min(lo[2], z); hi[0] = Math.max(hi[0], x); hi[1] = Math.max(hi[1], y); hi[2] = Math.max(hi[2], z); };
+    const growBox = (tLo: [number, number, number], tHi: [number, number, number], x: number, y: number, z: number) => {
+      tLo[0] = Math.min(tLo[0], x); tLo[1] = Math.min(tLo[1], y); tLo[2] = Math.min(tLo[2], z);
+      tHi[0] = Math.max(tHi[0], x); tHi[1] = Math.max(tHi[1], y); tHi[2] = Math.max(tHi[2], z);
+    };
+    const solidPts = (s: Solid): [number, number, number][] => {
+      const pts: [number, number, number][] = [];
+      if (s.shape.type === "prism") for (const p of s.shape.base) { pts.push([p[0], p[1], s.shape.z0], [p[0], p[1], s.shape.z1]); if (s.ref.crown) pts.push([p[0], p[1], s.ref.crown.z1]); }
+      else if (s.shape.type === "loft") for (const p of [...s.shape.base, ...s.shape.top]) pts.push([p[0], p[1], s.shape.z0], [p[0], p[1], s.shape.z1]);
+      else if (s.shape.type === "face") for (const p of s.shape.pts) pts.push(p);
+      else pts.push([s.shape.at[0], s.shape.at[1], s.shape.z]);
+      return pts;
+    };
+    const bLo: [number, number, number] = [Infinity, Infinity, Infinity], bHi: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+    const isBld = (s: Solid) => s.kind === "wall" || s.kind === "opening" || s.kind === "stair" || (s.kind === "floor" && (s.tag === "room" || s.tag === "structure" || s.tag === "terrace" || s.tag === "roof" || s.tag === "slab"));
     for (const s of solids) {
-      if (s.shape.type === "prism") for (const p of s.shape.base) { grow(p[0], p[1], s.shape.z0); grow(p[0], p[1], s.shape.z1); if (s.ref.crown) grow(p[0], p[1], s.ref.crown.z1); } // a tree's crown stands above its trunk: the frame holds it
-      else if (s.shape.type === "loft") for (const p of [...s.shape.base, ...s.shape.top]) { grow(p[0], p[1], s.shape.z0); grow(p[0], p[1], s.shape.z1); }
-      else if (s.shape.type === "face") for (const p of s.shape.pts) grow(p[0], p[1], p[2]);
-      else grow(s.shape.at[0], s.shape.at[1], s.shape.z);
+      const pts = solidPts(s);
+      for (const p of pts) {
+        growBox(lo, hi, p[0], p[1], p[2]);
+        if (isBld(s)) growBox(bLo, bHi, p[0], p[1], p[2]);
+      }
     }
-    return solids.length ? { solids, bounds: { min: lo, max: hi }, apertures } : { solids, bounds: { min: [0, 0, 0], max: [0, 0, 0] }, apertures };
+    let focusBounds: Scene["focusBounds"];
+    if (Number.isFinite(bLo[0])) {
+      const fLo: [number, number, number] = [...bLo], fHi: [number, number, number] = [...bHi];
+      const margin = 600;
+      for (const s of solids) {
+        if (isBld(s)) continue;
+        const pts = solidPts(s);
+        if (pts.length && pts.every((p) => p[0] >= bLo[0] - margin && p[0] <= bHi[0] + margin && p[1] >= bLo[1] - margin && p[1] <= bHi[1] + margin)) {
+          for (const p of pts) growBox(fLo, fHi, p[0], p[1], p[2]);
+        }
+      }
+      focusBounds = { min: fLo, max: fHi };
+    }
+    return solids.length ? { solids, bounds: { min: lo, max: hi }, ...(focusBounds ? { focusBounds } : {}), apertures } : { solids, bounds: { min: [0, 0, 0], max: [0, 0, 0] }, apertures };
   }
   return buildScene;
 }

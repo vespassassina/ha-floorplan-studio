@@ -17,8 +17,8 @@ const NNBSP = " ";
 const st = (state: string, unit: string) => ({ state, attributes: { unit_of_measurement: unit }, last_changed: "2026-10-08T10:00:00Z" });
 
 /** Where each kind's name stands. A new kind fails here until someone decides (finding 17). */
-const SIZE: Record<RoomKind, number | null> = { room: 12, structure: 12, garden: 10, terrace: 10, pavement: 10, water: 10, zone: 10, fill: null };
-const OUTDOOR: RoomKind[] = ["garden", "terrace", "pavement", "water"];
+const SIZE: Record<RoomKind, number | null> = { room: 12, structure: 12, garden: 10, terrace: 10, pavement: 10, road: 10, water: 10, zone: 10, fill: null };
+const OUTDOOR: RoomKind[] = ["garden", "terrace", "pavement", "road", "water"];
 
 describe("S23.1: one label style", () => {
   it.each(ROOM_KINDS)("a %s name: no opacity, no weight attribute, its size decided", (kind) => {

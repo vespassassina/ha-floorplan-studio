@@ -2,7 +2,7 @@ import { TEXTURE_IDS } from "./textures";
 import { WALL_COLOUR_KEYS } from "./wall-colour";
 import { worktopPtsProblem } from "./polygon";
 export type Pt = [number, number];
-export type RoomKind = "room" | "garden" | "pavement" | "fill" | "terrace" | "structure" | "zone" | "water";
+export type RoomKind = "room" | "garden" | "pavement" | "road" | "fill" | "terrace" | "structure" | "zone" | "water";
 export type DoorKind = "door" | "glass" | "window" | "sealed" | "slit" | "fullwindow" | "open";
 export type DeviceType =
   | "heater" | "light" | "switch" | "plug" | "temp" | "humidity" | "motion"
@@ -389,7 +389,7 @@ function farCoordinate(f: Record<string, any>): boolean {
     || ["walls", "doors", "openings", "extras", "devices", "furniture", "unlinked"].some((k) => list(k).some(at));
 }
 
-export const ROOM_KINDS: readonly RoomKind[] = ["room", "garden", "pavement", "fill", "terrace", "structure", "zone", "water"];
+export const ROOM_KINDS: readonly RoomKind[] = ["room", "garden", "pavement", "road", "fill", "terrace", "structure", "zone", "water"];
 export const WALL_KINDS: readonly WallKind[] = ["wall", "boundary", "external", "fence", "hedge", "edge", "parapet"];
 export const EDGE_KINDS: readonly EdgeKind[] = [...WALL_KINDS, "none"];
 export const STAIR_SHAPES: readonly StairShape[] = ["straight", "round"];

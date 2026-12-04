@@ -1124,7 +1124,7 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
     setFloor(floor, around, keep) {
       try { plan = buildScene(floor as never, { around: around as never }); } catch (e) { debugOnce("3D view: the floor could not be built", e); plan = null; }
       clear(); // the old floor's meshes go now, before the new ones are made
-      const bounds = plan?.bounds ?? { min: [0, 0, 0] as [number, number, number], max: [0, 0, 0] as [number, number, number] };
+      const bounds = plan?.focusBounds ?? plan?.bounds ?? { min: [0, 0, 0] as [number, number, number], max: [0, 0, 0] as [number, number, number] };
       if (!keep || !framed) {
         focused = null; // the focus is the old floor's
         if (framed) { stopGlide(false); orbit.reframe(bounds); } // the same way of looking, at the new floor
