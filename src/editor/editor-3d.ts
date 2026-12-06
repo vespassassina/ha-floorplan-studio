@@ -117,6 +117,17 @@ export class Studio3D {
   private lastSig = "";
   private lastBelowSig = "";
   private lastOvHtml = "";
+  private lastFloorRef: Floor | null = null;
+  private lastColorsRef: unknown = undefined;
+  private lastWallColorsRef: unknown = undefined;
+  private lastThemeKey = "";
+  private lastWallsMode = "";
+  private lastBelowCheck = "";
+  private lastLiveSig = "";
+  private lastLiveStateRef: unknown = undefined;
+  private lastLiveFloorRef: Floor | null = null;
+  private lastLiveAt = 0;
+  private lastRingIdx: number | null | undefined = undefined;
   private rebuildTimer: ReturnType<typeof setTimeout> | null = null;
   private drag: Drag3D | null = null;
   private pendingClick: { id: number; x: number; y: number; hit: Hit3D | null } | null = null;
@@ -177,6 +188,17 @@ export class Studio3D {
     this.lastSig = "";
     this.lastBelowSig = "";
     this.lastOvHtml = "";
+    this.lastFloorRef = null;
+    this.lastColorsRef = undefined;
+    this.lastWallColorsRef = undefined;
+    this.lastThemeKey = "";
+    this.lastWallsMode = "";
+    this.lastBelowCheck = "";
+    this.lastLiveSig = "";
+    this.lastLiveStateRef = undefined;
+    this.lastLiveFloorRef = null;
+    this.lastLiveAt = 0;
+    this.lastRingIdx = undefined;
     this.drawnHandles = [];
   }
 
@@ -269,80 +291,118 @@ export class Studio3D {
       }
     }
 
+    // Skip expensive 3D sync while a 2D drag/pan/marquee is in flight; pointerup triggers a clean sync.
+    if (this.ed.drag) return;
+
     const view = this.view, st = this.ed.st, layout = st.layout, f = st.f;
-    view.setTheme(`${st.theme}|${this.ed.isDark()}|${JSON.stringify(layout.wallColors ?? null)}`);
-    view.setWalls(this.walls);
+    const themeKey = `${st.theme}|${this.ed.isDark()}|${JSON.stringify(layout.wallColors ?? null)}`;
+    if (themeKey !== this.lastThemeKey) {
+      this.lastThemeKey = themeKey;
+      view.setTheme(themeKey);
+    }
+    if (this.walls !== this.lastWallsMode) {
+      this.lastWallsMode = this.walls;
+      view.setWalls(this.walls);
+    }
 
-    const around = floorsAroundKey(layout, st.floor);
-    const sig = JSON.stringify({ f, around, colors: layout.colors ?? null, wallColors: layout.wallColors ?? null });
     const floorSwitched = st.floor !== this.lastFloorKey;
+    const floorRefChanged = f !== this.lastFloorRef || layout.colors !== this.lastColorsRef || layout.wallColors !== this.lastWallColorsRef;
+    let around: ReturnType<typeof floorsAroundKey> | undefined;
 
-    if (floorSwitched || !this.lastSig) {
-      if (this.rebuildTimer !== null) {
-        clearTimeout(this.rebuildTimer);
-        this.rebuildTimer = null;
-      }
-      this.lastFloorKey = st.floor;
-      this.lastSig = sig;
-      view.setFloor(f, around, false);
-    } else if (sig !== this.lastSig) {
-      if (immediate || this.drag) {
+    if (floorSwitched || !this.lastSig || floorRefChanged) {
+      around = floorsAroundKey(layout, st.floor);
+      this.lastFloorRef = f;
+      this.lastColorsRef = layout.colors;
+      this.lastWallColorsRef = layout.wallColors;
+      // Exclude f.trace (can hold a multi-MB base64 data URL unused in 3D) from JSON serialization.
+      const fNoTrace = f.trace ? { ...f, trace: undefined } : f;
+      const sig = JSON.stringify({ f: fNoTrace, around, colors: layout.colors ?? null, wallColors: layout.wallColors ?? null });
+
+      if (floorSwitched || !this.lastSig) {
         if (this.rebuildTimer !== null) {
           clearTimeout(this.rebuildTimer);
           this.rebuildTimer = null;
         }
+        this.lastFloorKey = st.floor;
         this.lastSig = sig;
-        view.setFloor(f, around, true);
-      } else {
-        if (this.rebuildTimer !== null) clearTimeout(this.rebuildTimer);
-        this.rebuildTimer = setTimeout(() => {
-          this.rebuildTimer = null;
-          this.sync(true);
-        }, REBUILD_MS);
+        view.setFloor(f, around, false);
+      } else if (sig !== this.lastSig) {
+        if (immediate || this.drag) {
+          if (this.rebuildTimer !== null) {
+            clearTimeout(this.rebuildTimer);
+            this.rebuildTimer = null;
+          }
+          this.lastSig = sig;
+          view.setFloor(f, around, true);
+        } else {
+          if (this.rebuildTimer !== null) clearTimeout(this.rebuildTimer);
+          this.rebuildTimer = setTimeout(() => {
+            this.rebuildTimer = null;
+            this.sync(true);
+          }, this.ed.showMini3d ? 250 : REBUILD_MS);
+        }
       }
     }
 
     const belowMode = st.ghostFloor ? "ghost" : "none";
-    const curElev = floorElevation(layout, st.floor);
-    const belowList = belowMode === "ghost"
-      ? floorsBelow(layout, st.floor).map((k) => ({
-          floor: layout.floors[k],
-          elevation: floorElevation(layout, k) - curElev,
-          ...floorPlace(layout, k, st.floor),
-        }))
-      : [];
-    const belowSig = `${belowMode}|${JSON.stringify(belowList)}`;
-    if (belowSig !== this.lastBelowSig) {
-      this.lastBelowSig = belowSig;
-      view.setBelow(belowList, belowMode);
+    const belowCheck = `${belowMode}|${st.floor}|${f === this.lastFloorRef}`;
+    if (belowCheck !== this.lastBelowCheck || floorRefChanged) {
+      this.lastBelowCheck = belowCheck;
+      const curElev = floorElevation(layout, st.floor);
+      const belowList = belowMode === "ghost"
+        ? floorsBelow(layout, st.floor).map((k) => {
+            const bf = layout.floors[k];
+            return {
+              floor: bf.trace ? { ...bf, trace: undefined } : bf,
+              elevation: floorElevation(layout, k) - curElev,
+              ...floorPlace(layout, k, st.floor),
+            };
+          })
+        : [];
+      const belowSig = `${belowMode}|${JSON.stringify(belowList)}`;
+      if (belowSig !== this.lastBelowSig) {
+        this.lastBelowSig = belowSig;
+        view.setBelow(belowList, belowMode);
+      }
     }
 
     const now = Date.now();
     const state = this.ed.stateForRender();
-    const sunAttr = state?.["sun.sun"]?.attributes;
-    const sun = !st.night && typeof sunAttr?.azimuth === "number" && typeof sunAttr?.elevation === "number"
-      ? { azimuth: sunAttr.azimuth, elevation: sunAttr.elevation, north: layout.north }
-      : undefined;
-    view.setLive(
-      f,
-      {
-        scale: 1,
-        state,
+    const liveSig = `${st.floor}|${st.night}|${st.labels}|${st.showNames}|${this.ed.showMini3d}|${st.cam.on}|${st.cam.size}|${st.cam.pos}`;
+    if (f !== this.lastLiveFloorRef || state !== this.lastLiveStateRef || liveSig !== this.lastLiveSig || now - this.lastLiveAt >= 1000) {
+      this.lastLiveFloorRef = f;
+      this.lastLiveStateRef = state;
+      this.lastLiveSig = liveSig;
+      this.lastLiveAt = now;
+      const sunAttr = state?.["sun.sun"]?.attributes;
+      const sun = !st.night && typeof sunAttr?.azimuth === "number" && typeof sunAttr?.elevation === "number"
+        ? { azimuth: sunAttr.azimuth, elevation: sunAttr.elevation, north: layout.north }
+        : undefined;
+      view.setLive(
+        f,
+        {
+          scale: 1,
+          state,
+          now,
+          plugWatts: plugThreshold(undefined),
+          roomGlow: true,
+          night: st.night,
+          sun,
+          labels: st.labels,
+          showNames: st.showNames,
+          hideDeviceIcons: this.ed.showMini3d,
+          camThumb: st.cam.on ? { ...st.cam, bust: this.ed.thumbs.bust, failed: this.ed.thumbs.failed } : undefined,
+          around: around ?? floorsAroundKey(layout, st.floor),
+        },
         now,
-        plugWatts: plugThreshold(undefined),
-        roomGlow: true,
-        night: st.night,
-        sun,
-        labels: st.labels,
-        showNames: st.showNames,
-        hideDeviceIcons: this.ed.showMini3d,
-        camThumb: st.cam.on ? { ...st.cam, bust: this.ed.thumbs.bust, failed: this.ed.thumbs.failed } : undefined,
-        around,
-      },
-      now,
-    );
-    view.setRing(st.sel?.t === "room" ? st.sel.i : null);
-    this.drawOverlay();
+      );
+    }
+    const ringIdx = st.sel?.t === "room" ? st.sel.i : null;
+    if (ringIdx !== this.lastRingIdx) {
+      this.lastRingIdx = ringIdx;
+      view.setRing(ringIdx);
+    }
+    if (this.ed.open3d || this.lastOvHtml !== "") this.drawOverlay();
   }
 
   /** Projects current selection wireframes and Stage 3 handles into `#ov3d`. */
