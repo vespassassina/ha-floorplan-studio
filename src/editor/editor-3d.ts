@@ -118,6 +118,7 @@ export class Studio3D {
   private lastBelowSig = "";
   private lastOvHtml = "";
   private lastFloorRef: Floor | null = null;
+  private lastMini3d: boolean | null = null;
   private lastColorsRef: unknown = undefined;
   private lastWallColorsRef: unknown = undefined;
   private lastThemeKey = "";
@@ -189,6 +190,7 @@ export class Studio3D {
     this.lastBelowSig = "";
     this.lastOvHtml = "";
     this.lastFloorRef = null;
+    this.lastMini3d = null;
     this.lastColorsRef = undefined;
     this.lastWallColorsRef = undefined;
     this.lastThemeKey = "";
@@ -306,16 +308,19 @@ export class Studio3D {
     }
 
     const floorSwitched = st.floor !== this.lastFloorKey;
-    const floorRefChanged = f !== this.lastFloorRef || layout.colors !== this.lastColorsRef || layout.wallColors !== this.lastWallColorsRef;
+    const mini = this.ed.showMini3d;
+    const f3d: Floor = mini ? { ...f, devices: [], unlinked: [] } : f;
+    const floorRefChanged = f !== this.lastFloorRef || mini !== this.lastMini3d || layout.colors !== this.lastColorsRef || layout.wallColors !== this.lastWallColorsRef;
     let around: ReturnType<typeof floorsAroundKey> | undefined;
 
     if (floorSwitched || !this.lastSig || floorRefChanged) {
       around = floorsAroundKey(layout, st.floor);
       this.lastFloorRef = f;
+      this.lastMini3d = mini;
       this.lastColorsRef = layout.colors;
       this.lastWallColorsRef = layout.wallColors;
       // Exclude f.trace (can hold a multi-MB base64 data URL unused in 3D) from JSON serialization.
-      const fNoTrace = f.trace ? { ...f, trace: undefined } : f;
+      const fNoTrace = f3d.trace ? { ...f3d, trace: undefined } : f3d;
       const sig = JSON.stringify({ f: fNoTrace, around, colors: layout.colors ?? null, wallColors: layout.wallColors ?? null });
 
       if (floorSwitched || !this.lastSig) {
@@ -325,7 +330,7 @@ export class Studio3D {
         }
         this.lastFloorKey = st.floor;
         this.lastSig = sig;
-        view.setFloor(f, around, false);
+        view.setFloor(f3d, around, false);
       } else if (sig !== this.lastSig) {
         if (immediate || this.drag) {
           if (this.rebuildTimer !== null) {
@@ -333,13 +338,13 @@ export class Studio3D {
             this.rebuildTimer = null;
           }
           this.lastSig = sig;
-          view.setFloor(f, around, true);
+          view.setFloor(f3d, around, true);
         } else {
           if (this.rebuildTimer !== null) clearTimeout(this.rebuildTimer);
           this.rebuildTimer = setTimeout(() => {
             this.rebuildTimer = null;
             this.sync(true);
-          }, this.ed.showMini3d ? 250 : REBUILD_MS);
+          }, mini ? 250 : REBUILD_MS);
         }
       }
     }
@@ -379,7 +384,7 @@ export class Studio3D {
         ? { azimuth: sunAttr.azimuth, elevation: sunAttr.elevation, north: layout.north }
         : undefined;
       view.setLive(
-        f,
+        f3d,
         {
           scale: 1,
           state,
@@ -390,7 +395,7 @@ export class Studio3D {
           sun,
           labels: st.labels,
           showNames: st.showNames,
-          hideDeviceIcons: this.ed.showMini3d,
+          hideDeviceIcons: mini,
           camThumb: st.cam.on ? { ...st.cam, bust: this.ed.thumbs.bust, failed: this.ed.thumbs.failed } : undefined,
           around: around ?? floorsAroundKey(layout, st.floor),
         },
