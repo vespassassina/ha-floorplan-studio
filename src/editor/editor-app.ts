@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
+import { guard } from "lit/directives/guard.js";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 import { lampRenderer } from "../card/lamp";
 import { type DetailMode, type Layout, type Pt, type Floor, alignCandidates, type DeviceType, type SceneItem, type HaData, type StateOverlay, TempWatch, DEFAULT_MOTION_FADE_S, applyHaNames, FLOORPLAN_CSS, ThumbFeed, floorAbove, floorBelow, rotateAbout, type AddCandidate, type Trace, type WallKind, type LayerId, areaMove, renderFloor, badgeInfo, bindBadgeBubble, plugThreshold, type Bubble, detailFor, viewBoxFor, floorsAroundKey, UI_ICONS, heatLegend, anyRoomHeated } from "../core";
@@ -632,13 +633,16 @@ export class FloorplanStudioEditor extends LitElement {
     const rect = canvas?.getBoundingClientRect();
     const maxW = rect ? Math.max(240, Math.round(rect.width - 24)) : 900;
     const maxH = rect ? Math.max(180, Math.round(rect.height - 56)) : 700;
+    let raf = 0;
     const move = (ev: PointerEvent) => {
       const w = Math.max(220, Math.min(maxW, Math.round(w0 + (sx - ev.clientX))));
       const h = Math.max(150, Math.min(maxH, Math.round(h0 + (sy - ev.clientY))));
       this.mini3dSize = { w, h };
-      this.studio3d.view?.resize();
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; this.studio3d.view?.resize(); });
     };
     const up = () => {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      this.studio3d.view?.resize();
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
@@ -1111,8 +1115,17 @@ export class FloorplanStudioEditor extends LitElement {
     // S4.5: the chosen HA group dims every other device (class "dim").
     const { activeGroup } = floorGroups(st);
     const dimmed = activeGroup ? new Set(f.devices.filter((d) => d.entity && !(activeGroup.members ?? []).includes(d.entity)).map((d) => d.entity)) : undefined;
-    // The grid is placed before renderFloor's own output, so the plan draws over it; a turned plan turns grid and overlay the same way.
-    const body = turnG(grid) + renderFloor(f, { lampLib: lampRenderer, scale: s, selection: sel, keep: st.sel && (st.sel.t === "furn" || st.sel.t === "unl") ? { t: st.sel.t, i: st.sel.i } : null, hiddenLayers: st.hidden, detail: detailFor(viewBoxFor(f, 80, st.rotation), v, this.detailMode), showNames: st.showNames, editor: true, handles: !(this.asideMode === "align" && this.alignKey === st.floor), trace: true, rotate: rot, colors: st.layout.colors, wallColors: st.layout.wallColors, theme: st.theme, dark: this.isDark(), dimmed, night: st.night, daylight: outdoorShade(this.stateForRender()?.["weather.home"]?.state, new Date().getHours()), state: this.stateForRender(), tempWarn: this.temps.warnFor(st.floor), now: Date.now(), roomGlow: true, ghost: ghostOpts(this), ghostAbove: ghostAboveOpts(this), labels: st.labels, heat: st.heat, camThumb: st.cam.on ? { ...st.cam, bust: this.thumbs.bust, failed: this.thumbs.failed } : undefined, around: floorsAroundKey(st.layout, st.floor), locate: this.locate?.floor === st.floor ? { t: this.locate.t, i: this.locate.i } : null }) + turnG(overlay);
+    const detail = detailFor(viewBoxFor(f, 80, st.rotation), v, this.detailMode);
+    const dark = this.isDark();
+    const state = this.stateForRender();
+    const handles = !(this.asideMode === "align" && this.alignKey === st.floor);
+    const ghost = ghostOpts(this), ghostAbove = ghostAboveOpts(this);
+    const camThumb = st.cam.on ? { ...st.cam, bust: this.thumbs.bust, failed: this.thumbs.failed } : undefined;
+    const scaleBucket = Math.round(s * 20);
+    const planEl = guard(
+      [f, st.floor, st.sel, st.hidden, detail, st.showNames, handles, rot?.deg, rot?.pivot, st.layout.colors, st.layout.wallColors, st.theme, dark, activeGroup, st.night, state, st.ghostFloor, st.ghostFloorAbove, st.labels, st.heat, st.cam.on, st.cam.size, st.cam.pos, this.thumbs.bust, this.locate, scaleBucket],
+      () => unsafeSVG(renderFloor(f, { lampLib: lampRenderer, scale: s, selection: sel, keep: st.sel && (st.sel.t === "furn" || st.sel.t === "unl") ? { t: st.sel.t, i: st.sel.i } : null, hiddenLayers: st.hidden, detail, showNames: st.showNames, editor: true, handles, trace: true, rotate: rot, colors: st.layout.colors, wallColors: st.layout.wallColors, theme: st.theme, dark, dimmed, night: st.night, daylight: outdoorShade(state?.["weather.home"]?.state, new Date().getHours()), state, tempWarn: this.temps.warnFor(st.floor), now: Date.now(), roomGlow: true, ghost, ghostAbove, labels: st.labels, heat: st.heat, camThumb, around: floorsAroundKey(st.layout, st.floor), locate: this.locate?.floor === st.floor ? { t: this.locate.t, i: this.locate.i } : null })),
+    );
     const find = findData(this);
     return html`
       <div class="narrow-note" id="narrowNote" role="status"><p>The Studio needs a wider screen.</p>${this.dashboardHref ? html`<p><a href=${this.dashboardHref}>Open the dashboard</a></p>` : nothing}</div>
@@ -1121,7 +1134,7 @@ export class FloorplanStudioEditor extends LitElement {
       <div class="ed">
         ${sideView(this, find.tree)}
         <div class=${`canvas${this.open3d ? " in3d" : ""}`}>
-          <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label=${`Floor plan, ${f.title || st.floor}`} class=${[this.draw || this.ruler || this.roofAddMode ? "drawing" : "", f.trace?.on === true ? "tracing" : ""].filter(Boolean).join(" ")} viewBox=${viewBox} @pointerdown=${this.onDown} @pointermove=${this.onMove} @pointerup=${this.onUp} @pointercancel=${this.onUp} @animationend=${this.onSwitchEnd} @dblclick=${this.onDblClick} @contextmenu=${(e: MouseEvent) => { e.preventDefault(); if (!this.ctxMenu) openCtxMenuAt(this, e.clientX, e.clientY); }}>${unsafeSVG(body)}</svg>
+          <svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label=${`Floor plan, ${f.title || st.floor}`} class=${[this.draw || this.ruler || this.roofAddMode ? "drawing" : "", f.trace?.on === true ? "tracing" : ""].filter(Boolean).join(" ")} viewBox=${viewBox} @pointerdown=${this.onDown} @pointermove=${this.onMove} @pointerup=${this.onUp} @pointercancel=${this.onUp} @animationend=${this.onSwitchEnd} @dblclick=${this.onDblClick} @contextmenu=${(e: MouseEvent) => { e.preventDefault(); if (!this.ctxMenu) openCtxMenuAt(this, e.clientX, e.clientY); }}><g class="fp-grid">${unsafeSVG(turnG(grid))}</g><g class="fp-plan">${planEl}</g><g class="fp-overlay">${unsafeSVG(turnG(overlay))}</g></svg>
           <!-- After the plan svg in the DOM, not before: specs and code that ask for "the first svg" must get the plan, not a button icon. It sits on top by z-index. -->
           <div class="zoom" role="group" aria-label="Zoom">
             <button class="btn" id="zin" title="Zoom in" aria-label="Zoom in" @click=${() => zoomBy(this, 1 / 1.25)}>+</button>
