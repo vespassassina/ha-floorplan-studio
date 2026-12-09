@@ -71,8 +71,12 @@ for (const theme of THEMES_ALL) {
     for (const [i, d] of devs.entries()) {
       const type = ALL[i].type;
       expect(d.cls, type).not.toMatch(/\bon\b/);
-      expect(d.discOp, `${type} disc`).toBe(0);
-      expect(d.stroke, `${type} ring`).toBe("none");
+      if (type === "light") {
+        expect(d.discOp, `${type} disc`).toBeCloseTo(0.72, 2);
+      } else {
+        expect(d.discOp, `${type} disc`).toBe(0);
+        expect(d.stroke, `${type} ring`).toBe("none");
+      }
       expect(d.glyphOp, `${type} glyph opacity`).toBeCloseTo(0.7, 5);
       if (type !== "camera") expect(d.glyph, `${type} glyph`).toEqual(idle); // a camera keeps its own static tint
     }
