@@ -207,6 +207,21 @@ export const onDown = (ed: FloorplanStudioEditor, ev: PointerEvent) => {
   if (ed.finished) { if (sameDouble(ed, ev) && ed.finished.presses === 0) ed.finished.presses = 1; else ed.finished = null; }
   // The edge reach (8 px) goes first: a thin tv lying flush on a wall must not swallow it with its own padded box.
   let hit = hitOf(ev.target as Element);
+  if (ed.vacCalPick) {
+    const pick = ed.vacCalPick;
+    const pt: Pt = [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10];
+    ed.commit((fl) => {
+      const dev = fl.devices[pick.devIndex];
+      if (!dev || dev.type !== "vacuum" || !("x" in dev) || !dev.vacuumMap) return;
+      const cur = dev.vacuumMap.cal ?? { m1: [0, 0] as Pt, p1: [Math.round(dev.x), Math.round(dev.y)] as Pt, m2: [1000, 0] as Pt, p2: [Math.round(dev.x + 100), Math.round(dev.y)] as Pt };
+      cur[pick.point] = pt;
+      dev.vacuumMap.cal = cur;
+    });
+    ed.vacCalPick = null;
+    ed.status = `Set vacuum calibration ${pick.point.toUpperCase()} to (${pt[0]}, ${pt[1]}) cm.`;
+    ed.requestUpdate();
+    return;
+  }
   if (ed.roofAddMode && f.roof && ed.roofAddMode !== "link" && hit.k !== "rrp" && hit.k !== "rhp") {
     const mode = ed.roofAddMode;
     const pt: Pt = ev.altKey ? round(p) : [gridRound(p[0], st.snapGrid), gridRound(p[1], st.snapGrid)];

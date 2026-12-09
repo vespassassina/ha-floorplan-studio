@@ -134,6 +134,12 @@ export function planOverlay(ed: FloorplanStudioEditor, k: number): string {
   f.rooms.forEach((r, ri) => { if (r.roof) drawRoofGraph(r.roof, ri); });
   if (s?.t === "dev") {
     const dv = f.devices[s.i];
+    if (dv?.type === "vacuum" && dv.vacuumMap?.cal) {
+      const { p1, p2 } = dv.vacuumMap.cal;
+      for (const [lbl, pt, col] of [["P1", p1, "#06b6d4"], ["P2", p2, "#f59e0b"]] as const) {
+        o.push(`<g pointer-events="none"><circle cx="${num(pt[0])}" cy="${num(pt[1])}" r="${num(7 * k)}" style="fill:${col};fill-opacity:.25;stroke:${col};stroke-width:${num(2 * k)}"/><text x="${num(pt[0] + 9 * k)}" y="${num(pt[1] + 4 * k)}"${upright(pt[0], pt[1])} font-size="${num(11 * k)}" style="fill:${col};font-weight:700">${lbl}</text></g>`);
+      }
+    }
     if (dv?.type === "light" && dv.lamp && "x" in dv) {
       const rot = ((dv.rot ?? 0) * Math.PI) / 180;
       const mode = dv.lamp.kind === "strip" || dv.lamp.kind === "ceiling" || dv.lamp.kind === "flood" ? dv.lamp.kind : null;

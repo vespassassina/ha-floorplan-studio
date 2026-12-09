@@ -5,7 +5,8 @@ export { defaultRoofTop, ridgeHandlesOf, wingRoofGeometry, roofElevationAt } fro
 export type { RidgeHandle, WingRoofGeom } from "./roof-wing";
 export { buildRoofFaces, nearestRidgeIndex, snapToOutline, seedDefaultRoofGraph, addRidgePoint, addHipPoint, removeRidgePoint, removeHipPoint, toggleRidgeEdge, offsetOutline, resolvedRoofLines } from "./roof-graph";
 export type { Pt3, RoofFace3D } from "./roof-graph";
-export { MAX_VACUUM_TRAIL_PTS, parseMapPt, projectVacuumPt, vacuumLiveAt } from "./vacuum-map";
+export { MAX_VACUUM_TRAIL_PTS, parseMapPt, parseMapAngle, extractPathPoints, projectVacuumPt, projectVacuumAngle, recordVacuumTrail, vacuumMapName, vacuumLiveAt } from "./vacuum-map";
+export type { VacuumLiveInfo } from "./vacuum-map";
 export { TEXTURES, TEXTURE_IDS, texturePatterns } from "./textures";
 export { furniturePaint, furniturePaintable } from "./furniture-paint";
 export type { Texture } from "./textures";

@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-09: Dreame vacuum interactive 2-point calibration, heading & 3D cleaning trail (S142)
+
+1. Extended `src/core/vacuum-map.ts` to parse nested `{ path: [...] }` and multi-segment path arrays (`Tasshack/dreame-vacuum` / Xiaomi Map Extractor), transform heading angles (`a`/`angle`/`phi`) into floorplan space (`projectVacuumAngle`), and accumulate an in-memory live trail (`recordVacuumTrail`) when the camera entity exposes no `path` array (clearing when `docked`).
+2. Added `.vac-dock` and `.vac-dir` SVG markers in `src/core/render.ts`, `vacTrails` on `Live3D` (`src/core/live-build.ts`), and `createTrails` in `src/card/three/fx.ts` + `view3d.ts` so cleaning trails render in both 2D and 3D.
+3. Added interactive 2-point calibration in Studio (`panels.ts`, `editor-app.ts`, `editor-pointer.ts`, `editor-overlay.ts`, `editor-keys.ts`): live camera status readout, 1-click **Use** map name, **Capture P1 (dock)** / **Capture P2 (robot)**, **Pick P1/P2 on plan** click mode, P1/P2 visual pins, and collapsible manual coordinate inputs.
+
 ## 2026-12-09: Floor & House Light Scenes on Card Overview + Mobile Quick-Room Strip (S141)
 
 1. Added `homeScenesCard` and `runCustomSceneObj` to the lazy Overview chunk (`src/card/overview/panel.ts`) so floor-scoped (`Floor.scenes`) and house-scoped (`Layout.scenes`) Light Designer scenes appear directly on the Card Home Overview with colour previews, live CW/CCW animated rotation (`↻`), and a `Scenes` visibility checkbox in `src/card/card-menu.ts`.

@@ -5341,3 +5341,11 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 
 - [x] **S141.1** Surfaced Floor (`f.scenes`) and House (`layout.scenes`) scenes in the Card Home Overview deck with colour previews, animated `↻` CW/CCW runner, and View-menu card visibility toggle (`overview/panel.ts`, `room-scenes-ui.ts`, `card-menu.ts`).
 - [x] **S141.2** Added compact horizontal scrollable `.fp-quick-rooms` chip bar on mobile (`!side`) with lit-room indicator dots and one-thumb room zoom/toggle (`overview/panel.ts`, `overview/css.ts`).
+
+---
+
+## Sprint 142 — Dreame Vacuum Interactive Calibration, Full Attribute Support & 3D Trail
+
+- [x] **S142.1** Upgraded `src/core/vacuum-map.ts` to parse `Tasshack/dreame-vacuum` & Xiaomi Map Extractor nested/multi-segment `path` shapes, robot heading angle (`a`/`angle`/`phi`), `map_name` readout, and live in-memory trail recording (`recordVacuumTrail`) when no `path` attribute is exposed (clearing on `docked`).
+- [x] **S142.2** Rendered 2D dock marker (`.vac-dock`) + heading chevron (`.vac-dir`) in `render.ts`, 3D cleaning trails (`createTrails` in `fx.ts`, `live-build.ts`, `view3d.ts`), and card trail caching (`floorplan-studio-card.ts`, `host.ts`).
+- [x] **S142.3** Added interactive 2-point Dreame calibration in Studio (`panels.ts`, `editor-app.ts`, `editor-pointer.ts`, `editor-overlay.ts`, `editor-keys.ts`) with live camera readout, Capture P1/P2 buttons, Pick P1/P2 on plan click mode, and P1/P2 overlay pins.
