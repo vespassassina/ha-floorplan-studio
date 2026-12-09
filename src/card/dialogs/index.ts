@@ -70,6 +70,7 @@ export interface DialogDeps {
   closeVacuum: (c: FloorplanStudioCard) => void;
   closeChooser: (c: FloorplanStudioCard) => void;
   closeCtx: (c: FloorplanStudioCard) => void;
+  closeMultiLight: (c: FloorplanStudioCard) => void;
   openPopup: (c: FloorplanStudioCard, sub: { device: Device; index: number }, at: { x: number; y: number }) => void;
   openHistory: (c: FloorplanStudioCard, entity: string, name: string) => void;
   pickRoom: (c: FloorplanStudioCard, index: number) => void;
@@ -278,11 +279,59 @@ function renderCtxMenu(d: DialogDeps, c: FloorplanStudioCard): unknown {
   `;
 }
 
+const ML_SWATCHES: readonly [string, [number, number]][] = [
+  ["#ff9e3d", [30, 76]], ["#ff5e5b", [1, 64]], ["#e040fb", [291, 74]], ["#7c4dff", [260, 70]], ["#29b6f6", [199, 83]], ["#26a69a", [174, 77]],
+];
+const ML_WHITES: readonly [string, number, string][] = [["2700K", 2700, "#ffc785"], ["4000K", 4000, "#fff0d6"], ["6500K", 6500, "#dceeff"]];
+
+function hexToHsCard(hex: string): [number, number] {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return [36, 65];
+  const n = parseInt(m[1], 16), r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), df = max - min;
+  let h = 0;
+  if (df > 1e-6) h = max === r ? ((g - b) / df + (g < b ? 6 : 0)) * 60 : max === g ? ((b - r) / df + 2) * 60 : ((r - g) / df + 4) * 60;
+  return [Math.round(h) % 360, max <= 1e-6 ? 0 : Math.round((df / max) * 100)];
+}
+
+/** S139: Floating multi-light popover shown after drag-selecting lights on the card. */
+function renderMultiLightPopover(d: DialogDeps, c: FloorplanStudioCard): unknown {
+  const ml = c._multiLight;
+  if (!ml || !ml.entities.length) return null;
+  const { html } = d;
+  const left = Math.max(8, Math.min(ml.x, window.innerWidth - 260));
+  const top = Math.max(8, Math.min(ml.y, window.innerHeight - 280));
+  const send = (service: "turn_on" | "turn_off", data: Record<string, unknown> = {}) => {
+    d.callService(c, "light", service, { entity_id: ml.entities, ...data });
+  };
+  return html`
+    <style>${DIALOGS_CSS}.fp-ml{position:fixed;z-index:26;width:248px;padding:10px 12px;border-radius:10px;background:var(--card-background-color,#1c1c1c);color:var(--primary-text-color,#eee);border:1px solid var(--divider-color,rgba(255,255,255,.16));box-shadow:0 8px 28px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:8px;font:13px/1.3 var(--ha-font-family-body,system-ui,sans-serif)}.fp-ml-h{display:flex;align-items:center;justify-content:space-between;font-weight:600}.fp-ml-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.fp-ml-btn{flex:1;padding:5px 8px;border-radius:6px;border:1px solid var(--divider-color,rgba(255,255,255,.2));background:transparent;color:inherit;cursor:pointer;font-size:12px}.fp-ml-sw{width:22px;height:22px;border-radius:50%;border:1px solid rgba(255,255,255,.35);cursor:pointer;padding:0}</style>
+    <div class="fp-ctx-backdrop" @click=${() => d.closeMultiLight(c)}></div>
+    <div class="fp-ml" role="dialog" aria-label="Selected lights" style="left:${left}px;top:${top}px" @keydown=${c._onDialogKeydown}>
+      <div class="fp-ml-h"><span>${ml.entities.length} light${ml.entities.length === 1 ? "" : "s"}</span><button type="button" class="fp-ml-btn" style="flex:0;padding:2px 8px" @click=${() => d.closeMultiLight(c)}>&times;</button></div>
+      <div class="fp-ml-row">
+        <button type="button" class="fp-ml-btn" @click=${() => send("turn_on")}>On</button>
+        <button type="button" class="fp-ml-btn" @click=${() => send("turn_off")}>Off</button>
+      </div>
+      <label style="font-size:11px;display:flex;flex-direction:column;gap:2px">Intensity<input type="range" min="1" max="100" value="80" @change=${(e: Event) => send("turn_on", { brightness_pct: Number((e.target as HTMLInputElement).value) })}></label>
+      <div class="fp-ml-row">
+        <input type="color" value="#ffb469" title="Colour" style="width:30px;height:24px;padding:0;border:0;background:transparent" @change=${(e: Event) => send("turn_on", { hs_color: hexToHsCard((e.target as HTMLInputElement).value) })}>
+        ${ML_SWATCHES.map(([hex, hs]) => html`<button type="button" class="fp-ml-sw" style="background:${hex}" @click=${() => send("turn_on", { hs_color: hs })}></button>`)}
+      </div>
+      <div class="fp-ml-row">
+        ${ML_WHITES.map(([lbl, k, hex]) => html`<button type="button" class="fp-ml-btn" style="border-bottom:3px solid ${hex}" @click=${() => send("turn_on", { color_temp_kelvin: k })}>${lbl}</button>`)}
+      </div>
+      <label style="font-size:11px;display:flex;flex-direction:column;gap:2px">White temp (K)<input type="range" min="2000" max="6500" step="100" value="2700" @change=${(e: Event) => send("turn_on", { color_temp_kelvin: Number((e.target as HTMLInputElement).value) })}></label>
+    </div>
+  `;
+}
+
 export function renderDialogs(d: DialogDeps, c: FloorplanStudioCard): unknown {
   return c._coverDialog ? renderCoverDialog(d, c)
     : c._vacuumDialog ? renderVacuumDialog(d, c)
     : c._chooserDialog ? renderChooserDialog(d, c)
     : c._offDialog ? renderOffDialog(d, c)
+    : c._multiLight ? renderMultiLightPopover(d, c)
     : c._ctxMenu ? renderCtxMenu(d, c)
     : null;
 }
@@ -291,6 +340,7 @@ export function handleDialogKeydown(d: DialogDeps, c: FloorplanStudioCard, e: Ke
   if (e.key === "Escape") {
     e.preventDefault();
     if (c._ctxMenu) d.closeCtx(c);
+    else if (c._multiLight) d.closeMultiLight(c);
     else if (c._vacuumDialog) d.closeVacuum(c);
     else if (c._chooserDialog) d.closeChooser(c);
     else if (c._offDialog) d.closeOff(c);

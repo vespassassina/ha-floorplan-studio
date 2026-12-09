@@ -30,7 +30,7 @@ import { liveDeps, sceneDeps, textureDeps } from "../core/three-deps";
 import { belowModeOf, type BelowMode, ROTATION_STEP, easeInOut, normaliseRotation, viewAround, type FloorView } from "./view-state";
 export { THEME_LABELS } from "./card-menu"; // the catalogue test reads it from here
 export { DOUBLE_TAP_MS, DOUBLE_TAP_PX } from "./card-zoom"; // the 3D host and its test read them from here
-import { dialogsTemplate, onDialogKeydown, openChooserDialog, openCoverDialog, openCtxMenu, openVacuumDialog } from "./card-dialogs";
+import { dialogsTemplate, onDialogKeydown, openChooserDialog, openCoverDialog, openCtxMenu, openMultiLight, openVacuumDialog } from "./card-dialogs";
 import type { CardCtxMenu } from "./dialogs";
 import { header, isTheme, isView, onMenuPick, optionsMenu } from "./card-menu";
 import { closeReplay, isReplaying, REPLAY_CSS, replayBar, replayEnergyOverlay, replayStates, replayTap, syncReplay, type ReplayState } from "./card-replay";
@@ -410,6 +410,9 @@ export class FloorplanStudioCard extends LitElement {
   _pickedLabels: boolean | null = null;
   _pickedNames: boolean | null = null;
   _pickedDeviceIcons: boolean | null = null;
+  _selectLightsMode = false;
+  _multiLight: { entities: string[]; x: number; y: number } | null = null;
+  _lightBox: { x0: number; y0: number; x1: number; y1: number } | null = null;
   _pickedRot: number | null = null;
   /** S33.8: the id of the saved view the viewer last picked from the Views section; it is the checked item until the viewer
    * does anything that is not that view (another floor, Reset view, a new config). View state like `_pickedRot`: never reset by `hass`. */
@@ -1856,7 +1859,7 @@ export class FloorplanStudioCard extends LitElement {
     });
     // The zoom buttons come after the plan's <svg> in the DOM (they are positioned, so order is not placement):
     // their own icon is an <svg> too, and `querySelector("svg")` must keep finding the plan first.
-    const stage = live3d ? html`<div class="fp-3d" @contextmenu=${this._onCardCtx} style="aspect-ratio:${fit.w} / ${fit.h}${[...deviceColourVars(this._layout!.colors), ...wallColourVars(this._layout!.wallColors)].map((v) => `;${v}`).join("")}"></div>` : html`<svg class=${svgClass} ?data-hide-dev-icons=${!this._deviceIcons()} viewBox="${box.x} ${box.y} ${box.w} ${box.h}" tabindex="0" role="group" aria-label=${t("Floor plan, {floor}", { floor: floorTitle(this, this._floorKey() ?? "") })} @focus=${this._onStageFocus} @blur=${this._onStageBlur} @pointerdown=${this._dropFocus} @contextmenu=${this._onCardCtx} ${planPatch(body)}></svg>`;
+    const stage = live3d ? html`<div class="fp-3d" @contextmenu=${this._onCardCtx} style="aspect-ratio:${fit.w} / ${fit.h}${[...deviceColourVars(this._layout!.colors), ...wallColourVars(this._layout!.wallColors)].map((v) => `;${v}`).join("")}"></div>` : html`<svg class=${svgClass} ?data-hide-dev-icons=${!this._deviceIcons()} viewBox="${box.x} ${box.y} ${box.w} ${box.h}" tabindex="0" role="group" aria-label=${t("Floor plan, {floor}", { floor: floorTitle(this, this._floorKey() ?? "") })} @focus=${this._onStageFocus} @blur=${this._onStageBlur} @pointerdown=${this._onStagePointerDown} @contextmenu=${this._onCardCtx} ${planPatch(body)}></svg>`;
     const note = this._fallback3d && this._viewPick() === "3d" ? html`<p class="fp-3d-note">${t(this._fallback3d)}</p>` : null;
     measureFrame(this);
     const stack3d = live3d ? (this._kiosk() ? null : html`<div class="fp-stack"><button type="button" class="fp-3d-tilt" aria-label=${t("Tilt up")} title=${t("Tilt up")} @click=${() => this._view3d?.tiltBy(-0.15)}>▲</button><button type="button" class="fp-3d-tilt" aria-label=${t("Tilt down")} title=${t("Tilt down")} @click=${() => this._view3d?.tiltBy(0.15)}>▼</button><button type="button" aria-label=${t("Reset camera")} title=${t("Reset camera")} @click=${() => { this._forgetCamera(); saveViewNow(this); this.requestUpdate(); }}>${this._icon(UI_ICONS.reset)}</button></div>`) : undefined;
@@ -1864,8 +1867,47 @@ export class FloorplanStudioCard extends LitElement {
     // Kiosk has no header: a menu the config still brings (`rotate_switch: true`) sits in the cluster, over the stack.
     const kioskMenu = this._kiosk() ? optionsMenu(this) : null;
     const cluster = kioskMenu || stackEl ? html`<div class="fp-cluster">${kioskMenu}${stackEl}</div>` : null;
-    return html`${header(this)}${this._kiosk() ? clockChipTemplate(this, true) : nothing}${stage}${note}${activePanel(this)}${cluster}${this._heatLegend()}${replayBar(this)}${replayEnergyOverlay(this)}${extrasOverlay(this)}${this._pulse ? html`<div class="fp-pulse" aria-hidden="true" hidden></div>` : null}${this._focusDev !== null ? html`<div class="fp-focus" aria-hidden="true" hidden></div>` : null}<div class="fp-focus-status" role="status">${this._focusText()}</div>${popupMarkup(this)}${dialogsTemplate(this)}${screensaverTemplate(this)}<div class="fp-tip" id="fp-tip" role="tooltip" hidden><b></b><span></span></div>`;
+    const lightBoxEl = this._lightBox ? html`<div style=${`position:fixed;z-index:24;pointer-events:none;border:2px dashed #60a5fa;background:rgba(96,165,250,.15);left:${Math.min(this._lightBox.x0, this._lightBox.x1)}px;top:${Math.min(this._lightBox.y0, this._lightBox.y1)}px;width:${Math.abs(this._lightBox.x1 - this._lightBox.x0)}px;height:${Math.abs(this._lightBox.y1 - this._lightBox.y0)}px`}></div>` : nothing;
+    return html`${header(this)}${this._kiosk() ? clockChipTemplate(this, true) : nothing}${stage}${lightBoxEl}${note}${activePanel(this)}${cluster}${this._heatLegend()}${replayBar(this)}${replayEnergyOverlay(this)}${extrasOverlay(this)}${this._pulse ? html`<div class="fp-pulse" aria-hidden="true" hidden></div>` : null}${this._focusDev !== null ? html`<div class="fp-focus" aria-hidden="true" hidden></div>` : null}<div class="fp-focus-status" role="status">${this._focusText()}</div>${popupMarkup(this)}${dialogsTemplate(this)}${screensaverTemplate(this)}<div class="fp-tip" id="fp-tip" role="tooltip" hidden><b></b><span></span></div>`;
   }
+
+  private _onStagePointerDown = (e: PointerEvent) => {
+    this._dropFocus();
+    if (e.button !== 0 || (!e.shiftKey && !this._selectLightsMode)) return;
+    const svg = e.currentTarget as SVGSVGElement;
+    const f = this._floor();
+    if (!f) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const x0 = e.clientX, y0 = e.clientY;
+    this._lightBox = { x0, y0, x1: x0, y1: y0 };
+    this.requestUpdate();
+    const move = (ev: PointerEvent) => {
+      this._lightBox = { x0, y0, x1: ev.clientX, y1: ev.clientY };
+      this.requestUpdate();
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      const b = this._lightBox;
+      this._lightBox = null;
+      this.requestUpdate();
+      if (!b || Math.hypot(b.x1 - b.x0, b.y1 - b.y0) < 8) return;
+      const rx0 = Math.min(b.x0, b.x1), rx1 = Math.max(b.x0, b.x1), ry0 = Math.min(b.y0, b.y1), ry1 = Math.max(b.y0, b.y1);
+      const ents: string[] = [];
+      svg.querySelectorAll<SVGGElement>("g.dev-light[data-d]").forEach((g) => {
+        const r = g.getBoundingClientRect();
+        if (r.right < rx0 || r.left > rx1 || r.bottom < ry0 || r.top > ry1) return;
+        const d = f.devices[Number(g.dataset.d)];
+        if (d?.type === "light" && d.entity && !ents.includes(d.entity)) ents.push(d.entity);
+      });
+      if (ents.length) openMultiLight(this, ents, ev.clientX, ev.clientY);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
 
   /** The view picked: the dropdown's, else `config.view`, else 2D. Config is untrusted, so junk is 2D, not an error. */
   _viewPick(): CardView {

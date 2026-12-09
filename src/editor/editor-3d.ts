@@ -35,6 +35,7 @@ import {
 import { offerAreaMove } from "./editor-ha";
 import { num } from "./editor-kit";
 import { polyPts, type PtRef } from "./state";
+import { selectDesignerRoom, toggleDesignerLight } from "./light-designer";
 import type { FloorplanStudioEditor } from "./editor-app";
 
 type Lib3d = typeof import("../card/three/host");
@@ -309,8 +310,14 @@ export class Studio3D {
 
     const floorSwitched = st.floor !== this.lastFloorKey;
     const mini = this.ed.showMini3d;
-    const f3d: Floor = mini ? { ...f, devices: [], unlinked: [] } : f;
-    const floorRefChanged = f !== this.lastFloorRef || mini !== this.lastMini3d || layout.colors !== this.lastColorsRef || layout.wallColors !== this.lastWallColorsRef;
+    const ldActive = this.ed.lightDesigner?.active === true;
+    const f3d: Floor = mini
+      ? { ...f, devices: [], unlinked: [] }
+      : ldActive
+        ? { ...f, devices: f.devices.filter((d) => d.type === "light"), unlinked: [] }
+        : f;
+    const modeTag = mini ? 1 : ldActive ? 2 : 0;
+    const floorRefChanged = f !== this.lastFloorRef || (modeTag !== 0) !== this.lastMini3d || layout.colors !== this.lastColorsRef || layout.wallColors !== this.lastWallColorsRef;
     let around: ReturnType<typeof floorsAroundKey> | undefined;
 
     if (floorSwitched || !this.lastSig || floorRefChanged) {
@@ -473,6 +480,11 @@ export class Studio3D {
     const hit = this.view.hit(ev.clientX, ev.clientY);
     const sel = selFromHit(f, hit);
 
+    if (this.ed.lightDesigner?.active) {
+      this.pendingClick = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, hit };
+      return;
+    }
+
     if (sel && (sel.t === "dev" || sel.t === "furn" || sel.t === "unl")) {
       const anchor = itemAnchor3D(f, sel), ray = this.view.rayAt(ev.clientX, ev.clientY);
       if (anchor && ray) {
@@ -571,7 +583,18 @@ export class Studio3D {
     const pc = this.pendingClick;
     this.pendingClick = null;
     if (pc && pc.id === ev.pointerId && ev.type === "pointerup" && !this.view?.dragged && Math.hypot(ev.clientX - pc.x, ev.clientY - pc.y) <= 6) {
-      this.ed.st.sel = selFromHit(this.ed.st.f, pc.hit);
+      const picked = selFromHit(this.ed.st.f, pc.hit);
+      if (this.ed.lightDesigner?.active) {
+        if (picked?.t === "dev") {
+          const lights = this.ed.st.f.devices.filter((d) => d.type === "light");
+          const dev = lights[picked.i] ?? this.ed.st.f.devices[picked.i];
+          if (dev?.type === "light" && dev.entity) toggleDesignerLight(this.ed, dev.entity);
+        } else if (picked?.t === "room") {
+          selectDesignerRoom(this.ed, picked.i);
+        }
+        return;
+      }
+      this.ed.st.sel = picked;
       this.ed.requestUpdate();
     }
   };

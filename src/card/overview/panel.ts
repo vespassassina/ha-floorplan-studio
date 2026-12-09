@@ -448,6 +448,13 @@ export function make(d: OverviewDeps) {
       </div>`;
   }
 
+  let activeAnimKey: string | null = null;
+  let activeAnimTimer: ReturnType<typeof setInterval> | null = null;
+  const stopAnimScene = () => {
+    if (activeAnimTimer !== null) { clearInterval(activeAnimTimer); activeAnimTimer = null; }
+    activeAnimKey = null;
+  };
+
   /** One tap on a scene button. A Home Assistant scene is `scene.turn_on`; a custom scene and the presets go through the light and switch services (`customCalls`, `presetCalls`). A custom scene that turns a switch off asks first. */
   function runScene(card: FloorplanStudioCard, key: string): void {
     const f = card._floor(), at = picked(card), call = card._hass?.callService;
@@ -455,19 +462,47 @@ export function make(d: OverviewDeps) {
     const [kind, id = ""] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
     const send = (c: { domain: string; service: string; data: Record<string, unknown> }) => callService(card, c.domain, c.service, c.data);
     if (kind === "ha") {
+      stopAnimScene();
       const hit = roomScenes(f, at, card._hass).ha.find((s) => s.entity === id);
       if (!hit) return;
       send(id.startsWith("script.")
         ? { domain: "script", service: hit.playing ? "turn_off" : "turn_on", data: { entity_id: id } }
         : { domain: "scene", service: "turn_on", data: { entity_id: id } });
     } else if (kind === "preset") {
+      stopAnimScene();
       if (id !== "on") return; // S24.8: the only preset left; the room's Lights off button is the off
       for (const c of presetCalls("on", roomScenes(f, at, card._hass).lights)) send(c);
     } else if (kind === "custom") {
       const scene = customScene(f, at, id);
       if (!scene) return;
       if (sceneNeedsConfirm(scene) && card._sceneAsk !== key) { card._sceneAsk = key; card.requestUpdate(); return; }
-      for (const c of customCalls(scene)) send(c);
+      if (scene.animation?.enabled) {
+        if (activeAnimKey === key) { stopAnimScene(); card._sceneAsk = null; card.requestUpdate(); return; }
+        stopAnimScene();
+        activeAnimKey = key;
+        const lit = scene.items.filter((it) => it.on && it.entity.startsWith("light."));
+        const n = lit.length;
+        const dir = scene.animation.direction === "ccw" ? -1 : 1;
+        const interval = Math.max(1, Math.min(120, scene.animation.interval || 5));
+        const trans = scene.animation.transition ?? Math.max(1, Math.round(interval * 0.8));
+        for (const c of customCalls(scene)) send(c);
+        if (n >= 2) {
+          let step = 0;
+          activeAnimTimer = setInterval(() => {
+            if (!card.isConnected || activeAnimKey !== key) { stopAnimScene(); return; }
+            step++;
+            const shift = ((step * dir) % n + n) % n;
+            const rotated = lit.map((it, i) => {
+              const src = lit[(i - shift + n) % n];
+              return { entity: it.entity, on: true, transition: trans, ...(src.brightness !== undefined ? { brightness: src.brightness } : {}), ...(src.hs ? { hs: src.hs } : src.kelvin !== undefined ? { kelvin: src.kelvin } : {}) };
+            });
+            for (const c of customCalls({ id: scene.id, name: scene.name, items: rotated })) send(c);
+          }, interval * 1000);
+        }
+      } else {
+        stopAnimScene();
+        for (const c of customCalls(scene)) send(c);
+      }
     }
     card._sceneAsk = null;
     card.requestUpdate();
