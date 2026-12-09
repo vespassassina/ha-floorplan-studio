@@ -1,7 +1,7 @@
 // The two light effects the live state draws on a floor (S12.5): the pool of a lit lamp and the motion edge of a room.
 // Both are flat meshes just above the room's floor, owned here so view3d.ts keeps the scene and the pointer. Frame of the
 // inputs: the plan's, cm; the meshes are in three.js' (x, up, planY). Nothing is imported from core (see palette.ts).
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshBasicMaterial, type Scene } from "three";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, type Scene } from "three";
 import { inPoly, MAX_POOLS, type Poly, type Rgb } from "./light";
 import { insetBand } from "./ring";
 
@@ -133,5 +133,37 @@ export function createRings(scene: Scene) {
     info: (rooms: readonly number[]) => rooms.map((room) => { const r = rings.get(room); return { room, visible: !!r?.mesh.visible, opacity: r?.mesh.visible ? r.mat.opacity : 0, colour: r?.colour ?? "#000000" }; }),
     /** Removes every band. `free` takes each material; the view passes one that may keep it, so its shader program is not compiled again (S22.F1). */
     dispose(free: (m: MeshBasicMaterial) => void = (m) => m.dispose()) { for (const r of rings.values()) { scene.remove(r.mesh); r.mesh.geometry.dispose(); free(r.mat); } rings.clear(); },
+  };
+}
+
+/** S142: 3D vacuum cleaning trails rendered just above the floor as crisp polylines. */
+export function createTrails(scene: Scene) {
+  let lines: Line[] = [];
+  let key = "";
+  const clear = () => {
+    for (const l of lines) { scene.remove(l); l.geometry.dispose(); (l.material as LineBasicMaterial).dispose(); }
+    lines = [];
+    key = "";
+  };
+  return {
+    set(trails: readonly (readonly [number, number][])[], z: number, colour: Color) {
+      const nextKey = trails.length ? `${z}|${colour.getHexString()}|${JSON.stringify(trails)}` : "";
+      if (nextKey === key) return;
+      clear();
+      key = nextKey;
+      for (const pts of trails) {
+        if (pts.length < 2) continue;
+        const pos = new Float32Array(pts.length * 3);
+        for (let i = 0; i < pts.length; i++) { pos[i * 3] = pts[i][0]; pos[i * 3 + 1] = z + 2; pos[i * 3 + 2] = pts[i][1]; }
+        const geo = new BufferGeometry();
+        geo.setAttribute("position", new BufferAttribute(pos, 3));
+        const mat = new LineBasicMaterial({ color: colour, transparent: true, opacity: 0.78, depthWrite: false });
+        const line = new Line(geo, mat);
+        line.renderOrder = 4;
+        scene.add(line);
+        lines.push(line);
+      }
+    },
+    dispose: clear,
   };
 }

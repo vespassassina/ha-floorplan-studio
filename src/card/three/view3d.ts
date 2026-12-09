@@ -16,7 +16,7 @@ import { glide } from "./frame3d";
 import { MARKER_R, Picker, type Pick, type Ray } from "./pick";
 import { dimRgb, parsePaintDim, roleStyle, wallOwnCss, type PaintDim } from "./palette";
 import { MAX_POOLS, outwardSign, pickLights, roomLifts, roomOfPoint, WALL_REACH, type Poly, type Rgb, type RoomShape } from "./light";
-import { createPools, createRings } from "./fx";
+import { createPools, createRings, createTrails } from "./fx";
 import { createGlow, type GlowSide, type GlowSpec } from "./glow";
 import { createRasters, textureKey, uvOf, type TextureTile } from "./tex";
 import { createOverlay, type Anchors } from "./overlay";
@@ -210,7 +210,7 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
   let pieceBodies: PieceBody[] = [];
   let devBodies: { index: number; type: string; body: string; emits: boolean; mesh: Mesh; mat: MeshLambertMaterial; rest: Color; lit: Mesh[]; on: boolean }[] = [];
   let ballIdx: number[] = [], ballRest: Color[] = [], anchors: Anchors = { devices: new Map(), rooms: new Map() };
-  const overlay = createOverlay(container), pools = createPools(scene), rings = createRings(scene), glow = createGlow(scene), suns = createSunPatches(scene), weatherFx = createWeatherFx(scene);
+  const overlay = createOverlay(container), pools = createPools(scene), rings = createRings(scene), trails = createTrails(scene), glow = createGlow(scene), suns = createSunPatches(scene), weatherFx = createWeatherFx(scene);
   let precipitating = false, lastWeatherT = 0;
   /** S38.4: the sun the patches were last built for, and what else they depend on; `sunBuilds` counts the builds (a test hook). */
   let patchSun = "", sunBuilds = 0, patchAz = 0, patchEl = 0;
@@ -606,6 +606,7 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
     for (const b of pieceBodies) { drop(b.mesh); if (b.twin) drop(b.twin); }
     parts = []; devBodies = []; pieceBodies = []; ballIdx = []; ballRest = [];
     rings.dispose(retire);
+    trails.dispose();
     roomShapes = []; roomSolid.clear();
     if (ring) { scene.remove(ring); ring.geometry.dispose(); retire(ring.material as LineDashedMaterial); ring = null; }
     if (markers) { scene.remove(markers); markers.geometry.dispose(); retire(markers.material as MeshLambertMaterial); markers.dispose(); markers = null; }
@@ -986,6 +987,9 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
       return { at: l.at, z: r ? r.z : 1.5, base: r ? r.base : gBox!, rgb: l.rgb, level: l.level, room: l.room, boost: mode.boost, scale: l.scale, lamp: l.lamp };
     }));
     container.dataset.pools = `${pools.visible()}/${poolLights.length}`;
+    let floorZ = 0;
+    for (const rs of roomSolid.values()) { floorZ = rs.z; break; }
+    trails.set(L.vacTrails ?? [], floorZ, paintOf("vacuum", undefined).colour);
     // The same lamps light the walls of their rooms: a lamp's own height is its icon's (held under the walls), else a standing lamp's.
     // S23.8: the theme kind is the one the 2D glow blends by (`--fp-glow-blend`, ink.ts themeExtras): multiply means a light theme.
     const light = getComputedStyle(probe).getPropertyValue("--fp-glow-blend").trim() === "multiply";

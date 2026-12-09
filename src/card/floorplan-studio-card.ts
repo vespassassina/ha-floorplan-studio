@@ -431,6 +431,8 @@ export class FloorplanStudioCard extends LitElement {
    * in memory too, so a floor remembers even when storage is blocked. `_memFloor` is the floor the live view state
    * (`_view`, `_pickedRot`, the camera) belongs to; `null` until the first render knows the floor. */
   _floorViews = new Map<string, FloorView>();
+  /** S142: in-memory live vacuum trails when the camera entity exposes no `path` array. */
+  _vacTrails = new Map<string, Pt[]>();
   _memFloor: string | null = null;
   /** The floor key the 3D view's scene was built for, and whether the person moved its camera on that floor. */
   _view3dKey: string | null = null;
@@ -1843,6 +1845,7 @@ export class FloorplanStudioCard extends LitElement {
       labels: this._labels(),
       showNames: this._names(),
       hideDeviceIcons: !this._deviceIcons(),
+      vacTrails: this._vacTrails,
       around: floorsAroundKey(this._layout!, this._floorKey()!),
       selectedRoom: this._picked() ?? undefined,
       hiddenLayers: this._hiddenLayers,

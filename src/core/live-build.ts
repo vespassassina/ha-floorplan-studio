@@ -63,6 +63,8 @@ export interface Live3D {
   /** Per furniture index; null for a piece that is not linked (it has no state of its own to show). */
   pieces: (LivePiece | null)[];
   rooms: (LiveRoom | null)[];
+  /** S142: active vacuum cleaning trails in floorplan cm (drawn on the 3D floor). */
+  vacTrails?: Pt[][];
 }
 
 /** `liveOf`, bound to the 2D plan's helpers. The 3D chunk builds one per view; `core/live.ts` binds the real ones for the tests. */
@@ -79,7 +81,7 @@ export function makeLiveOf(d: LiveDeps): (floor: Floor, o: RenderOpts, now: numb
     const solid = <T>(x: T, dummy: unknown): T => (typeof x === "object" && x !== null ? x : (dummy as T));
     const safe = { ...f, devices: devices.map((d) => solid(d, { type: "other", entity: "" })), rooms: rooms.map((r) => solid(r, { kind: "structure", pts: null })), doors: list(f.doors).map((d) => solid(d, { kind: "door" })) } as Floor;
     const isAttached = attachedTest(safe);
-    const lights: LiveLight[] = [], out: (LiveDevice | null)[] = [];
+    const lights: LiveLight[] = [], out: (LiveDevice | null)[] = [], vacTrails: Pt[][] = [];
     devices.forEach((d, i) => {
       out.push(null);
       try {
@@ -96,8 +98,9 @@ export function makeLiveOf(d: LiveDeps): (floor: Floor, o: RenderOpts, now: numb
           value = bad ? "–" : (d.entity && o.formatState?.(d.entity)) || s.state + (typeof s.attributes.unit_of_measurement === "string" ? `\u202F${s.attributes.unit_of_measurement}` : ""); // S23.1: as render.ts
         }
         const where = d.type === "person" ? personRoom(d, rooms, o) : -1, ring = where >= 0 ? ringOf(rooms[where]) : null;
-        const vacPos = d.type === "vacuum" && d.vacuumMap ? vacuumLiveAt(d, o.state).pos : null;
-        const moveAt = ring ? polyCentre(ring) : vacPos;
+        const vl = d.type === "vacuum" && d.vacuumMap ? vacuumLiveAt(d, o.state, o.vacTrails) : null;
+        if (vl && vl.trail.length >= 2) vacTrails.push(vl.trail);
+        const moveAt = ring ? polyCentre(ring) : (vl?.pos ?? null);
         const ct = o.camThumb, url = ct && ct.on === true && d.type === "camera" && !ct.failed?.has(d.entity) ? thumbUrl(o.state?.[d.entity], ct.bust) : null;
         out[i] = { type: String(d.type), klass: `dev dev-${d.type}${ac}${bound} ${cls}`, style: style.join(";"), icon, name: String(d.name ?? d.id ?? ""), value, state: base, playing: (d.type === "speaker" || d.type === "media") && s?.state === "playing", ...(moveAt ? { at: moveAt } : {}), ...(url ? { thumb: { url, ...thumbBox([0, 0], ct!, 1) } } : {}) };
         if (d.type === "light" && base === "on") {
@@ -145,7 +148,7 @@ export function makeLiveOf(d: LiveDeps): (floor: Floor, o: RenderOpts, now: numb
         return { name: typeof r.name === "string" && r.kind !== "structure" ? r.name : "", at: polyCentre(p), readout: owns ? roomReadout(r, o.state) : "", motion: m ? { radar: m.radar, on: m.on, v: m.v, pulseAge: motion.pulsing.get(i) ?? null } : null, ...(hz?.airBad ? { airBad: true } : {}), ...(hz?.smoke ? { smoke: true } : {}), ...(badges.length ? { badges } : {}) };
       } catch (e) { debugOnce("3D live state: a room could not be read", e); return null; }
     });
-    return { pulse: [MOTION_PULSES, MOTION_PULSE_S], night: !!o.night, labels: o.labels !== false, names: !!o.showNames, ...(o.sun ? { sun: o.sun } : {}), ...(o.weather ? { weather: o.weather } : {}), lights, heated, doors, devices: out, pieces, rooms: liveRooms };
+    return { pulse: [MOTION_PULSES, MOTION_PULSE_S], night: !!o.night, labels: o.labels !== false, names: !!o.showNames, ...(o.sun ? { sun: o.sun } : {}), ...(o.weather ? { weather: o.weather } : {}), lights, heated, doors, devices: out, pieces, rooms: liveRooms, ...(vacTrails.length ? { vacTrails } : {}) };
   }
   return liveOf;
 }

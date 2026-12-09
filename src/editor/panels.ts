@@ -3,7 +3,7 @@ import { live } from "./live-keep";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 import { repeat } from "lit/directives/repeat.js";
 import { DEVICE_TYPE_LABELS, DEFAULT_FLOOR_HEIGHT, drawsEffect, FX_MAX, FX_MIN, DEFAULT_SLAB, deviceZDefault, FURNITURE_HEIGHTS, FURNITURE_Z, UNLINKED_BASE, furnitureHeight, carSpec, carTop, unlinkedHeight, MAX_HEIGHT, ROOM_OWNS, UNLINKED_HEIGHTS, wallHeight, doorCeiling, doorSpan, entitiesForType, groupKind, inside, mainEntitiesByDevice, placedEntities, roomHaBox, typeForEntity, UI_ICONS } from "../core";
-import { worktopIndex, worktopPts, worktopTurn, STAIR_DIRECTIONS, STAIR_DIRECTION_LABELS, areaChoices, floorsAroundKey, resolveStairDirection, seedDefaultRoofGraph, customSceneColors } from "../core";
+import { worktopIndex, worktopPts, worktopTurn, STAIR_DIRECTIONS, STAIR_DIRECTION_LABELS, areaChoices, floorsAroundKey, resolveStairDirection, seedDefaultRoofGraph, customSceneColors, parseMapPt, extractPathPoints, vacuumMapName } from "../core";
 import type { RoomScene } from "../core";
 import type { SceneScope } from "./light-designer";
 import { DOOR_KINDS, FLOOR_COLOURS, wallColourMap, wallEdgeKey, TEXTURES, FURNITURE_SYMBOLS, ROOM_KINDS, STAIR_SHAPES, WALL_KINDS, EDGE_KINDS, dist, edgeRooms, deleteEdge, onEdge, insertPoint, removePoint, rotatePoly, setEdgeKind, snapped, stairSteps } from "../core";
@@ -95,6 +95,10 @@ export interface PanelCtx {
   /** S106 / S107: click-to-add / link mode for red ridge points or orange hip edge points. */
   roofAddMode?: "ridge" | "hip" | "link" | null;
   setRoofAddMode?: (mode: "ridge" | "hip" | "link" | null) => void;
+  /** S142: live HA entity states & interactive 2-point vacuum calibration picker. */
+  hassStates?: Record<string, { state: string; attributes?: Record<string, unknown> }>;
+  vacCalPick?: { devIndex: number; point: "p1" | "p2" } | null;
+  setVacCalPick?: (pick: { devIndex: number; point: "p1" | "p2" } | null) => void;
   /** S107: create a new Roof floor above the top floor with a custom overhang (cm), or re-apply overhang from the floor below. */
   addRoofWithOverhang?: (overhang: number) => void;
   applyRoofOverhang?: (overhang: number) => void;
@@ -1479,28 +1483,73 @@ function vacuumMapField(c: PanelCtx, i: number) {
     cur[key][axis] = Math.round(val * 10) / 10;
     v.cal = cur;
   });
+  const camState = vm?.camera ? c.hassStates?.[vm.camera] : undefined;
+  const camAttrs = (camState?.attributes && typeof camState.attributes === "object" ? camState.attributes : null) as Record<string, unknown> | null;
+  const liveCharger = camAttrs ? parseMapPt(camAttrs.charger_position) : null;
+  const liveVac = camAttrs ? (parseMapPt(camAttrs.vacuum_position) ?? parseMapPt(camAttrs.robot_position)) : null;
+  const liveMap = vacuumMapName(camAttrs);
+  const livePathCount = camAttrs ? extractPathPoints(camAttrs).length : 0;
+  const pick1 = c.vacCalPick?.devIndex === i && c.vacCalPick.point === "p1";
+  const pick2 = c.vacCalPick?.devIndex === i && c.vacCalPick.point === "p2";
+  const captureDock = () => {
+    if (!liveCharger) { c.say("No live charger_position found on map camera."); return; }
+    setVm((v) => {
+      const cur = v.cal ?? { m1: [...cal.m1] as Pt, p1: [...cal.p1] as Pt, m2: [...cal.m2] as Pt, p2: [...cal.p2] as Pt };
+      cur.m1 = [Math.round(liveCharger[0] * 10) / 10, Math.round(liveCharger[1] * 10) / 10];
+      cur.p1 = [Math.round(d.x * 10) / 10, Math.round(d.y * 10) / 10];
+      v.cal = cur;
+    });
+    c.say("Captured P1 from live dock position.");
+  };
+  const captureRobot = () => {
+    if (!liveVac) { c.say("No live vacuum_position found on map camera."); return; }
+    setVm((v) => {
+      const cur = v.cal ?? { m1: [...cal.m1] as Pt, p1: [...cal.p1] as Pt, m2: [...cal.m2] as Pt, p2: [...cal.p2] as Pt };
+      cur.m2 = [Math.round(liveVac[0] * 10) / 10, Math.round(liveVac[1] * 10) / 10];
+      v.cal = cur;
+    });
+    c.say("Captured P2 map coordinates from live robot. Now click Pick P2 on plan.");
+  };
   return html`
     ${heading("Vacuum map (Dreame)")}
     ${entityField(c, "vmapcam", "map camera", vm?.camera, "(none)", (v) => c.commit((f) => {
       const dev = f.devices[i];
       if (!dev) return;
-      if (!v) delete dev.vacuumMap;
+      if (!v) { delete dev.vacuumMap; c.setVacCalPick?.(null); }
       else dev.vacuumMap = { ...(dev.vacuumMap ?? {}), camera: v };
     }), "camera")}
     ${vm ? html`
+      ${camAttrs ? html`
+        <div class="hint" style="padding:6px 8px;border:1px solid var(--ed-line);border-radius:6px;margin:4px 0 6px;font-size:11px;line-height:1.45">
+          <div><strong>Live:</strong> ${liveMap ? html`Map <code>${liveMap}</code> ${vm.mapId !== liveMap ? html`<button class="btn" style="padding:1px 6px;font-size:10px;margin-left:4px" @click=${() => setVm((o) => { o.mapId = liveMap; })}>Use</button>` : nothing}` : "no map_name"} · ${livePathCount} trail pts</div>
+          <div>Dock: ${liveCharger ? `${Math.round(liveCharger[0])}, ${Math.round(liveCharger[1])}` : "—"} · Robot: ${liveVac ? `${Math.round(liveVac[0])}, ${Math.round(liveVac[1])}` : "—"}</div>
+        </div>
+      ` : nothing}
       ${text("map id / name (optional)", "vmapid", vm.mapId ?? "", (v) => setVm((o) => { if (v.trim()) o.mapId = v.trim(); else delete o.mapId; }))}
       <label class="chk"><input type="checkbox" .checked=${vm.showTrail !== false} @change=${(e: Event) => setVm((o) => { o.showTrail = (e.target as HTMLInputElement).checked; })}> Show cleaning trail</label>
-      ${hint("2-point calibration: map coordinates (m1, m2) to plan cm (p1, p2). Leave empty to anchor charger_position at the vacuum dock.")}
-      <div class="grid2">
-        ${number(c, "Map P1 X", "vm1x", cal.m1[0], (v) => setCal("m1", 0, v))}
-        ${number(c, "Map P1 Y", "vm1y", cal.m1[1], (v) => setCal("m1", 1, v))}
-        ${number(c, "Plan P1 X", "vp1x", cal.p1[0], (v) => setCal("p1", 0, v))}
-        ${number(c, "Plan P1 Y", "vp1y", cal.p1[1], (v) => setCal("p1", 1, v))}
-        ${number(c, "Map P2 X", "vm2x", cal.m2[0], (v) => setCal("m2", 0, v))}
-        ${number(c, "Map P2 Y", "vm2y", cal.m2[1], (v) => setCal("m2", 1, v))}
-        ${number(c, "Plan P2 X", "vp2x", cal.p2[0], (v) => setCal("p2", 0, v))}
-        ${number(c, "Plan P2 Y", "vp2y", cal.p2[1], (v) => setCal("p2", 1, v))}
-      </div>
+      ${c.setVacCalPick ? html`
+        <div class="hint" style="margin-top:4px">2-point calibration: capture dock (P1), send robot across the room, capture robot (P2) & click its spot on the plan.</div>
+        <div class="grid2" style="gap:4px;margin:6px 0">
+          <button class="btn" id="vacCapP1" ?disabled=${!liveCharger} title="Read live charger_position as Map P1 and this vacuum's dock as Plan P1" @click=${captureDock}>Capture P1 (dock)</button>
+          <button class="btn" id="vacPickP1" aria-pressed=${String(pick1)} style=${pick1 ? "border-color:#06b6d4;color:#06b6d4;font-weight:600" : ""} title="Click on the 2D plan to place Plan P1" @click=${() => c.setVacCalPick!(pick1 ? null : { devIndex: i, point: "p1" })}>${pick1 ? "Click plan for P1…" : "Pick P1 on plan"}</button>
+          <button class="btn" id="vacCapP2" ?disabled=${!liveVac} title="Read live vacuum_position as Map P2" @click=${captureRobot}>Capture P2 (robot)</button>
+          <button class="btn" id="vacPickP2" aria-pressed=${String(pick2)} style=${pick2 ? "border-color:#f59e0b;color:#f59e0b;font-weight:600" : ""} title="Click on the 2D plan where the robot currently sits" @click=${() => c.setVacCalPick!(pick2 ? null : { devIndex: i, point: "p2" })}>${pick2 ? "Click plan for P2…" : "Pick P2 on plan"}</button>
+        </div>
+        ${vm.cal ? html`<button class="btn" id="vacResetCal" style="margin-bottom:6px" @click=${() => setVm((o) => { delete o.cal; })}>Reset calibration</button>` : nothing}
+      ` : nothing}
+      <details style="margin-top:4px">
+        <summary style="cursor:pointer;font-size:11px;color:var(--ed-muted)">Manual coordinates (mm → cm)</summary>
+        <div class="grid2" style="margin-top:4px">
+          ${number(c, "Map P1 X", "vm1x", cal.m1[0], (v) => setCal("m1", 0, v))}
+          ${number(c, "Map P1 Y", "vm1y", cal.m1[1], (v) => setCal("m1", 1, v))}
+          ${number(c, "Plan P1 X", "vp1x", cal.p1[0], (v) => setCal("p1", 0, v))}
+          ${number(c, "Plan P1 Y", "vp1y", cal.p1[1], (v) => setCal("p1", 1, v))}
+          ${number(c, "Map P2 X", "vm2x", cal.m2[0], (v) => setCal("m2", 0, v))}
+          ${number(c, "Map P2 Y", "vm2y", cal.m2[1], (v) => setCal("m2", 1, v))}
+          ${number(c, "Plan P2 X", "vp2x", cal.p2[0], (v) => setCal("p2", 0, v))}
+          ${number(c, "Plan P2 Y", "vp2y", cal.p2[1], (v) => setCal("p2", 1, v))}
+        </div>
+      </details>
     ` : nothing}
   `;
 }
