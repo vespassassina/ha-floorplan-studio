@@ -5349,3 +5349,11 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 - [x] **S142.1** Upgraded `src/core/vacuum-map.ts` to parse `Tasshack/dreame-vacuum` & Xiaomi Map Extractor nested/multi-segment `path` shapes, robot heading angle (`a`/`angle`/`phi`), `map_name` readout, and live in-memory trail recording (`recordVacuumTrail`) when no `path` attribute is exposed (clearing on `docked`).
 - [x] **S142.2** Rendered 2D dock marker (`.vac-dock`) + heading chevron (`.vac-dir`) in `render.ts`, 3D cleaning trails (`createTrails` in `fx.ts`, `live-build.ts`, `view3d.ts`), and card trail caching (`floorplan-studio-card.ts`, `host.ts`).
 - [x] **S142.3** Added interactive 2-point Dreame calibration in Studio (`panels.ts`, `editor-app.ts`, `editor-pointer.ts`, `editor-overlay.ts`, `editor-keys.ts`) with live camera readout, Capture P1/P2 buttons, Pick P1/P2 on plan click mode, and P1/P2 overlay pins.
+
+---
+
+## Sprint 143 — Green CI & Full Test Suite Recovery
+
+- [x] **S143.1** Wrapped multi-light popover strings in `t()` (`src/card/dialogs/index.ts`) and added `Device icons`, `Select lights`, and `White temp` to all 9 i18n catalogues (`src/card/i18n/*.ts`).
+- [x] **S143.2** Fixed outdoor `road` exclusion in `src/card/three/sunpatch.ts`, padded `.lbl-tag` bounds check in `src/core/render.ts`, and `.fp-active-collapse` class conflict on the Overview `↺` Reset button (`src/card/overview/panel.ts`, `css.ts`).
+- [x] **S143.3** Updated `CHANGELOG.md` through `0.75.0` and reconciled `schema.test.ts`, `three-sunpatch.test.ts`, `panels.test.ts`, `card-keys.test.ts`, and `card.test.ts` so the entire 7,550+ Vitest suite and GitHub Actions `CI` pass cleanly.

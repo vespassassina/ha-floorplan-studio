@@ -128,7 +128,7 @@ describe("sunPatch: every opening kind and room kind is decided", () => {
   const SHINES_IN = ["window", "fullwindow", "glass", "slit", "open"];
   const NO_SUN = ["door", "sealed"];
   const INDOORS = ["room", "structure"];
-  const OUTDOORS = ["garden", "terrace", "pavement", "water", "zone", "fill"];
+  const OUTDOORS = ["garden", "terrace", "pavement", "road", "water", "zone", "fill"];
 
   it("each opening kind is in exactly one of the two lists, and the list says whether a patch falls", () => {
     for (const kind of DOOR_KINDS) {

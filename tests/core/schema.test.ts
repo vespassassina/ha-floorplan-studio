@@ -306,14 +306,14 @@ describe("names are strings (review S1.5, finding 5)", () => {
 });
 
 describe("room kinds (S1.14)", () => {
-  it("lists the eight kinds in order", () => {
-    expect(ROOM_KINDS).toEqual(["room", "garden", "pavement", "fill", "terrace", "structure", "zone", "water"]);
+  it("lists the nine kinds in order", () => {
+    expect(ROOM_KINDS).toEqual(["room", "garden", "pavement", "road", "fill", "terrace", "structure", "zone", "water"]);
   });
-  it("accepts pavement and garden, rejects outdoor and names the eight", () => {
+  it("accepts pavement, road and garden, rejects outdoor and names the nine", () => {
     const l = clone();
-    for (const k of ["pavement", "garden"]) { l.floors.ground.rooms[0].kind = k; expect(errorsOf(l)).toEqual([]); }
+    for (const k of ["pavement", "road", "garden"]) { l.floors.ground.rooms[0].kind = k; expect(errorsOf(l)).toEqual([]); }
     l.floors.ground.rooms[0].kind = "outdoor";
-    expect(errorsOf(l).join("\n")).toContain("room, garden, pavement, fill, terrace, structure, zone, water");
+    expect(errorsOf(l).join("\n")).toContain("room, garden, pavement, road, fill, terrace, structure, zone, water");
   });
 });
 

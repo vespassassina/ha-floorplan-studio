@@ -1593,7 +1593,8 @@ export function renderFloor(f: Floor, o: RenderOpts): string {
         if (!fits(c, size)) continue;
         const box = textBox(c, size, len);
         if (!placed.some((q) => meets(box, q)) && !onLine(box)) { placed.push(box); words.add(box); return { at: c, size }; }
-        if ((!best.tag || size > best.tag.size) && ![...words].some((q) => meets(box, q))) best.tag = { at: c, size, tag: true };
+        const tagBox: Box = [box[0] - 2 * kt, box[1] - kt, box[2] + 4 * kt, box[3] + 2 * kt];
+        if ((!best.tag || size > best.tag.size) && inB(tagBox) && ![...words].some((q) => meets(box, q))) best.tag = { at: c, size, tag: true };
       }
       return null;
     };

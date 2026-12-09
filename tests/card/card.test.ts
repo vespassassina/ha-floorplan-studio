@@ -1751,14 +1751,22 @@ describe("FloorplanStudioCard", () => {
       expect(box.y + box.h / 2).toBeCloseTo(f.y + f.h / 2, 6);
     });
 
-    it("center alone (zoom_level unset) changes nothing: the box is fit exactly", async () => {
+    it("center alone (zoom_level unset) keeps fit size and shifts towards center (S120 pan-at-fit-zoom)", async () => {
       const el = await withConfig({ center: [123, 456] });
-      expect(viewBox(el)).toEqual(fit());
+      const b = viewBox(el), f = fit();
+      expect(b.w).toBeCloseTo(f.w, 6);
+      expect(b.h).toBeCloseTo(f.h, 6);
+      expect(b.x + b.w / 2).toBeCloseTo(123, 6);
+      expect(b.y + b.h / 2).toBeCloseTo(456, 6);
     });
 
-    it("center alone with zoom_level explicitly 1 also changes nothing", async () => {
+    it("center alone with zoom_level explicitly 1 behaves the same as zoom_level unset", async () => {
       const el = await withConfig({ center: [123, 456], zoom_level: 1 });
-      expect(viewBox(el)).toEqual(fit());
+      const b = viewBox(el), f = fit();
+      expect(b.w).toBeCloseTo(f.w, 6);
+      expect(b.h).toBeCloseTo(f.h, 6);
+      expect(b.x + b.w / 2).toBeCloseTo(123, 6);
+      expect(b.y + b.h / 2).toBeCloseTo(456, 6);
     });
 
     it("neither key set: fit, exactly as before S9.6", async () => {
@@ -1972,7 +1980,7 @@ describe("FloorplanStudioCard", () => {
       expect(box(el).w).toBeLessThan(fit.w);
     });
 
-    it("with no zoom_level pin a drag stays put: the whole floor is already on screen, nothing to reveal", async () => {
+    it("with no zoom_level pin a drag pans the plan at fit zoom (S120) without changing width", async () => {
       const el = await mountDraggable({ zoom: false }); // no center/zoom_level: home is the whole floor, i.e. fit
       const fit = box(el);
       const svg = el.shadowRoot!.querySelector("svg")!;
@@ -1981,7 +1989,9 @@ describe("FloorplanStudioCard", () => {
       at(svg, "pointermove", 140, 100);
       at(svg, "pointerup", 140, 100);
       await el.updateComplete;
-      expect(box(el)).toEqual(fit);
+      const panned = box(el);
+      expect(panned.w).toBeCloseTo(fit.w, 6);
+      expect(panned.x).toBeCloseTo(fit.x - 40 * (fit.w / 300), 6);
     });
   });
 });

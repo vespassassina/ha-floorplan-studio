@@ -1098,7 +1098,7 @@ export function make(d: OverviewDeps) {
           ${summary ? html`<button type="button" class="fp-back" aria-label=${t("Back")} title=${t("Back")} @click=${() => back(c)}>←</button>` : nothing}
           <span class="fp-active-title">${t("Home")}${crumb ? html`<span class="fp-crumb"> › ${crumb}</span>` : nothing}</span>
           ${summary ? nothing : allFloorsBtn}
-          <button type="button" class="fp-active-collapse fp-ov-reset" aria-label=${t("Reset view")} title=${t("Reset view")} @click=${() => resetPositions(c, summary ? "room" : "home", shown)}>↺</button>
+          <button type="button" class="fp-ov-reset" aria-label=${t("Reset view")} title=${t("Reset view")} @click=${() => resetPositions(c, summary ? "room" : "home", shown)}>↺</button>
           ${summary
           ? nothing
           : html`<button

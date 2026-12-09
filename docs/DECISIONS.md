@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-09: Full Vitest suite & CI recovery (S143)
+
+1. Moved `.fp-ml*` CSS rules into `DIALOGS_CSS` and wrapped all multi-light popover copy in `t()` (`src/card/dialogs/index.ts`), adding `Device icons`, `Select lights`, and `White temp` to all 9 language catalogues.
+2. Fixed three real bugs caught by the full suite: added `"road"` to `OUTDOORS` in `src/card/three/sunpatch.ts`, checked the padded `.lbl-tag` rectangle against `bounds` in `src/core/render.ts`, and removed `.fp-active-collapse` from the Overview `↺` Reset button (`src/card/overview/panel.ts`, `css.ts`) so collapse button selection and keyboard focus target the fold button.
+3. Updated `CHANGELOG.md` through `0.75.0` and reconciled `schema.test.ts`, `panels.test.ts`, `card-keys.test.ts`, and `card.test.ts` with `road` and S120 pan-at-fit-zoom behaviour.
+
 ## 2026-12-09: Dreame vacuum interactive 2-point calibration, heading & 3D cleaning trail (S142)
 
 1. Extended `src/core/vacuum-map.ts` to parse nested `{ path: [...] }` and multi-segment path arrays (`Tasshack/dreame-vacuum` / Xiaomi Map Extractor), transform heading angles (`a`/`angle`/`phi`) into floorplan space (`projectVacuumAngle`), and accumulate an in-memory live trail (`recordVacuumTrail`) when the camera entity exposes no `path` array (clearing when `docked`).
