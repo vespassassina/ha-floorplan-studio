@@ -18,8 +18,17 @@ function ensureDialogs(c: FloorplanStudioCard): void {
 
 /** Whether any of the card's dialogs is open. Only one is ever open; each `open…Dialog` checks this first. */
 export function dialogOpen(c: FloorplanStudioCard): boolean {
-  return !!(c._coverDialog || c._vacuumDialog || c._chooserDialog || c._offDialog || c._ctxMenu);
+  return !!(c._coverDialog || c._vacuumDialog || c._chooserDialog || c._offDialog || c._ctxMenu || c._multiLight);
 }
+
+export function openMultiLight(c: FloorplanStudioCard, entities: string[], x: number, y: number): void {
+  if (!entities.length) return;
+  closePopup(c);
+  c._multiLight = { entities, x, y };
+  ensureDialogs(c);
+  c.requestUpdate();
+}
+export function closeMultiLight(c: FloorplanStudioCard): void { c._multiLight = null; c.requestUpdate(); }
 
 export const openCtxMenu = (c: FloorplanStudioCard, e: MouseEvent): void => {
   e.preventDefault();
@@ -74,7 +83,7 @@ export function closeOffDialog(c: FloorplanStudioCard): void { c._offDialog = nu
 const deps: DialogDeps = {
   html, nothing, t, fireEvent, callService, coverService,
   closeCover: closeCoverDialog, closeOff: closeOffDialog, closeVacuum: closeVacuumDialog, closeChooser: closeChooserDialog,
-  closeCtx: closeCtxMenu,
+  closeCtx: closeCtxMenu, closeMultiLight,
   openPopup: (c, sub, at) => openPopup(c, sub, at, null),
   openHistory: (c, entity, name) => openHistory(c, name, [entity]),
   pickRoom,

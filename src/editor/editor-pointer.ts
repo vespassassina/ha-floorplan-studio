@@ -9,6 +9,7 @@ import { moveDevices } from "./bulk";
 import { offerAreaMove } from "./editor-ha";
 import { marqueeHits } from "./selection";
 import { closeCtxMenu } from "./editor-popups";
+import { addDesignerLights, selectDesignerRoom, toggleDesignerLight } from "./light-designer";
 import { ctxTargetFor } from "./ctx-menu";
 import { formatRulerMeasure } from "./ruler";
 import type { FloorplanStudioEditor } from "./editor-app";
@@ -189,6 +190,19 @@ export const onDown = (ed: FloorplanStudioEditor, ev: PointerEvent) => {
   if (ed.draw) { drawClick(ed, p, ev.altKey, ev); return; }
   // Review 29: Align is read-only. A press on the plan only pans (the wheel still zooms); nothing is selected, dragged or marqueed, so no invisible selection can be deleted.
   if (ed.aligning) { ed.drag = { type: "pan", sx: ev.clientX, sy: ev.clientY, v: { ...st.view }, button: 0, moved: false }; capture(); return; }
+  // S139: Light Designer mode locks everything except light selection (click light, drag marquee, or click room).
+  if (ed.lightDesigner?.active) {
+    const hLd = hitOf(ev.target as Element);
+    if (hLd.k === "dev" && f.devices[hLd.i]?.type === "light" && f.devices[hLd.i].entity) {
+      toggleDesignerLight(ed, f.devices[hLd.i].entity);
+      return;
+    }
+    const click: Sel | undefined = hLd.k === "room" ? { t: "room", i: hLd.i } : undefined;
+    ed.drag = { type: "marquee", a: [ev.clientX, ev.clientY], cur: [ev.clientX, ev.clientY], quad: null, click, moved: false };
+    capture();
+    ed.requestUpdate();
+    return;
+  }
   // A press elsewhere, or late, is not the second click of that pair; a third press means the user double-clicked on purpose.
   if (ed.finished) { if (sameDouble(ed, ev) && ed.finished.presses === 0) ed.finished.presses = 1; else ed.finished = null; }
   // The edge reach (8 px) goes first: a thin tv lying flush on a wall must not swallow it with its own padded box.
@@ -740,6 +754,19 @@ export function selectDevices(ed: FloorplanStudioEditor, is: number[]) {
 export function endMarquee(ed: FloorplanStudioEditor, d: Extract<Drag, { type: "marquee" }>, ev: PointerEvent) {
   const st = ed.st;
   if (ev.type === "pointercancel") { ed.requestUpdate(); return; }
+  if (ed.lightDesigner?.active) {
+    if (!d.moved) {
+      if (d.click?.t === "room") selectDesignerRoom(ed, d.click.i);
+      ed.requestUpdate();
+      return;
+    }
+    const quad = marqueeQuad(ed, d.a, [ev.clientX, ev.clientY]);
+    const hits = marqueeHits(st.f, quad, (i) => st.f.devices[i]?.type !== "light" || !st.f.devices[i]?.entity);
+    const entities = hits.map((i) => st.f.devices[i]?.entity).filter((e): e is string => Boolean(e));
+    addDesignerLights(ed, entities);
+    ed.requestUpdate();
+    return;
+  }
   if (!d.moved) { if (d.click) st.sel = d.click; ed.requestUpdate(); return; }
   const quad = marqueeQuad(ed, d.a, [ev.clientX, ev.clientY]);
   const hits = marqueeHits(st.f, quad, (i) => !drawnDevice(ed, i));

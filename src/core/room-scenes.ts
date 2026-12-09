@@ -15,7 +15,7 @@ export interface SceneHass {
 }
 export interface HaSceneRow { entity: string; name: string; playing?: boolean; colors?: string[] }
 export interface SceneCall { domain: string; service: string; data: Record<string, unknown> }
-export interface RoomSceneMenu { ha: HaSceneRow[]; custom: { id: string; name: string; confirm: boolean; colors?: string[] }[]; lights: string[] }
+export interface RoomSceneMenu { ha: HaSceneRow[]; custom: { id: string; name: string; confirm: boolean; colors?: string[]; animated?: boolean }[]; lights: string[] }
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
@@ -58,8 +58,8 @@ function dedupeColors(list: string[]): string[] {
   return out;
 }
 
-/** S117: extract up to 4 representative CSS colours from a custom RoomScene's lit items. */
-function customSceneColors(scene: Record<string, unknown>): string[] {
+/** S117/S139: extract up to 4 representative CSS colours from a custom RoomScene's lit items. */
+export function customSceneColors(scene: Record<string, unknown>): string[] {
   if (!Array.isArray(scene.items)) return [];
   const out: string[] = [];
   for (const it of scene.items as unknown[]) {
@@ -245,7 +245,8 @@ export function roomScenes(f: Floor, index: number, hass: SceneHass | null | und
     if (seenCustom.has(nk)) return [];
     seenCustom.add(nk);
     const colors = customSceneColors(s);
-    return [{ id: s.id, name: s.name, confirm: sceneNeedsConfirm(s as unknown as RoomScene), ...(colors.length ? { colors } : {}) }];
+    const animated = isObj(s.animation) && s.animation.enabled === true;
+    return [{ id: s.id, name: s.name, confirm: sceneNeedsConfirm(s as unknown as RoomScene), ...(colors.length ? { colors } : {}), ...(animated ? { animated: true } : {}) }];
   });
   const ha = haScenesFor(room, hass).filter((h) => !seenCustom.has(normSceneName(h.name, roomName)));
   const lights = [...new Set((roomSummary(f, index, undefined, {})?.devices ?? []).filter((d) => d.type === "light").map((d) => d.entity))];
@@ -256,6 +257,31 @@ export function roomScenes(f: Floor, index: number, hass: SceneHass | null | und
 export function customScene(f: Floor, index: number, id: string): RoomScene | undefined {
   const list = f.rooms[index]?.scenes;
   return Array.isArray(list) ? list.find((s) => isObj(s) && s.id === id) : undefined;
+}
+
+/**
+ * S139: Generates service calls for step `step` of an animated light scene, rotating colour/kelvin/brightness
+ * CW (forward) or CCW (backward) across the lit light items in the scene with smooth transition.
+ */
+export function rotatedSceneCalls(scene: RoomScene, step: number): SceneCall[] {
+  if (!isObj(scene) || !Array.isArray(scene.items)) return [];
+  const litLights = scene.items.filter((it) => isObj(it) && it.on === true && str(it.entity) && it.entity.startsWith("light."));
+  const n = litLights.length;
+  if (n < 2) return customCalls(scene);
+  const anim = scene.animation;
+  const dir = anim?.direction === "ccw" ? -1 : 1;
+  const interval = anim && fin(anim.interval) ? Math.max(1, Math.min(120, anim.interval)) : 5;
+  const trans = anim && fin(anim.transition) ? Math.max(0, Math.min(60, anim.transition)) : Math.max(1, Math.round(interval * 0.8 * 10) / 10);
+  const shift = ((step * dir) % n + n) % n;
+  const rotatedItems: SceneItem[] = litLights.map((it, i) => {
+    const src = litLights[(i - shift + n) % n];
+    const next: SceneItem = { entity: it.entity, on: true, transition: trans };
+    if (fin(src.brightness)) next.brightness = src.brightness;
+    if (Array.isArray(src.hs) && fin(src.hs[0]) && fin(src.hs[1])) next.hs = [src.hs[0], src.hs[1]];
+    else if (fin(src.kelvin)) next.kelvin = src.kelvin;
+    return next;
+  });
+  return customCalls({ id: scene.id, name: scene.name, items: rotatedItems });
 }
 
 export type { SceneItem };

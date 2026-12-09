@@ -3,6 +3,7 @@ import { num, planZero } from "./editor-kit";
 import { polyPts, ptOf } from "./state";
 import { type Corner, looseEnds } from "./ops";
 import { rulerSvg } from "./ruler";
+import { lightDesignerOverlay } from "./light-designer";
 import type { FloorplanStudioEditor } from "./editor-app";
 
 // ---- drawing: the measure grid and the handles over the plan ---------------------------------------------
@@ -171,5 +172,7 @@ export function planOverlay(ed: FloorplanStudioEditor, k: number): string {
   ts?.forEach((p) => o.push(`<circle class="dp first" cx="${num(p[0])}" cy="${num(p[1])}" r="${num(5 * k)}"/>`));
   // S83: interactive measurement ruler overlay.
   if (ed.ruler) o.push(rulerSvg(ed.ruler, k, st.turnDeg));
+  const ldOv = lightDesignerOverlay(ed, k);
+  if (ldOv) o.push(ldOv);
   return o.join("");
 }

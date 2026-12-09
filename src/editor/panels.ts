@@ -3,7 +3,9 @@ import { live } from "./live-keep";
 import { unsafeSVG } from "lit/directives/unsafe-svg.js";
 import { repeat } from "lit/directives/repeat.js";
 import { DEVICE_TYPE_LABELS, DEFAULT_FLOOR_HEIGHT, drawsEffect, FX_MAX, FX_MIN, DEFAULT_SLAB, deviceZDefault, FURNITURE_HEIGHTS, FURNITURE_Z, UNLINKED_BASE, furnitureHeight, carSpec, carTop, unlinkedHeight, MAX_HEIGHT, ROOM_OWNS, UNLINKED_HEIGHTS, wallHeight, doorCeiling, doorSpan, entitiesForType, groupKind, inside, mainEntitiesByDevice, placedEntities, roomHaBox, typeForEntity, UI_ICONS } from "../core";
-import { worktopIndex, worktopPts, worktopTurn, STAIR_DIRECTIONS, STAIR_DIRECTION_LABELS, areaChoices, floorsAroundKey, resolveStairDirection, seedDefaultRoofGraph } from "../core";
+import { worktopIndex, worktopPts, worktopTurn, STAIR_DIRECTIONS, STAIR_DIRECTION_LABELS, areaChoices, floorsAroundKey, resolveStairDirection, seedDefaultRoofGraph, customSceneColors } from "../core";
+import type { RoomScene } from "../core";
+import type { SceneScope } from "./light-designer";
 import { DOOR_KINDS, FLOOR_COLOURS, wallColourMap, wallEdgeKey, TEXTURES, FURNITURE_SYMBOLS, ROOM_KINDS, STAIR_SHAPES, WALL_KINDS, EDGE_KINDS, dist, edgeRooms, deleteEdge, onEdge, insertPoint, removePoint, rotatePoly, setEdgeKind, snapped, stairSteps } from "../core";
 import { BADGE_KINDS, CAR_MODELS, DEVICE_BODIES, ENERGY_KINDS, ENERGY_SHOWS, LAMP_BOUNDS, LAMP_KINDS, MAX_CAR_ATTACHED, MIN_MOISTURE, ROOF_SHAPES, ROOM_CORNERS, isEntityId, isLinkable, strictEntity, validate, type BadgeKind, type RoofShape } from "../core/schema";
 import { LAMP_DEFAULTS, bodyOf, furniturePaintable } from "../core";
@@ -100,6 +102,8 @@ export interface PanelCtx {
   placeArea(roomIndex: number): void;
   /** S17.3: opens the scene designer on scene `id` of room `roomIndex` (null: a new scene). */
   designScene(roomIndex: number, id: string | null): void;
+  /** S139: opens the Light Designer mode in 2D/3D for a room/floor/house scene. */
+  openLightDesigner?: (opts: { scope: SceneScope; scene?: RoomScene | null; preselectRoomIndex?: number }) => void;
   /** S4.5: create an HA group of the devices at `is` (all one kind), named `name`, after asking. Absent without a writer. */
   createGroup?: (is: number[], kind: "light" | "motion", name: string) => void;
   /** S4.6: build and create the "switch controls..." automation for the switch at `devIndex`, after asking, then open it in HA. Absent without a writer. */
@@ -949,6 +953,9 @@ function roomSensors(c: PanelCtx, i: number) {
  * and are not edited here (Hue scenes live on the bridge). Custom scenes follow, each with Edit (the designer, S17.3) and Delete.
  * Every gesture is one `commit`, one undo step.
  */
+let renamingSceneKey: string | null = null;
+let sceneActionKey: { key: string; mode: "copy" | "assign" } | null = null;
+
 function roomScenesPanel(c: PanelCtx, i: number) {
   const r = c.st.f.rooms[i];
   if (!ROOM_OWNS[r.kind]) return nothing;
@@ -960,17 +967,102 @@ function roomScenesPanel(c: PanelCtx, i: number) {
   const nameOf = (id: string) => sceneRows.find((e) => e.id === id)?.name ?? id;
   const w = (fn: (room: Room) => void) => c.commit((f) => { fn(f.rooms[i]); });
   const custom = r.scenes ?? [];
-  return section(c, "room:scenes", "Scenes", html`
+  const floorKey = c.st.floor;
+  const allTargets: { val: string; label: string; floor: string; roomId?: string }[] = [
+    { val: "house", label: "House (all floors)", floor: "" },
+    ...Object.entries(c.st.layout.floors).flatMap(([fk, fl]) => [
+      { val: `floor:${fk}`, label: `Floor: ${fl.title || fk}`, floor: fk },
+      ...fl.rooms.filter((rm) => ROOM_OWNS[rm.kind]).map((rm) => ({ val: `room:${fk}:${rm.id}`, label: `${fl.title || fk} › ${rm.name || rm.id}`, floor: fk, roomId: rm.id })),
+    ]),
+  ];
+
+  const copyOrMove = (sc: RoomScene, targetVal: string, move: boolean) => {
+    if (!targetVal) return;
+    const ok = c.st.editLayout((lay) => {
+      let dstList: RoomScene[] | null = null;
+      if (targetVal === "house") dstList = (lay.scenes ??= []);
+      else if (targetVal.startsWith("floor:")) {
+        const fl = lay.floors[targetVal.slice(6)];
+        if (fl) dstList = (fl.scenes ??= []);
+      } else if (targetVal.startsWith("room:")) {
+        const rest = targetVal.slice(5), sep = rest.indexOf(":");
+        const fl = lay.floors[rest.slice(0, sep)];
+        const rm = fl?.rooms.find((x) => x.id === rest.slice(sep + 1));
+        if (rm) dstList = (rm.scenes ??= []);
+      }
+      if (!dstList) return lay;
+      const srcRoom = lay.floors[floorKey]?.rooms[i];
+      if (!srcRoom) return lay;
+      if (move && targetVal === `room:${floorKey}:${r.id}`) return lay;
+      let n = dstList.length + 1;
+      while (dstList.some((x) => x.id === `scene-${n}`)) n++;
+      const clone: RoomScene = structuredClone(sc);
+      clone.id = `scene-${n}`;
+      if (dstList.some((x) => x.name === clone.name)) clone.name = `${clone.name} (copy)`;
+      dstList.push(clone);
+      if (move) {
+        srcRoom.scenes = (srcRoom.scenes ?? []).filter((x) => x.id !== sc.id);
+        if (!srcRoom.scenes.length) delete srcRoom.scenes;
+      }
+      return lay;
+    });
+    sceneActionKey = null;
+    if (ok) { c.edited?.(true); c.say(move ? `Reassigned "${sc.name}"` : `Copied "${sc.name}"`); }
+  };
+
+  return section(c, "room:scenes", `Scenes (${custom.length + inArea.length + extra.length})`, html`
     ${hint("Shown as buttons on the card.")}
-    ${ha ? html`${inArea.map((e) => html`<div class="scene-item" data-ha-scene=${e.id}><span>${e.name}</span><small class="tag">Home Assistant · this area</small></div>`)}
-      ${extra.map((e, k) => html`<div class="scene-item" data-ha-scene=${e}>${removeX(`rsc-ha-rm-${k}`, nameOf(e), () => w((room) => { setRoomHaScenes(room, extra.filter((x) => x !== e)); }))}<span>${nameOf(e)}</span><small class="tag">Home Assistant · offered</small></div>`)}
-      ${more.length ? html`${hint("Add a Home Assistant scene from another area to this room's card.")}<label for="rsc-ha-add">Offer another scene</label><select id="rsc-ha-add" .value=${live("")} @change=${(e: Event) => { const v = val(e); if (v) w((room) => { setRoomHaScenes(room, [...extra, v]); }); c.refresh(); }}><option value="">(a Home Assistant scene)</option>${more.map((e) => html`<option value=${e.id}>${e.name}</option>`)}</select>` : nothing}` : nothing}
-    ${custom.map((sc, k) => html`<div class="scene-item" data-scene=${sc.id}>
-      <span>${sc.name}</span><small class="tag">${sc.items.length} device${sc.items.length === 1 ? "" : "s"}</small>
-      ${button(`rsc-edit-${k}`, "Edit", () => c.designScene(i, sc.id))}
-      ${button(`rsc-del-${k}`, "Delete", () => w((room) => { removeScene(room, sc.id); }), "warn", "Removes the scene. Undo brings it back.")}
-    </div>`)}
-    <p>${button("rsc-new", "New scene", () => c.designScene(i, null), "primary", "Opens the scene designer.")}</p>`);
+    <details class="pnl-sec" ?open=${custom.length > 0}>
+      <summary class="pnl-h">Light &amp; custom scenes (${custom.length})</summary>
+      ${custom.length === 0 ? hint("No custom scenes in this room yet.") : custom.map((sc, k) => {
+        const key = `${floorKey}:${r.id}:${sc.id}`;
+        const cols = customSceneColors(sc as unknown as Record<string, unknown>);
+        const isRen = renamingSceneKey === key;
+        const act = sceneActionKey?.key === key ? sceneActionKey.mode : null;
+        return html`<div class="scene-item" data-scene=${sc.id} style="flex-direction:column;align-items:stretch;gap:4px;padding:6px;border:1px solid var(--fp-idle);border-radius:6px;margin-bottom:5px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+            <span style="display:inline-flex;align-items:center;gap:4px;min-width:0;flex:1">
+              ${cols.length ? html`<span style="display:inline-flex;gap:2px;flex:none" title="Scene colours">${cols.map((col) => html`<span style="width:9px;height:9px;border-radius:50%;background:${col};border:1px solid rgba(255,255,255,.35)"></span>`)}</span>` : nothing}
+              ${isRen
+                ? html`<input type="text" id=${`rsc-ren-in-${k}`} .value=${live(sc.name)} style="flex:1;min-width:60px" @keydown=${(e: KeyboardEvent) => {
+                    if (e.key === "Escape") { renamingSceneKey = null; c.refresh(); }
+                    if (e.key === "Enter") {
+                      const nv = (e.target as HTMLInputElement).value.trim().slice(0, 60);
+                      renamingSceneKey = null;
+                      if (nv && nv !== sc.name) w((room) => { const s = room.scenes?.find((x) => x.id === sc.id); if (s) s.name = nv; });
+                      c.refresh();
+                    }
+                  }} @blur=${(e: Event) => {
+                    const nv = (e.target as HTMLInputElement).value.trim().slice(0, 60);
+                    renamingSceneKey = null;
+                    if (nv && nv !== sc.name) w((room) => { const s = room.scenes?.find((x) => x.id === sc.id); if (s) s.name = nv; });
+                    c.refresh();
+                  }}>`
+                : html`<strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px">${sc.name}${sc.animation?.enabled ? " ↻" : ""}</strong>`}
+            </span>
+            <small class="tag">${sc.items.length}</small>
+          </div>
+          <div class="row" style="gap:4px;flex-wrap:wrap">
+            ${button(`rsc-edit-${k}`, "Edit", () => c.openLightDesigner ? c.openLightDesigner({ scope: { kind: "room", floor: floorKey, roomId: r.id }, scene: sc }) : c.designScene(i, sc.id), "", "Open in Light Designer")}
+            ${button(`rsc-ren-${k}`, "Rename", () => { renamingSceneKey = isRen ? null : key; c.refresh(); }, "", "Rename this scene")}
+            ${button(`rsc-copy-${k}`, "Copy", () => { sceneActionKey = act === "copy" ? null : { key, mode: "copy" }; c.refresh(); }, "", "Copy this scene to another room")}
+            ${button(`rsc-assign-${k}`, "Assign", () => { sceneActionKey = act === "assign" ? null : { key, mode: "assign" }; c.refresh(); }, "", "Reassign this scene to another room, floor, or house")}
+            ${button(`rsc-del-${k}`, "Delete", () => w((room) => { removeScene(room, sc.id); }), "warn", "Removes the scene. Undo brings it back.")}
+          </div>
+          ${act ? html`<select id=${`rsc-pick-${k}`} style="margin-top:2px" @change=${(e: Event) => copyOrMove(sc, val(e), act === "assign")}>
+            <option value="">${act === "copy" ? "Copy to room / target…" : "Assign to room / target…"}</option>
+            ${allTargets.map((t) => html`<option value=${t.val}>${t.label}</option>`)}
+          </select>` : nothing}
+        </div>`;
+      })}
+    </details>
+    ${ha ? html`<details class="pnl-sec">
+      <summary class="pnl-h">Home Assistant scenes (${inArea.length + extra.length})</summary>
+      ${inArea.map((e) => html`<div class="scene-item" data-ha-scene=${e.id}><span>${e.name}</span><small class="tag">HA · this area</small></div>`)}
+      ${extra.map((e, k) => html`<div class="scene-item" data-ha-scene=${e}>${removeX(`rsc-ha-rm-${k}`, nameOf(e), () => w((room) => { setRoomHaScenes(room, extra.filter((x) => x !== e)); }))}<span>${nameOf(e)}</span><small class="tag">HA · offered</small></div>`)}
+      ${more.length ? html`<label for="rsc-ha-add">Offer another scene</label><select id="rsc-ha-add" .value=${live("")} @change=${(e: Event) => { const v = val(e); if (v) w((room) => { setRoomHaScenes(room, [...extra, v]); }); c.refresh(); }}><option value="">(a Home Assistant scene)</option>${more.map((e) => html`<option value=${e.id}>${e.name}</option>`)}</select>` : nothing}
+    </details>` : nothing}
+    <p>${button("rsc-new", "New scene", () => c.openLightDesigner ? c.openLightDesigner({ scope: { kind: "room", floor: floorKey, roomId: r.id }, scene: null, preselectRoomIndex: i }) : c.designScene(i, null), "primary", "Opens the Light Designer for this room.")}</p>`);
 }
 
 /** S4.15/S8.1: one button, counting what Home Assistant has in the room's area that the plan can show and does not yet; it opens the Place popup. */

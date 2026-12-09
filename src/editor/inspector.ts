@@ -4,6 +4,7 @@ import { addCandidates, capEntityRows, entityCandidates, typeForEntity } from ".
 import type { AddCandidate, HaData, Pt } from "../core";
 import { TYPE_LABELS, helpPanel, selectionPanel, typeOptions } from "./panels";
 import type { EditorState } from "./state";
+import { lightDesignerPanel } from "./light-designer";
 import type { FloorplanStudioEditor } from "./editor-app";
 
 /** The Place and Add device popups, the Scene designer's frame, and the side panel's own styles. */
@@ -315,6 +316,7 @@ export function alignView(h: FloorplanStudioEditor) {
 
 /** The side panel: tabs, then the Help text or the selection's panel, or the Place or Add mode. */
 export function asideView(h: FloorplanStudioEditor) {
+  if (h.lightDesigner?.active) return html`<aside><div id="panel">${lightDesignerPanel(h)}</div></aside>`;
   const mode = effectiveMode(h), st = h.st;
   const sel = st.sel, selRoom = sel && sel.t === "room" ? sel.i : -1;
   const canPlace = h.placeIndex() >= 0 || (selRoom >= 0 && st.areaToPlace(selRoom).length > 0);

@@ -121,7 +121,16 @@ export const SCENE_FIELDS: Record<(typeof SCENE_DOMAINS)[number], readonly strin
  * through the plain light and switch services, one call per item. `haScenes` on a room lists Home Assistant `scene.*` entities
  * to offer for the room besides the ones whose area is the room's own.
  */
-export interface RoomScene { id: string; name: string; items: SceneItem[] }
+export interface SceneAnimation {
+  enabled: boolean;
+  /** Rotate colours clockwise (forward) or counter-clockwise (reverse) through the scene's light list. */
+  direction: "cw" | "ccw";
+  /** Seconds between colour rotation steps (1..120). */
+  interval: number;
+  /** Optional smooth fade transition in seconds (0..60). */
+  transition?: number;
+}
+export interface RoomScene { id: string; name: string; items: SceneItem[]; animation?: SceneAnimation }
 export type WallKind = "wall" | "boundary" | "external" | "fence" | "hedge" | "edge" | "parapet";
 /** A room edge is a wall kind, or "none": not drawn. The room stays closed for area and snapping. */
 export type EdgeKind = WallKind | "none";
@@ -329,7 +338,7 @@ export interface RoofSpec {
 
 export interface Floor {
   ha?: string; height?: number; slab?: number; offset?: [number, number]; rotation?: number; roof?: RoofSpec; title: string; outline: Pt[]; owk?: EdgeKind[]; /** B53.9: a colour per outline edge, parallel to `owk`; null is the layout's or the theme's. */ owc?: (string | null)[]; rooms: Room[]; walls: Wall[]; stairs: Stairs[]; doors: Door[];
-  openings: Opening[]; extras: Extra[]; devices: Device[]; furniture: Furniture[]; unlinked: Unlinked[]; trace?: Trace;
+  openings: Opening[]; extras: Extra[]; devices: Device[]; furniture: Furniture[]; unlinked: Unlinked[]; trace?: Trace; scenes?: RoomScene[];
 }
 export interface CatalogEntry { id: string; floor: string; room: string; type: DeviceType; name: string; entity: string }
 /**
@@ -355,7 +364,7 @@ export type EnergyShow = (typeof ENERGY_SHOWS)[number];
 /** B56.4: house energy counter settings for the replay bar (`hide`, `show`, `spark`), set in the Studio. */
 export interface HouseEnergy { hide?: EnergyKind[]; show?: EnergyShow; spark?: boolean }
 /** `rotate`: the whole plan turned on screen, clockwise, in steps of 45 degrees. The stored coordinates are never turned. */
-export interface Layout { version: 2; unit: "cm"; north: number; rotate?: number; colors?: Partial<Record<DeviceType, string>>; /** B53.9: the colour of every wall of a kind, `#rrggbb`; absent is the theme's. `parapet` follows `external`. */ wallColors?: { wall?: string; external?: string; fence?: string }; palette?: string[]; views?: SavedView[]; tempRange?: { min?: number; max?: number; hold?: number }; energy?: HouseEnergy; floors: Record<string, Floor>; catalog: CatalogEntry[]; available?: AvailableEntity[] }
+export interface Layout { version: 2; unit: "cm"; north: number; rotate?: number; colors?: Partial<Record<DeviceType, string>>; /** B53.9: the colour of every wall of a kind, `#rrggbb`; absent is the theme's. `parapet` follows `external`. */ wallColors?: { wall?: string; external?: string; fence?: string }; palette?: string[]; views?: SavedView[]; tempRange?: { min?: number; max?: number; hold?: number }; energy?: HouseEnergy; scenes?: RoomScene[]; floors: Record<string, Floor>; catalog: CatalogEntry[]; available?: AvailableEntity[] }
 
 /** S7.11: the most characters a floor's `trace.src` may hold, the whole data URL: 4 MB. */
 export const MAX_TRACE_BYTES = 4 * 1024 * 1024;
@@ -510,10 +519,49 @@ export function validate(x: unknown): { ok: true; layout: Layout } | { ok: false
       });
     }
   }
+  const validateScenesList = (ownerLabel: string, list: unknown) => {
+    const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+    if (!Array.isArray(list)) { errors.push(`${ownerLabel} scenes must be a list`); return; }
+    if (list.length > MAX_ROOM_SCENES) { errors.push(`${ownerLabel} scenes holds at most ${MAX_ROOM_SCENES}, found ${list.length}; remove the extra ones`); return; }
+    const ids = new Set<string>();
+    list.forEach((sc: unknown, k: number) => {
+      const w = `${ownerLabel} scenes[${k}]`;
+      if (!isObj(sc)) { errors.push(`${w} must be an object`); return; }
+      if (typeof sc.id !== "string" || !sc.id) errors.push(`${w} id must be text`);
+      else if (ids.has(sc.id)) errors.push(`${w} duplicate id ${sc.id}`);
+      else ids.add(sc.id);
+      if (typeof sc.name !== "string" || !sc.name.trim()) errors.push(`${w} name must be text`);
+      if (sc.animation !== undefined) {
+        if (!isObj(sc.animation)) errors.push(`${w} animation must be an object`);
+        else {
+          if (typeof sc.animation.enabled !== "boolean") errors.push(`${w} animation.enabled must be true or false`);
+          if (sc.animation.direction !== "cw" && sc.animation.direction !== "ccw") errors.push(`${w} animation.direction must be cw or ccw`);
+          if (!(fin(sc.animation.interval) && sc.animation.interval >= 1 && sc.animation.interval <= 120)) errors.push(`${w} animation.interval must be 1..120`);
+          if (sc.animation.transition !== undefined && !(fin(sc.animation.transition) && sc.animation.transition >= 0 && sc.animation.transition <= 60)) errors.push(`${w} animation.transition must be 0..60`);
+        }
+      }
+      if (!Array.isArray(sc.items)) { errors.push(`${w} items must be a list`); return; }
+      if (sc.items.length > MAX_SCENE_ITEMS) { errors.push(`${w} items holds at most ${MAX_SCENE_ITEMS}, found ${sc.items.length}`); return; }
+      sc.items.forEach((it: unknown, j: number) => {
+        const x = `${w} items[${j}]`;
+        if (!isObj(it)) { errors.push(`${x} must be an object`); return; }
+        if (typeof it.entity !== "string" || !new RegExp(`^(${SCENE_DOMAINS.join("|")})\\.`).test(it.entity)) errors.push(`${x} entity must be a ${SCENE_DOMAINS.join(", ")} id like light.name`);
+        if (typeof it.on !== "boolean") errors.push(`${x} on must be true or false`);
+        if (it.brightness !== undefined && !(fin(it.brightness) && it.brightness >= 1 && it.brightness <= 100)) errors.push(`${x} brightness must be a number from 1 to 100`);
+        if (it.kelvin !== undefined && !(fin(it.kelvin) && it.kelvin >= 1000 && it.kelvin <= 10000)) errors.push(`${x} kelvin must be a number from 1000 to 10000`);
+        if (it.hs !== undefined && !(Array.isArray(it.hs) && it.hs.length === 2 && fin(it.hs[0]) && fin(it.hs[1]) && it.hs[0] >= 0 && it.hs[0] <= 360 && it.hs[1] >= 0 && it.hs[1] <= 100)) errors.push(`${x} hs must be [hue 0-360, saturation 0-100]`);
+        for (const [f, lo, hi] of [["percentage", 0, 100], ["position", 0, 100], ["tilt", 0, 100], ["transition", 0, 300], ["temperature", 5, 35], ["volume", 0, 100]] as const)
+          if (it[f] !== undefined && !(fin(it[f]) && (it[f] as number) >= lo && (it[f] as number) <= hi)) errors.push(`${x} ${f} must be a number from ${lo} to ${hi}`);
+        for (const f of ["hvac", "source", "fan_mode", "effect"]) if (it[f] !== undefined && !(typeof it[f] === "string" && it[f] && (it[f] as string).length <= 80)) errors.push(`${x} ${f} must be text of 1 to 80 characters`);
+      });
+    });
+  };
+  if (x.scenes !== undefined) validateScenesList("layout", x.scenes);
   const deviceIds = new Set<string>();
   for (const [fname, f] of Object.entries<any>(isObj(x.floors) ? x.floors : {})) {
     if (!isObj(f)) { errors.push(`floor ${fname} must be an object`); continue; }
     const at = `floor ${fname}:`;
+    if (f.scenes !== undefined) validateScenesList(at, f.scenes);
     const ids = new Set<string>();
     const seen = (o: any) => {
       if (typeof o.id !== "string" || !o.id) { errors.push(`${at} an object has no id`); return; }
@@ -645,36 +693,7 @@ export function validate(x: unknown): { ok: true; layout: Layout } | { ok: false
       if (r.badges !== undefined) { const why = roomBadgesProblem(r.badges); if (why) errors.push(`${at} ${r.id} badges ${why}`); }
       if (r.roof !== undefined) { const why = roomRoofProblem(r.roof, Array.isArray(r.pts) ? r.pts.length : undefined); if (why) errors.push(`${at} ${r.id} roof ${why}`); }
       entityList(r, "haScenes", "scene.name", ["scene"], MAX_ROOM_SCENES * 4);
-      if (r.scenes !== undefined) {
-        const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
-        if (!Array.isArray(r.scenes)) errors.push(`${at} ${r.id} scenes must be a list`);
-        else if (r.scenes.length > MAX_ROOM_SCENES) errors.push(`${at} ${r.id} scenes holds at most ${MAX_ROOM_SCENES}, found ${r.scenes.length}; remove the extra ones`);
-        else {
-          const ids = new Set<string>();
-          r.scenes.forEach((sc: unknown, k: number) => {
-            const w = `${at} ${r.id} scenes[${k}]`;
-            if (!isObj(sc)) { errors.push(`${w} must be an object`); return; }
-            if (typeof sc.id !== "string" || !sc.id) errors.push(`${w} id must be text`);
-            else if (ids.has(sc.id)) errors.push(`${w} duplicate id ${sc.id}`);
-            else ids.add(sc.id);
-            if (typeof sc.name !== "string" || !sc.name.trim()) errors.push(`${w} name must be text`);
-            if (!Array.isArray(sc.items)) { errors.push(`${w} items must be a list`); return; }
-            if (sc.items.length > MAX_SCENE_ITEMS) { errors.push(`${w} items holds at most ${MAX_SCENE_ITEMS}, found ${sc.items.length}`); return; }
-            sc.items.forEach((it: unknown, j: number) => {
-              const x = `${w} items[${j}]`;
-              if (!isObj(it)) { errors.push(`${x} must be an object`); return; }
-              if (typeof it.entity !== "string" || !new RegExp(`^(${SCENE_DOMAINS.join("|")})\\.`).test(it.entity)) errors.push(`${x} entity must be a ${SCENE_DOMAINS.join(", ")} id like light.name`);
-              if (typeof it.on !== "boolean") errors.push(`${x} on must be true or false`);
-              if (it.brightness !== undefined && !(fin(it.brightness) && it.brightness >= 1 && it.brightness <= 100)) errors.push(`${x} brightness must be a number from 1 to 100`);
-              if (it.kelvin !== undefined && !(fin(it.kelvin) && it.kelvin >= 1000 && it.kelvin <= 10000)) errors.push(`${x} kelvin must be a number from 1000 to 10000`);
-              if (it.hs !== undefined && !(Array.isArray(it.hs) && it.hs.length === 2 && fin(it.hs[0]) && fin(it.hs[1]) && it.hs[0] >= 0 && it.hs[0] <= 360 && it.hs[1] >= 0 && it.hs[1] <= 100)) errors.push(`${x} hs must be [hue 0-360, saturation 0-100]`);
-              for (const [f, lo, hi] of [["percentage", 0, 100], ["position", 0, 100], ["tilt", 0, 100], ["transition", 0, 300], ["temperature", 5, 35], ["volume", 0, 100]] as const)
-                if (it[f] !== undefined && !(fin(it[f]) && (it[f] as number) >= lo && (it[f] as number) <= hi)) errors.push(`${x} ${f} must be a number from ${lo} to ${hi}`);
-              for (const f of ["hvac", "source", "fan_mode", "effect"]) if (it[f] !== undefined && !(typeof it[f] === "string" && it[f] && (it[f] as string).length <= 80)) errors.push(`${x} ${f} must be text of 1 to 80 characters`);
-            });
-          });
-        }
-      }
+      if (r.scenes !== undefined) validateScenesList(`${at} ${r.id}`, r.scenes);
       if (Array.isArray(r.pts) && r.pts.length >= 3 && (!Array.isArray(r.wk) || r.wk.length !== r.pts.length))
         errors.push(`${at} ${r.id} wk must have ${r.pts.length} entries`);
       else if (Array.isArray(r.wk)) {
