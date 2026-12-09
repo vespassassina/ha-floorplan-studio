@@ -5311,3 +5311,33 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 ## Sprint 126 — Mini 3D resizable preview on all floors
 
 - [x] **S126.1** Enabled `showMini3d` across all floors in 2D mode (not just roof floors), persisted its toggle (`fp-mini3d-on-v1`), and added a **3D preview** button in the Studio **View** menu (`src/editor/editor-app.ts`, `toolbar.ts`).
+
+---
+
+## Sprint 127–131 — Roof sections, per-section height, window contextmenu, panel cleanup & 4-step guide
+
+- [x] **S127.1** Auto-roof (`addRoofFloor` / `applyRoofOverhang`) and drawn roof sections create selectable `structure` roof sections without auto-generated `topPts` or duplicate roofs (`editor-actions.ts`, `draw.ts`, `panels.ts`, `editor-overlay.ts`, `render.ts`, `scene-build.ts`).
+- [x] **S128.1** Capture-phase `contextmenu` suppression on `window`, host, and `renderRoot` using `composedPath()[0]` (`editor-app.ts`).
+- [x] **S129.1–S131.1** Per-section pitched/flat roof height in 3D, trimmed general roof panel, tooltips, and 1-2-3-4 steps roof guide (`panels.ts`, `scene-build.ts`).
+
+---
+
+## Sprint 132–138 — Floor above ghost, Device icons toggle, Road pavement, Building focus & 2D Studio perf
+
+- [x] **S132.1** Added **View > Floor above** ghost outline toggle (`toolbar.ts`, `state.ts`, `editor-align.ts`, `render.ts`).
+- [x] **S133.1–S136.1** Added Card **Device icons** toggle near Labels, hid device icons in Studio mini 3D preview, added `road` pavement kind across all themes and 3D, and focused 2D/3D framing on the building instead of large land lots (`card-menu.ts`, `floorplan-studio-card.ts`, `overlay.ts`, `schema.ts`, `render.ts`, `scene-build.ts`, `view3d.ts`).
+- [x] **S137.1–S138.1** Eliminated 2D Studio lag/OOM by memoizing SVG plan render (`guard`) and caching `Studio3D.sync()` with `f.trace` excluded, and stripped devices/unlinked items from the mini 3D preview (`editor-app.ts`, `editor-3d.ts`).
+
+---
+
+## Sprint 139–140 — Light Scene Designer (2D/3D), Animated Scenes, Card Multi-Light Drag-Select & 2D Light Icons
+
+- [x] **S139.1** Built Studio **Light Designer** mode (2D & 3D, lights-only locked editing, click/drag-select/click-room, live preview On/Off, global intensity/colour/whites, image palette extractor, per-light controls with round `−` remove and double-pulse highlight, required Room/Floor/House assignment, CW/CCW animated colour rotation), upgraded Studio room scene list (collapsed & grouped, colour previews, Edit/Rename/Copy/Assign/Delete), and added Card multi-light drag-select + floating popover (`light-designer.ts`, `panels.ts`, `schema.ts`, `room-scenes.ts`, `floorplan-studio-card.ts`, `dialogs/index.ts`, `overview/panel.ts`).
+- [x] **S140.1** Styled 2D light icons with glowing coloured disc when on and subtle pill when off (`render.ts`).
+
+---
+
+## Sprint 141 — Floor/House Scenes on Card Overview & Mobile Quick-Room Bar
+
+- [x] **S141.1** Surfaced Floor (`f.scenes`) and House (`layout.scenes`) scenes in the Card Home Overview deck with colour previews, animated `↻` CW/CCW runner, and View-menu card visibility toggle (`overview/panel.ts`, `room-scenes-ui.ts`, `card-menu.ts`).
+- [x] **S141.2** Added compact horizontal scrollable `.fp-quick-rooms` chip bar on mobile (`!side`) with lit-room indicator dots and one-thumb room zoom/toggle (`overview/panel.ts`, `overview/css.ts`).

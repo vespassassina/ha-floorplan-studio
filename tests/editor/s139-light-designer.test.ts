@@ -113,4 +113,21 @@ describe("S139: Light Scene Designer, Room Scene Manager, Animated Scenes, and C
     expect(card._multiLight).toEqual({ entities: ["light.a", "light.b"], x: 120, y: 140 });
     card.remove();
   });
+
+  it("S141: includes Scenes card toggle in home menu and Floor/House scenes validate cleanly", async () => {
+    if (!customElements.get("floorplan-studio-card")) customElements.define("floorplan-studio-card", FloorplanStudioCard);
+    const lay = structuredClone(L);
+    lay.scenes = [{ id: "scene-h1", name: "All Warm", items: [{ entity: "light.a", on: true, brightness: 70, kelvin: 2700 }] }];
+    lay.floors.ground.scenes = [{ id: "scene-f1", name: "Ground Glow", items: [{ entity: "light.a", on: true, brightness: 85, hs: [35, 80] }], animation: { enabled: true, direction: "cw", interval: 5 } }];
+    expect(validate(lay).ok).toBe(true);
+
+    const card = new FloorplanStudioCard();
+    document.body.appendChild(card);
+    card.setConfig({ type: "custom:floorplan-studio-card", layout: lay } as never);
+    await card.updateComplete;
+    const secs = menuSections(card);
+    const cardsSec = secs.find((s) => s.items.some((i) => i.value === "card:home:summary"));
+    expect(cardsSec?.items.some((i) => i.value === "card:home:scenes")).toBe(true);
+    card.remove();
+  });
 });

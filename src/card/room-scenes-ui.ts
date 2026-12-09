@@ -45,7 +45,7 @@ export function scenesTemplate(v: ScenesView) {
   };
   const btns = html`<div class="fp-scenes">
       ${ha.map((s) => btn(`ha:${s.entity}`, `${s.name}${s.playing ? " ■" : ""}`, `fp-scene-ha${s.playing ? " fp-scene-play" : ""}`, s.colors))}
-      ${custom.map((s) => btn(`custom:${s.id}`, s.name, "", s.colors))}
+      ${custom.map((s) => btn(`custom:${s.id}`, `${s.name}${s.animated ? " ↻" : ""}`, "", s.colors))}
       ${/* S24.8 (C2): no preset All off: the room's Lights off button does it, relays too. */ lights.length ? btn("preset:on", t("All on"), "", ["var(--fp-dev-light)"]) : nothing}
       ${v.onEdit ? html`<button type="button" class="fp-scene-ed-btn" aria-label=${t("Scenes")} @click=${v.onEdit}>✎</button>` : nothing}
     </div>`;
