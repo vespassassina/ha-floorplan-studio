@@ -11,7 +11,7 @@ export const MAX_SUN_PATCHES = 24;
 /** The openings that let sun through. A door, a sealed panel or anything unknown does not. */
 const SHINES = ["window", "fullwindow", "glass", "slit", "open"];
 /** Ground drawn as a room (a lawn, a terrace, a pond, a zone, a fill): outside, so it is neither lit by the sun nor a room the glass looks into. */
-const OUTDOORS = ["garden", "terrace", "pavement", "water", "zone", "fill"];
+const OUTDOORS = ["garden", "terrace", "pavement", "road", "water", "zone", "fill"];
 /** Rays across the opening; each gives one column of the patch. */
 const COLUMNS = 9;
 /** cm. The clip stops a hair inside the room, so a patch never touches the wall it ends at. */

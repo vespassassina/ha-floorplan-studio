@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.75.0 - 2026-12-09
+
+Full test suite and CI recovery, card i18n completion, and bug fixes across 2D labels, outdoor sun patches, and Overview collapse (Sprint 143):
+
+- **Card i18n completion:** Wrapped the multi-light drag-select popover strings in `t()` and added `Device icons`, `Select lights`, and `White temp` to all 9 language catalogues.
+- **Bug fixes:** Excluded outdoor `road` surfaces from indoor window sun patches (`src/card/three/sunpatch.ts`), clamped `.lbl-tag` padded rectangles inside `bounds` (`src/core/render.ts`), and removed the conflicting `.fp-active-collapse` class from the Overview `↺` Reset button (`src/card/overview/panel.ts`).
+- **Full Vitest green:** Updated `road` room-kind coverage and S120 pan-at-fit-zoom expectations so the full 7,550+ Vitest suite passes cleanly.
+
+## 0.74.0 - 2026-12-09
+
+Dreame vacuum interactive 2-point calibration, heading, live trail fallback, and 3D cleaning trails (Sprint 142):
+
+- **Dreame / Xiaomi map parsing:** Added nested and multi-segment path extraction, robot heading angle projection, `map_name` detection, and in-memory live trail recording when no `path` array is exposed.
+- **2D & 3D rendering:** Added dashed dock marker and heading chevron in 2D plus 3D floor cleaning trail lines.
+- **Studio interactive calibration:** Added live camera readout, Capture P1 (dock) / Capture P2 (robot), Pick P1/P2 on plan click mode, and visual P1/P2 overlay pins.
+
+## 0.73.0 - 2026-12-09
+
+Floor & house light scenes on Card Overview and mobile quick-room switcher (Sprint 141):
+
+- **Home Overview Scenes card:** Surfaced Floor and House Light Designer scenes with colour previews, live CW/CCW animated colour rotation (`↻`), and View-menu visibility toggle.
+- **Mobile quick-room bar:** Added compact horizontal scrollable room chips with lit-room dots on narrow screens (`< 520 px`).
+
+## 0.69.0–0.72.0 - 2026-12-01 to 2026-12-09
+
+Light Scene Designer (2D/3D), multi-light card drag-select, Music Assistant room card, per-section roofs, resizable mini 3D preview, and 2D Studio performance (Sprints 114–140):
+
+- **Light Scene Designer & Card multi-light:** Added Studio 2D/3D Light Designer mode with live preview, image palette extraction, per-light controls with double-pulse highlight, CW/CCW animated scenes, grouped room scene management, and Card drag-select multi-light popover.
+- **Music Assistant & floating Overview:** Added floating/sidebar Overview cards with per-floor layout persistence, 2-column masonry Active card, scene deduplication/colours, and Music Assistant room player card.
+- **Per-section roofs & Studio UX:** Added independent per-section roof ridge/hip graphs and heights, 4-step roof guide, resizable mini 3D preview on all floors, Floor above ghost outline, Device icons toggle, `road` pavement, building focus framing, and 2D Studio render memoization.
+
 ## 0.68.0 - 2026-12-01
 
 Glowing 3D light fixtures, Overview Air Quality gauge & KPIs, and expandable Replay timeline drawer with selectable signals (Sprints 110–113):

@@ -77,7 +77,8 @@ describe("card keys: what each key does", () => {
   it("Left and Right pan the view a tenth of its width either way, and never turn the plan", async () => {
     const el = await mount();
     hover(el);
-    expect(press("ArrowRight")).toBe(false); // not zoomed: the whole plan is on show, nothing to pan
+    expect(press("ArrowRight")).toBe(true); // S120: panning at fit zoom shifts the plan (e.g. beside floating cards)
+    press(" "); // reset back to fit before zoom-pan check
     press("+");
     press("+");
     await settle(el);
@@ -95,7 +96,8 @@ describe("card keys: what each key does", () => {
   it("Up and Down pan the view a tenth of its height either way", async () => {
     const el = await mount();
     hover(el);
-    expect(press("ArrowDown")).toBe(false); // not zoomed: nothing to pan
+    expect(press("ArrowDown")).toBe(true); // S120: panning at fit zoom shifts the plan
+    press(" "); // reset back to fit before zoom-pan check
     press("+");
     press("+");
     await settle(el);

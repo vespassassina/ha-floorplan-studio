@@ -386,5 +386,8 @@ const c: Catalogue = {
   "Playlist": "Playlist",
   "Radio": "Radio",
   "Source": "Sorgente",
+  "Device icons": "Icone dispositivi",
+  "Select lights": "Seleziona luci",
+  "White temp": "Temperatura bianco",
 };
 export default c;

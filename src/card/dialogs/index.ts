@@ -56,6 +56,11 @@ const DIALOGS_CSS = `
 .fp-ctx button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;border:none;background:transparent;color:inherit;font:13px/1.3 var(--fp-font,system-ui,sans-serif);padding:6px 8px;border-radius:6px;cursor:pointer}
 .fp-ctx button:hover,.fp-ctx button:focus-visible{background:color-mix(in srgb,var(--fp-ink) 10%,transparent);outline:none}
 @media (pointer:coarse){.fp-dialog-actions button{min-height:44px;min-width:44px}.fp-chooser-list button,.fp-off-row,.fp-ctx button{min-height:44px}}
+.fp-ml{position:fixed;z-index:26;width:248px;padding:10px 12px;border-radius:10px;background:var(--card-background-color,#1c1c1c);color:var(--primary-text-color,#eee);border:1px solid var(--divider-color,rgba(255,255,255,.16));box-shadow:0 8px 28px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:8px;font:13px/1.3 var(--ha-font-family-body,system-ui,sans-serif)}
+.fp-ml-h{display:flex;align-items:center;justify-content:space-between;font-weight:600}
+.fp-ml-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.fp-ml-btn{flex:1;padding:5px 8px;border-radius:6px;border:1px solid var(--divider-color,rgba(255,255,255,.2));background:transparent;color:inherit;cursor:pointer;font-size:12px}
+.fp-ml-sw{width:22px;height:22px;border-radius:50%;border:1px solid rgba(255,255,255,.35);cursor:pointer;padding:0}
 `;
 
 export interface DialogDeps {
@@ -298,30 +303,30 @@ function hexToHsCard(hex: string): [number, number] {
 function renderMultiLightPopover(d: DialogDeps, c: FloorplanStudioCard): unknown {
   const ml = c._multiLight;
   if (!ml || !ml.entities.length) return null;
-  const { html } = d;
+  const { html, t } = d;
   const left = Math.max(8, Math.min(ml.x, window.innerWidth - 260));
   const top = Math.max(8, Math.min(ml.y, window.innerHeight - 280));
   const send = (service: "turn_on" | "turn_off", data: Record<string, unknown> = {}) => {
     d.callService(c, "light", service, { entity_id: ml.entities, ...data });
   };
   return html`
-    <style>${DIALOGS_CSS}.fp-ml{position:fixed;z-index:26;width:248px;padding:10px 12px;border-radius:10px;background:var(--card-background-color,#1c1c1c);color:var(--primary-text-color,#eee);border:1px solid var(--divider-color,rgba(255,255,255,.16));box-shadow:0 8px 28px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:8px;font:13px/1.3 var(--ha-font-family-body,system-ui,sans-serif)}.fp-ml-h{display:flex;align-items:center;justify-content:space-between;font-weight:600}.fp-ml-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.fp-ml-btn{flex:1;padding:5px 8px;border-radius:6px;border:1px solid var(--divider-color,rgba(255,255,255,.2));background:transparent;color:inherit;cursor:pointer;font-size:12px}.fp-ml-sw{width:22px;height:22px;border-radius:50%;border:1px solid rgba(255,255,255,.35);cursor:pointer;padding:0}</style>
+    <style>${DIALOGS_CSS}</style>
     <div class="fp-ctx-backdrop" @click=${() => d.closeMultiLight(c)}></div>
-    <div class="fp-ml" role="dialog" aria-label="Selected lights" style="left:${left}px;top:${top}px" @keydown=${c._onDialogKeydown}>
-      <div class="fp-ml-h"><span>${ml.entities.length} light${ml.entities.length === 1 ? "" : "s"}</span><button type="button" class="fp-ml-btn" style="flex:0;padding:2px 8px" @click=${() => d.closeMultiLight(c)}>&times;</button></div>
+    <div class="fp-ml" role="dialog" aria-label=${t("Lights")} style="left:${left}px;top:${top}px" @keydown=${c._onDialogKeydown}>
+      <div class="fp-ml-h"><span>${t("Lights")} (${ml.entities.length})</span><button type="button" class="fp-ml-btn" aria-label=${t("Close")} style="flex:0;padding:2px 8px" @click=${() => d.closeMultiLight(c)}>${"×"}</button></div>
       <div class="fp-ml-row">
-        <button type="button" class="fp-ml-btn" @click=${() => send("turn_on")}>On</button>
-        <button type="button" class="fp-ml-btn" @click=${() => send("turn_off")}>Off</button>
+        <button type="button" class="fp-ml-btn" @click=${() => send("turn_on")}>${t("On")}</button>
+        <button type="button" class="fp-ml-btn" @click=${() => send("turn_off")}>${t("Off")}</button>
       </div>
-      <label style="font-size:11px;display:flex;flex-direction:column;gap:2px">Intensity<input type="range" min="1" max="100" value="80" @change=${(e: Event) => send("turn_on", { brightness_pct: Number((e.target as HTMLInputElement).value) })}></label>
+      <label style="font-size:11px;display:flex;flex-direction:column;gap:2px">${t("Brightness")}<input type="range" min="1" max="100" value="80" @change=${(e: Event) => send("turn_on", { brightness_pct: Number((e.target as HTMLInputElement).value) })}></label>
       <div class="fp-ml-row">
-        <input type="color" value="#ffb469" title="Colour" style="width:30px;height:24px;padding:0;border:0;background:transparent" @change=${(e: Event) => send("turn_on", { hs_color: hexToHsCard((e.target as HTMLInputElement).value) })}>
+        <input type="color" value="#ffb469" title=${t("Colour")} style="width:30px;height:24px;padding:0;border:0;background:transparent" @change=${(e: Event) => send("turn_on", { hs_color: hexToHsCard((e.target as HTMLInputElement).value) })}>
         ${ML_SWATCHES.map(([hex, hs]) => html`<button type="button" class="fp-ml-sw" style="background:${hex}" @click=${() => send("turn_on", { hs_color: hs })}></button>`)}
       </div>
       <div class="fp-ml-row">
         ${ML_WHITES.map(([lbl, k, hex]) => html`<button type="button" class="fp-ml-btn" style="border-bottom:3px solid ${hex}" @click=${() => send("turn_on", { color_temp_kelvin: k })}>${lbl}</button>`)}
       </div>
-      <label style="font-size:11px;display:flex;flex-direction:column;gap:2px">White temp (K)<input type="range" min="2000" max="6500" step="100" value="2700" @change=${(e: Event) => send("turn_on", { color_temp_kelvin: Number((e.target as HTMLInputElement).value) })}></label>
+      <label style="font-size:11px;display:flex;flex-direction:column;gap:2px">${t("White temp")}<input type="range" min="2000" max="6500" step="100" value="2700" @change=${(e: Event) => send("turn_on", { color_temp_kelvin: Number((e.target as HTMLInputElement).value) })}></label>
     </div>
   `;
 }

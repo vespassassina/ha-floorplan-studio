@@ -58,7 +58,7 @@ describe("devicePanel Links heading (Opus review of S8.9)", () => {
 
 describe("room Sensors section follows roomAt's rule (Opus review of Sprint 11, finding 2)", () => {
   it("shows the three pickers for exactly the kinds that can own a point, one test per RoomKind", () => {
-    const owns: Record<string, boolean> = { room: true, garden: true, pavement: true, terrace: true, water: true, fill: false, structure: false, zone: false };
+    const owns: Record<string, boolean> = { room: true, garden: true, pavement: true, road: true, terrace: true, water: true, fill: false, structure: false, zone: false };
     for (const kind of ROOM_KINDS) {
       const st = new EditorState(fresh());
       st.edit((f) => { f.rooms[0].kind = kind; });
@@ -86,7 +86,7 @@ describe("changing a room's kind (Opus re-check of Sprint 11, D)", () => {
     Object.assign(l.floors.ground.rooms[0], { temps: ["sensor.a"], humidity: ["sensor.b"], motion: ["binary_sensor.c"] });
     return new EditorState(l);
   };
-  const owns: Record<string, boolean> = { room: true, garden: true, pavement: true, terrace: true, water: true, fill: false, structure: false, zone: false };
+  const owns: Record<string, boolean> = { room: true, garden: true, pavement: true, road: true, terrace: true, water: true, fill: false, structure: false, zone: false };
   for (const kind of ROOM_KINDS.filter((k) => k !== "room"))
     it(`to ${kind}: the sensor lists go exactly when nothing could show them, and one undo brings them back`, () => {
       const st = withSensors();

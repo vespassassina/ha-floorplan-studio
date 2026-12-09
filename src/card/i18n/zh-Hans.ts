@@ -386,5 +386,8 @@ const c: Catalogue = {
   "Playlist": "播放列表",
   "Radio": "电台",
   "Source": "音源",
+  "Device icons": "设备图标",
+  "Select lights": "选择灯光",
+  "White temp": "色温",
 };
 export default c;
