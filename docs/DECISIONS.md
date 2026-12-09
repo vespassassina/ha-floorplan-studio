@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-09: Floor & House Light Scenes on Card Overview + Mobile Quick-Room Strip (S141)
+
+1. Added `homeScenesCard` and `runCustomSceneObj` to the lazy Overview chunk (`src/card/overview/panel.ts`) so floor-scoped (`Floor.scenes`) and house-scoped (`Layout.scenes`) Light Designer scenes appear directly on the Card Home Overview with colour previews, live CW/CCW animated rotation (`↻`), and a `Scenes` visibility checkbox in `src/card/card-menu.ts`.
+2. Added `quickRoomsBar` (`.fp-quick-rooms` / `.fp-qroom`) in `src/card/overview/panel.ts` and `src/card/overview/css.ts` on narrow/mobile viewports (`!side`, `< 520 px`) for one-thumb room switching with lit-room indicator dots.
+3. Raised `OVERVIEW_CHUNK_LIMIT` (`17000` -> `18500` gz, measured `17,329` gz; lazy chunk, 0 B in card) in `tests/card/size-budget.spec.ts`.
+
 ## 2026-12-02: Per-section (per-room) independent roof ridge & hip graphs (S124)
 
 1. Extended `RoomRoof` (`src/core/schema.ts`) with `ridgeHeight`, `ridgePts`, `ridgeEdges`, and `hipPts` (validated in `roomRoofProblem`) so each room/section on a roof floor owns its own independent roof graph (supporting 2, 12, or any number of sections mixing flat and custom sloped roofs).

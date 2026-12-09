@@ -455,6 +455,100 @@ export function make(d: OverviewDeps) {
     activeAnimKey = null;
   };
 
+  /** Runs a custom scene (static or animated CW/CCW rotation) from any scope (room, floor, or house). */
+  function runCustomSceneObj(card: FloorplanStudioCard, key: string, scene: { id: string; name: string; items: { entity: string; on: boolean; brightness?: number; kelvin?: number; hs?: [number, number]; transition?: number }[]; animation?: { enabled: boolean; direction: "cw" | "ccw"; interval: number; transition?: number } }): void {
+    const send = (c: { domain: string; service: string; data: Record<string, unknown> }) => callService(card, c.domain, c.service, c.data);
+    if (sceneNeedsConfirm(scene) && card._sceneAsk !== key) { card._sceneAsk = key; card.requestUpdate(); return; }
+    if (scene.animation?.enabled) {
+      if (activeAnimKey === key) { stopAnimScene(); card._sceneAsk = null; card.requestUpdate(); return; }
+      stopAnimScene();
+      activeAnimKey = key;
+      const lit = scene.items.filter((it) => it.on && it.entity.startsWith("light."));
+      const n = lit.length;
+      const dir = scene.animation.direction === "ccw" ? -1 : 1;
+      const interval = Math.max(1, Math.min(120, scene.animation.interval || 5));
+      const trans = scene.animation.transition ?? Math.max(1, Math.round(interval * 0.8));
+      for (const c of customCalls(scene)) send(c);
+      if (n >= 2) {
+        let step = 0;
+        activeAnimTimer = setInterval(() => {
+          if (!card.isConnected || activeAnimKey !== key) { stopAnimScene(); return; }
+          step++;
+          const shift = ((step * dir) % n + n) % n;
+          const rotated = lit.map((it, i) => {
+            const src = lit[(i - shift + n) % n];
+            return { entity: it.entity, on: true, transition: trans, ...(src.brightness !== undefined ? { brightness: src.brightness } : {}), ...(src.hs ? { hs: src.hs } : src.kelvin !== undefined ? { kelvin: src.kelvin } : {}) };
+          });
+          for (const c of customCalls({ id: scene.id, name: scene.name, items: rotated })) send(c);
+        }, interval * 1000);
+      }
+    } else {
+      stopAnimScene();
+      for (const c of customCalls(scene)) send(c);
+    }
+    card._sceneAsk = null;
+    card.requestUpdate();
+  }
+
+  /** S141.1: Floor & House scenes card in the Home Overview deck (supports colours & CW/CCW animation). */
+  function homeScenesCard(c: FloorplanStudioCard): CardSpec | null {
+    const fl = c._floor(), lay = c._layout;
+    if (!fl || !lay) return null;
+    const flScenes = Array.isArray(fl.scenes) ? fl.scenes : [];
+    const houseScenes = Array.isArray(lay.scenes) ? lay.scenes : [];
+    const all = [
+      ...flScenes.map((s) => ({ key: `floor:${s.id}`, scene: s })),
+      ...houseScenes.map((s) => ({ key: `house:${s.id}`, scene: s })),
+    ];
+    if (!all.length) return null;
+    const custom = all.map(({ key, scene }) => {
+      const cols: string[] = [];
+      for (const it of scene.items ?? []) {
+        if (!it.on) continue;
+        if (Array.isArray(it.hs)) cols.push(`hsl(${Math.round(it.hs[0])},${Math.round(it.hs[1])}%,${Math.round(50 + (100 - it.hs[1]) * 0.35)}%)`);
+        else if (typeof it.kelvin === "number") {
+          const tK = Math.max(0, Math.min(1, (it.kelvin - 2000) / 4500));
+          cols.push(`rgb(${Math.round(255 - tK * 35)},${Math.round(166 + tK * 72)},${Math.round(82 + tK * 173)})`);
+        }
+        if (cols.length >= 4) break;
+      }
+      return { id: key, name: scene.name, confirm: sceneNeedsConfirm(scene), ...(cols.length ? { colors: cols } : {}), ...(scene.animation?.enabled ? { animated: true } : {}) };
+    });
+    const byKey = new Map(all.map((x) => [x.key, x.scene]));
+    return {
+      id: "scenes",
+      title: t("Scenes"),
+      count: all.length,
+      body: () => scenesTemplate({
+        menu: { ha: [], custom, lights: [] },
+        asking: c._sceneAsk,
+        run: (k) => { const raw = k.startsWith("custom:") ? k.slice(7) : k; const sc = byKey.get(raw); if (sc) runCustomSceneObj(c, k, sc); },
+        cancel: () => { c._sceneAsk = null; c.requestUpdate(); },
+        open: true,
+        toggle: () => {},
+        bare: true,
+      }),
+    };
+  }
+
+  /** S141.2: Compact horizontal room-chip bar on mobile (<520px) for one-thumb room zoom. */
+  function quickRoomsBar(c: FloorplanStudioCard, at: number | null, items: ActiveDevice[]) {
+    const fl = c._floor();
+    if (!fl || !fl.rooms?.length) return nothing;
+    const litRooms = new Set(items.filter((it) => it.type === "light" && it.room).map((it) => it.room));
+    const chipsList = fl.rooms
+      .map((r, i) => ({ r, i }))
+      .filter(({ r }) => r.name && (r.kind === "room" || r.kind === "terrace" || r.kind === "garden"));
+    if (!chipsList.length) return nothing;
+    return html`<div class="fp-quick-rooms" role="toolbar" aria-label=${t("Rooms")}>
+      ${chipsList.map(({ r, i }) => {
+        const active = at === i;
+        const lit = litRooms.has(r.name);
+        return html`<button type="button" class=${`fp-qroom${lit ? " fp-qroom-lit" : ""}`} data-qroom=${i} aria-pressed=${String(active)} @click=${() => (active ? back(c) : pickRoom(c, i))}>${lit ? html`<span class="fp-qroom-dot" aria-hidden="true"></span>` : nothing}<span>${r.name}</span></button>`;
+      })}
+    </div>`;
+  }
+
   /** One tap on a scene button. A Home Assistant scene is `scene.turn_on`; a custom scene and the presets go through the light and switch services (`customCalls`, `presetCalls`). A custom scene that turns a switch off asks first. */
   function runScene(card: FloorplanStudioCard, key: string): void {
     const f = card._floor(), at = picked(card), call = card._hass?.callService;
@@ -979,14 +1073,16 @@ export function make(d: OverviewDeps) {
       <div class="fp-ov-layers" data-slot="layers">${layerNote(c)}</div>
     </div>`;
     const content = () => {
-      if (summary) return roomSection(c, summary, list, attn.items.length + items.length, scope);
+      if (summary) return side ? roomSection(c, summary, list, attn.items.length + items.length, scope) : html`${quickRoomsBar(c, at, items)}${roomSection(c, summary, list, attn.items.length + items.length, scope)}`;
       const glance = glanceSection(c, state, items, attn, all);
       const cards: CardSpec[] = [];
       if (glance !== nothing) cards.push({ id: "summary", title: t("Overview"), body: () => glance });
+      const hSc = homeScenesCard(c);
+      if (hSc) cards.push(hSc);
       const fav = favouriteCard(c);
       if (fav) cards.push(fav);
       cards.push(...homeListCards(c, attn, items, badge, t("Nothing on")));
-      return side ? renderCardDeck(c, "home", cards) : html`${topControls(false)}${renderCardDeck(c, "home", cards)}`;
+      return side ? renderCardDeck(c, "home", cards) : html`${quickRoomsBar(c, at, items)}${topControls(false)}${renderCardDeck(c, "home", cards)}`;
     };
     if (!side) return bottomSheet(c, name, crumb, summary !== null, chips(c, items, attn.items.length), content);
     const folded = c._activeCollapsed && !summary;
