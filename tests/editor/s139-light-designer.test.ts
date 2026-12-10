@@ -3,7 +3,7 @@ import demo from "../../demo/layout.json";
 import { rotatedSceneCalls, validate, type Layout, type RoomScene } from "../../src/core";
 import { FloorplanStudioEditor } from "../../src/editor/editor-app";
 import { addDesignerLights, closeLightDesigner, focusAndPulseLight, lightDesignerOverlay, openLightDesigner, saveLightDesignerScene, selectDesignerRoom, toggleDesignerLight } from "../../src/editor/light-designer";
-import { convertHueSceneToHa } from "../../src/editor/editor-popups";
+import { convertAllHueScenesToHa, convertHueSceneToHa } from "../../src/editor/editor-popups";
 import { FloorplanStudioCard } from "../../src/card/floorplan-studio-card";
 import { menuSections } from "../../src/card/card-menu";
 import { openMultiLight } from "../../src/card/card-dialogs";
@@ -184,6 +184,24 @@ describe("S139: Light Scene Designer, Room Scene Manager, Animated Scenes, and C
     expect(saveScene).toHaveBeenCalledWith(expect.objectContaining({ name: "Relax", areaId: ed.st.f.rooms[roomIdx].area }));
     const converted = ed.st.f.rooms[roomIdx].scenes?.find((s) => s.name === "Relax");
     expect(converted?.items[0]?.hs).toEqual([32, 75]);
+
+    // S149: batch convert multiple Hue scenes + saveToHa in Light Designer
+    const batchP = convertAllHueScenesToHa(ed, roomIdx, [
+      { id: "scene.hue_bright", name: "Bright" },
+      { id: "scene.hue_dim", name: "Dim" },
+    ]);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await batchP).toBe(2);
+    expect(ed.st.f.rooms[roomIdx].scenes?.some((s) => s.name === "Bright")).toBe(true);
+    expect(ed.st.f.rooms[roomIdx].scenes?.some((s) => s.name === "Dim")).toBe(true);
+
+    openLightDesigner(ed);
+    selectDesignerRoom(ed, roomIdx);
+    ed.lightDesigner!.name = "Synced Evening";
+    ed.lightDesigner!.saveToHa = true;
+    saveScene.mockClear();
+    expect(saveLightDesignerScene(ed)).toBe(true);
+    expect(saveScene).toHaveBeenCalledWith(expect.objectContaining({ name: "Synced Evening" }));
 
     ed.remove();
     vi.useRealTimers();

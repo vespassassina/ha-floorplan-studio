@@ -2,10 +2,10 @@
 
 ## 0.80.0 - 2026-12-10
 
-Hue-to-HA scene conversion in Studio and streamlined Light Designer UX (Sprint 148):
+Hue-to-HA scene conversion (single & batch), HA scene sync, and streamlined Light Designer UX (Sprints 148–149):
 
-- **Convert Hue scenes to editable HA scenes:** Added a **→ HA** button on Hue/HA scenes in the Studio room panel and Light Designer room scenes group; activates the Hue scene, captures each room light's colours, intensity, and saturation, and saves it as an editable Home Assistant + Studio scene bound to the same room and name.
-- **Light Designer map & interaction polish:** Scaled light icons 20% larger in Light Designer mode (`svg[data-ld]`), added clear visual separation between unselected (dimmed/dashed), selected (cyan + colour ring), and focused (gold double halo + **Focused** badge) lights, enabled direct map click to select/deselect, and prevented room clicks from turning on off lights.
+- **Convert Hue scenes to editable HA scenes:** Added **→ HA** and batch **Convert all → HA** buttons on Hue/HA scenes in the Studio room panel and Light Designer room scenes group; activates each Hue scene, captures room light colours, intensity, and saturation, and saves editable Home Assistant + Studio scenes bound to the same room and name.
+- **Light Designer map, HA sync & quick actions:** Scaled light icons 20% larger in Light Designer mode (`svg[data-ld]`), added clear visual separation between unselected (dimmed/dashed), selected (cyan + colour ring), and focused (gold double halo + **Focused** badge) lights, enabled direct map click to select/deselect, prevented room clicks from turning on off lights, added optional **Also save as HA scene** sync, **All on floor / Clear** quick selection buttons, and `Escape` to exit.
 - **Streamlined Light Designer panel:** Reorganized controls into compact cards with a collapsed **Room scenes** group, quick **All on / All off** controls, compact picture palette button, collapsed **Animation** section, and sticky Save/Cancel footer.
 
 ## 0.79.0 - 2026-12-10

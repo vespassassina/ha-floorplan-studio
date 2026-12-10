@@ -4,7 +4,7 @@ import { live } from "./live-keep";
 import { readImageColours } from "./image-colours";
 import { cleanSceneItem } from "./room-scenes-ops";
 import { itemFromState, restoreScene, tryScene } from "./scene-try";
-import { convertHueSceneToHa } from "./editor-popups";
+import { convertAllHueScenesToHa, convertHueSceneToHa } from "./editor-popups";
 import type { FloorplanStudioEditor } from "./editor-app";
 
 export type SceneScope =
@@ -19,6 +19,7 @@ export interface LightDesignerState {
   name: string;
   scope: SceneScope;
   livePreview: boolean;
+  saveToHa: boolean;
   items: Map<string, SceneItem>;
   focusedEntity: string | null;
   globalBrightness: number;
@@ -151,6 +152,7 @@ export function openLightDesigner(
     name: sc?.name ?? "",
     scope: structuredClone(scope),
     livePreview: Boolean(ed.writer),
+    saveToHa: Boolean(ed.writer?.saveScene),
     items,
     focusedEntity: items.keys().next().value ?? null,
     globalBrightness: 80,
@@ -415,6 +417,12 @@ export function saveLightDesignerScene(ed: FloorplanStudioEditor): boolean {
     ed.requestUpdate();
     return false;
   }
+  if (ld.saveToHa && ed.writer?.saveScene) {
+    const areaId = ld.scope.kind === "room"
+      ? ed.st.layout.floors[ld.scope.floor]?.rooms.find((r) => r.id === (ld.scope as { kind: "room"; floor: string; roomId: string }).roomId)?.area ?? ""
+      : "";
+    void ed.writer.saveScene({ id: null, name, areaId, items: clean }).catch(() => {});
+  }
   stopLightDesignerTimers();
   ed.lightDesigner = null;
   ed.locate = null;
@@ -522,6 +530,11 @@ export function lightDesignerPanel(ed: FloorplanStudioEditor) {
           `)}
         </select>
       </div>
+      ${ed.writer?.saveScene ? html`
+        <label class="chk" style="font-size:11px;margin-top:2px" title="Also save as a native Home Assistant scene.* entity for automations and voice assistants">
+          <input id="ldSaveHa" type="checkbox" .checked=${ld.saveToHa} @change=${(e: Event) => { ld.saveToHa = (e.target as HTMLInputElement).checked; ed.requestUpdate(); }}> Also save as HA scene
+        </label>
+      ` : nothing}
     </div>
 
     ${assignedRoom ? html`
@@ -529,6 +542,9 @@ export function lightDesignerPanel(ed: FloorplanStudioEditor) {
         <summary><span>Room scenes · ${assignedRoom.name || assignedRoom.id} (${roomSceneTotal})</span><span>▾</span></summary>
         <div style="margin-top:6px;display:flex;flex-direction:column;gap:4px">
           ${roomSceneTotal === 0 ? html`<span class="hint" style="margin:0;font-size:11px">No scenes in this room yet.</span>` : nothing}
+          ${ed.writer && ld.scope.kind === "room" && ld.scope.floor === ed.st.floor && roomIdx >= 0 && roomHaScenes.length > 1
+            ? html`<button type="button" class="btn" id="ldConvAllHue" style="font-size:11px;padding:3px 6px" @click=${() => void convertAllHueScenesToHa(ed, roomIdx, roomHaScenes)}>Convert all (${roomHaScenes.length}) → HA</button>`
+            : nothing}
           ${roomCustomScenes.map((sc) => {
             const cols = customSceneColors(sc as unknown as Record<string, unknown>);
             return html`<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 6px;border:1px solid var(--fp-idle);border-radius:6px">
@@ -617,7 +633,10 @@ export function lightDesignerPanel(ed: FloorplanStudioEditor) {
     <div>
       <div class="ld-hd" style="margin-bottom:5px">
         <span>Selected lights (${itemsArr.length})</span>
-        <span style="font-size:10px;font-weight:400;opacity:.75">Click map light to toggle</span>
+        <span style="display:inline-flex;align-items:center;gap:4px">
+          <button type="button" class="btn" id="ldSelFloor" style="font-size:10px;padding:1px 5px" title="Select all lights on this floor" @click=${() => addDesignerLights(ed, ed.st.f.devices.filter((d) => d.type === "light" && d.entity).map((d) => d.entity))}>All on floor</button>
+          <button type="button" class="btn" id="ldClearSel" style="font-size:10px;padding:1px 5px" ?disabled=${!itemsArr.length} title="Deselect all lights" @click=${() => { ld.items.clear(); ld.focusedEntity = null; ed.requestUpdate(); }}>Clear</button>
+        </span>
       </div>
       ${itemsArr.length === 0
         ? html`<p class="hint" style="margin:0">Click lights on the map to select/deselect, drag a box, or click a room.</p>`

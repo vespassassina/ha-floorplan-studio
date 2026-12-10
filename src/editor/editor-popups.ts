@@ -281,6 +281,21 @@ export async function convertHueSceneToHa(ed: FloorplanStudioEditor, roomIndex: 
   }
 }
 
+/** S149: Batch-converts all Hue/HA scenes in a room sequentially into editable HA + Studio scenes. */
+export async function convertAllHueScenesToHa(ed: FloorplanStudioEditor, roomIndex: number, scenes: readonly { id: string; name: string }[]): Promise<number> {
+  if (!ed.writer || !scenes.length || ed.sceneBusy) return 0;
+  let okCount = 0;
+  for (let idx = 0; idx < scenes.length; idx++) {
+    const sc = scenes[idx]!;
+    ed.status = `Converting ${idx + 1}/${scenes.length}: "${sc.name}"…`;
+    ed.requestUpdate();
+    if (await convertHueSceneToHa(ed, roomIndex, sc.id, sc.name)) okCount++;
+  }
+  ed.status = `Converted ${okCount}/${scenes.length} scene${scenes.length === 1 ? "" : "s"} to editable HA scenes.`;
+  ed.requestUpdate();
+  return okCount;
+}
+
 /** S63: activates a Hue scene, waits briefly for lights to report live states, and captures into Studio's draft. */
 export async function migrateHueSceneDraft(ed: FloorplanStudioEditor, item: RoomHaSceneItem) {
   const d = ed.sceneDraft, w = ed.writer;

@@ -2,6 +2,11 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-10: Batch Hue-to-HA convert, Light Designer HA scene sync & quick actions (S149)
+
+1. Added `convertAllHueScenesToHa` (`src/editor/editor-popups.ts`) wired to a **Convert all → HA** button in `roomScenesPanel` (`src/editor/panels.ts`) and Light Designer's `#ldRoomScenes` group (`src/editor/light-designer.ts`).
+2. Added `saveToHa` checkbox ("Also save as HA scene") in Light Designer (`src/editor/light-designer.ts`) so Light Designer scenes can also be saved as native HA `scene.*` entities, plus **All on floor / Clear** quick selection buttons and `Escape` exit (`src/editor/editor-keys.ts`).
+
 ## 2026-12-10: Hue-to-HA scene conversion & Light Designer UX polish (S148)
 
 1. Added `convertHueSceneToHa` (`src/editor/editor-popups.ts`) wired to a **→ HA** button on Hue/HA scenes in both `roomScenesPanel` (`src/editor/panels.ts`) and Light Designer's collapsed `#ldRoomScenes` group (`src/editor/light-designer.ts`) so bridge/Hue scenes can be converted into editable HA + Studio scenes with the same room, name, colours, intensity, and saturation.
