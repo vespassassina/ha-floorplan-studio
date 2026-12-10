@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-10: Hue-to-HA scene conversion & Light Designer UX polish (S148)
+
+1. Added `convertHueSceneToHa` (`src/editor/editor-popups.ts`) wired to a **→ HA** button on Hue/HA scenes in both `roomScenesPanel` (`src/editor/panels.ts`) and Light Designer's collapsed `#ldRoomScenes` group (`src/editor/light-designer.ts`) so bridge/Hue scenes can be converted into editable HA + Studio scenes with the same room, name, colours, intensity, and saturation.
+2. Scaled `.dev-light` 20% larger under `svg[data-ld]` (`src/editor/editor-app.ts`) and rendered distinct `.ld-unsel` (dimmed dashed), `.ld-sel` (cyan + colour ring), and `.ld-focused` (gold double halo) rings in `lightDesignerOverlay`.
+3. Changed `defaultItemFor`, `toggleDesignerLight`, `addDesignerLights`, and `selectDesignerRoom` (`src/editor/light-designer.ts`) to preserve each light's live on/off state and avoid turning on off lights when clicking a room or selecting lights.
+
 ## 2026-12-10: Studio 2D `planRev` guard invalidation & smart mini 3D default (S147)
 
 1. Added `planRev` mutation counter in `src/editor/editor-app.ts` (incremented in `changed()`, `undo()`, live drags, and live texture/item sliders) and included it in `guard()` so in-place floor mutations re-render the 2D SVG immediately without losing S137 hover/pan memoization.

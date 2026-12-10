@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import demo from "../../demo/layout.json";
 import { rotatedSceneCalls, validate, type Layout, type RoomScene } from "../../src/core";
 import { FloorplanStudioEditor } from "../../src/editor/editor-app";
-import { addDesignerLights, closeLightDesigner, focusAndPulseLight, openLightDesigner, saveLightDesignerScene, selectDesignerRoom, toggleDesignerLight } from "../../src/editor/light-designer";
+import { addDesignerLights, closeLightDesigner, focusAndPulseLight, lightDesignerOverlay, openLightDesigner, saveLightDesignerScene, selectDesignerRoom, toggleDesignerLight } from "../../src/editor/light-designer";
+import { convertHueSceneToHa } from "../../src/editor/editor-popups";
 import { FloorplanStudioCard } from "../../src/card/floorplan-studio-card";
 import { menuSections } from "../../src/card/card-menu";
 import { openMultiLight } from "../../src/card/card-dialogs";
@@ -129,5 +130,62 @@ describe("S139: Light Scene Designer, Room Scene Manager, Animated Scenes, and C
     const cardsSec = secs.find((s) => s.items.some((i) => i.value === "card:home:summary"));
     expect(cardsSec?.items.some((i) => i.value === "card:home:scenes")).toBe(true);
     card.remove();
+  });
+
+  it("S148: Hue-to-HA conversion, room-click preserves off lights, distinct overlay rings, and collapsed Room scenes group", async () => {
+    vi.useFakeTimers();
+    const ed = new FloorplanStudioEditor();
+    document.body.appendChild(ed);
+    const lay = structuredClone(L);
+    const roomIdx = lay.floors.ground.rooms.findIndex((r) => r.kind === "room");
+    lay.floors.ground.rooms[roomIdx].scenes = [{ id: "scene-1", name: "Existing Warm", items: [{ entity: "light.demo_living", on: true, brightness: 60, kelvin: 2700 }] }];
+    ed.layout = lay;
+    await ed.updateComplete;
+
+    const callService = vi.fn(async () => undefined);
+    const runScene = vi.fn(async () => undefined);
+    const saveScene = vi.fn(async () => ({ entityId: "scene.hue_relax" }));
+    ed.writer = { callService, runScene, saveScene } as never;
+    ed.hassState = {
+      "light.demo_living": { state: "off", attributes: {}, last_changed: "2026-12-10T10:00:00Z" },
+    };
+
+    // Room click in Light Designer selects lights WITHOUT turning them on or calling HA services
+    openLightDesigner(ed);
+    selectDesignerRoom(ed, roomIdx);
+    await ed.updateComplete;
+    expect(callService).not.toHaveBeenCalled();
+    expect(ed.lightDesigner?.items.get("light.demo_living")?.on).toBe(false);
+
+    // SVG carries data-ld (20% bigger light icons), overlay draws selected + focused + unselected rings, and #ldRoomScenes is collapsed
+    expect(ed.renderRoot.querySelector("svg[data-ld]")).toBeTruthy();
+    const ov = lightDesignerOverlay(ed, 1);
+    expect(ov).toContain("ld-sel");
+    expect(ov).toContain("ld-focused");
+    expect(ov).toContain("ld-unsel");
+    const roomScenesEl = ed.renderRoot.querySelector<HTMLDetailsElement>("#ldRoomScenes");
+    expect(roomScenesEl).toBeTruthy();
+    expect(roomScenesEl?.open).toBe(false);
+    expect(roomScenesEl?.textContent).toContain("Existing Warm");
+
+    // Clicking light directly on map deselects it
+    toggleDesignerLight(ed, "light.demo_living");
+    expect(ed.lightDesigner?.items.has("light.demo_living")).toBe(false);
+    closeLightDesigner(ed, false);
+
+    // Hue-to-HA conversion captures live brightness/hs and saves editable HA + room scene
+    ed.hassState = {
+      "light.demo_living": { state: "on", attributes: { brightness: 180, hs_color: [32, 75] }, last_changed: "2026-12-10T10:01:00Z" },
+    };
+    const p = convertHueSceneToHa(ed, roomIdx, "scene.hue_relax", "Relax");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await p).toBe(true);
+    expect(runScene).toHaveBeenCalledWith("scene.hue_relax");
+    expect(saveScene).toHaveBeenCalledWith(expect.objectContaining({ name: "Relax", areaId: ed.st.f.rooms[roomIdx].area }));
+    const converted = ed.st.f.rooms[roomIdx].scenes?.find((s) => s.name === "Relax");
+    expect(converted?.items[0]?.hs).toEqual([32, 75]);
+
+    ed.remove();
+    vi.useRealTimers();
   });
 });

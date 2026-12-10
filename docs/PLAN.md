@@ -5386,3 +5386,11 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 
 - [x] **S147.1** Added `planRev` invalidation counter to `FloorplanStudioEditor` (`editor-app.ts`) so `guard()` re-renders 2D SVG immediately on in-place edits (`changed`, `undo`, live drags, texture/item sliders) while keeping pan/hover memoized.
 - [x] **S147.2** Scoped default auto-open of `showMini3d` to roof floors while keeping manual **View > 3D preview** persisted across all floors (`fp-mini3d-on-v1`), updated `furniture-pieces.spec.ts`, and added `tests/editor/s147-plan-rev.test.ts`.
+
+---
+
+## Sprint 148 — Hue-to-HA Scene Conversion & Light Designer UX Polish
+
+- [x] **S148.1** Added 1-click **→ HA** Hue-to-HA scene conversion (`convertHueSceneToHa` in `editor-popups.ts`, wired in `panels.ts` and `light-designer.ts`), keeping room, name, colours, intensity, and saturation as an editable HA + Studio scene.
+- [x] **S148.2** Scaled Light Designer map icons 20% bigger (`svg[data-ld] .dev-light`), added distinct unselected (`.ld-unsel`), selected (`.ld-sel`), and focused (`.ld-focused` + badge) indicators, ensured map click toggles selection without turning off lights on, and stopped room clicks from forcing lights on.
+- [x] **S148.3** Added collapsed **Room scenes** group (`#ldRoomScenes`) and streamlined the Light Designer UI into clean cards with sticky Save/Cancel footer (`light-designer.ts`, `editor-app.ts`, `s139-light-designer.test.ts`).

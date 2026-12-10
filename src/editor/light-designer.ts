@@ -4,6 +4,7 @@ import { live } from "./live-keep";
 import { readImageColours } from "./image-colours";
 import { cleanSceneItem } from "./room-scenes-ops";
 import { itemFromState, restoreScene, tryScene } from "./scene-try";
+import { convertHueSceneToHa } from "./editor-popups";
 import type { FloorplanStudioEditor } from "./editor-app";
 
 export type SceneScope =
@@ -117,8 +118,8 @@ export function lightsInRoom(f: Floor, room: Room): Device[] {
 function defaultItemFor(ed: FloorplanStudioEditor, entity: string): SceneItem {
   const states = ed.stateForRender();
   const fromLive = states ? itemFromState(entity, states[entity]) : null;
-  if (fromLive && fromLive.on) return fromLive;
-  return { entity, on: true, brightness: 80, kelvin: 2700 };
+  if (fromLive) return fromLive;
+  return { entity, on: false, brightness: 80, kelvin: 2700 };
 }
 
 export function stopLightDesignerTimers(): void {
@@ -221,24 +222,23 @@ export function focusAndPulseLight(ed: FloorplanStudioEditor, entity: string): v
   }
 }
 
-/** Toggles a single light in the Light Designer (add if absent, remove if present). */
+/** Toggles a single light in the Light Designer (add if absent, remove if present) without forcing off lights on. */
 export function toggleDesignerLight(ed: FloorplanStudioEditor, entity: string): void {
   const ld = ed.lightDesigner;
   if (!ld?.active || !entity.startsWith("light.")) return;
   if (ld.items.has(entity)) {
     ld.items.delete(entity);
     if (ld.focusedEntity === entity) ld.focusedEntity = ld.items.keys().next().value ?? null;
-    ld.note = `Removed ${entity}`;
+    ld.note = `Deselected ${entity}`;
   } else {
     ld.items.set(entity, defaultItemFor(ed, entity));
-    focusAndPulseLight(ed, entity);
-    ld.note = `Added ${entity}`;
-    scheduleLivePreview(ed);
+    ld.focusedEntity = entity;
+    ld.note = `Selected ${entity}`;
   }
   ed.requestUpdate();
 }
 
-/** Adds multiple lights (e.g. from drag-select marquee) into the Light Designer. */
+/** Adds multiple lights (e.g. from drag-select marquee) into the Light Designer without forcing them on. */
 export function addDesignerLights(ed: FloorplanStudioEditor, entities: string[]): void {
   const ld = ed.lightDesigner;
   if (!ld?.active) return;
@@ -251,12 +251,11 @@ export function addDesignerLights(ed: FloorplanStudioEditor, entities: string[])
   if (added > 0) {
     ld.focusedEntity = entities[0];
     ld.note = `Selected ${added} light${added === 1 ? "" : "s"} (${ld.items.size} total)`;
-    scheduleLivePreview(ed);
     ed.requestUpdate();
   }
 }
 
-/** Clicking a room in Light Designer selects all lights inside it and pre-fills the room assignment. */
+/** Clicking a room in Light Designer selects its lights and pre-fills room assignment WITHOUT turning lights on. */
 export function selectDesignerRoom(ed: FloorplanStudioEditor, roomIndex: number): void {
   const ld = ed.lightDesigner;
   const f = ed.st.f, r = f.rooms[roomIndex];
@@ -270,7 +269,6 @@ export function selectDesignerRoom(ed: FloorplanStudioEditor, roomIndex: number)
   ld.note = devs.length
     ? `Room "${r.name}" assigned (${devs.length} light${devs.length === 1 ? "" : "s"} selected)`
     : `Room "${r.name}" assigned (no lights placed inside it yet)`;
-  if (devs.length) scheduleLivePreview(ed);
   ed.requestUpdate();
 }
 
@@ -441,7 +439,7 @@ function decodeScope(raw: string): SceneScope {
   return { kind: "house" };
 }
 
-/** Renders the Light Designer side panel inside Studio. */
+/** Renders the streamlined Light Designer side panel inside Studio. */
 export function lightDesignerPanel(ed: FloorplanStudioEditor) {
   const ld = ed.lightDesigner;
   if (!ld?.active) return nothing;
@@ -450,6 +448,27 @@ export function lightDesignerPanel(ed: FloorplanStudioEditor) {
   const itemsArr = [...ld.items.values()];
   const previewColors = customSceneColors({ items: itemsArr });
   const scopeVal = encodeScope(ld.scope);
+
+  // Scenes associated with the currently assigned room (custom + HA/Hue)
+  const roomFloor = ld.scope.kind === "room" ? layout.floors[ld.scope.floor] : undefined;
+  const scopeRoomId = ld.scope.kind === "room" ? ld.scope.roomId : "";
+  const roomIdx = scopeRoomId && roomFloor ? roomFloor.rooms.findIndex((r) => r.id === scopeRoomId) : -1;
+  const assignedRoom = roomIdx >= 0 && roomFloor ? roomFloor.rooms[roomIdx] : undefined;
+  const roomCustomScenes = assignedRoom?.scenes ?? [];
+  const haSceneRows = ed.st.ha?.entities.filter((e) => e.domain === "scene") ?? [];
+  const roomHaScenes = assignedRoom
+    ? [
+        ...(assignedRoom.area ? haSceneRows.filter((e) => e.area === assignedRoom.area) : []),
+        ...(assignedRoom.haScenes ?? []).map((id) => haSceneRows.find((e) => e.id === id) ?? { id, name: id }),
+      ]
+    : [];
+  const roomSceneTotal = roomCustomScenes.length + roomHaScenes.length;
+
+  const setAllOn = (on: boolean) => {
+    for (const it of ld.items.values()) it.on = on;
+    scheduleLivePreview(ed);
+    ed.requestUpdate();
+  };
 
   const onPhoto = async (e: Event) => {
     const file = (e.target as HTMLInputElement).files?.[0];
@@ -470,100 +489,138 @@ export function lightDesignerPanel(ed: FloorplanStudioEditor) {
   };
 
   return html`<div class="ld-panel" id="lightDesignerPanel">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px">
-      <strong>Light Designer</strong>
-      <button class="btn" id="ldClose" type="button" title="Exit Light Designer" @click=${() => closeLightDesigner(ed, true)}>Done</button>
-    </div>
-
-    <div class="row" role="radiogroup" aria-label="Live preview" style="align-items:center;justify-content:space-between;padding:4px 6px;border:1px solid var(--fp-idle);border-radius:6px;margin-bottom:6px">
-      <span style="font-size:12px;font-weight:600">Live preview</span>
-      <div style="display:flex;gap:8px;font-size:12px">
-        <label style="display:inline-flex;align-items:center;gap:3px;cursor:pointer">
-          <input type="radio" name="ldLive" id="ldLiveOn" .checked=${ld.livePreview} @change=${() => { ld.livePreview = true; scheduleLivePreview(ed, true); ed.requestUpdate(); }}> On
-        </label>
-        <label style="display:inline-flex;align-items:center;gap:3px;cursor:pointer">
-          <input type="radio" name="ldLive" id="ldLiveOff" .checked=${!ld.livePreview} @change=${() => { ld.livePreview = false; if (ld.backup.length && ed.writer) void restoreScene(ed.writer, ld.backup); ed.requestUpdate(); }}> Off
-        </label>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+      <strong style="font-size:14px">Light Designer</strong>
+      <div style="display:flex;align-items:center;gap:6px">
+        <div class="ld-pill" role="radiogroup" aria-label="Live preview" title="Send edits to real lights in Home Assistant">
+          <label class=${ld.livePreview ? "on" : ""}><input type="radio" name="ldLive" id="ldLiveOn" .checked=${ld.livePreview} @change=${() => { ld.livePreview = true; scheduleLivePreview(ed, true); ed.requestUpdate(); }}>Live</label>
+          <label class=${!ld.livePreview ? "on" : ""}><input type="radio" name="ldLive" id="ldLiveOff" .checked=${!ld.livePreview} @change=${() => { ld.livePreview = false; if (ld.backup.length && ed.writer) void restoreScene(ed.writer, ld.backup); ed.requestUpdate(); }}>Off</label>
+        </div>
+        <button class="btn" id="ldClose" type="button" title="Exit Light Designer" @click=${() => closeLightDesigner(ed, true)}>Done</button>
       </div>
     </div>
 
-    ${ld.error ? html`<p class="hint" style="color:var(--fp-danger);font-weight:600">${ld.error}</p>` : nothing}
-    ${ld.note ? html`<p class="hint">${ld.note}</p>` : nothing}
+    ${ld.error ? html`<p class="hint" style="color:var(--fp-danger);font-weight:600;margin:0">${ld.error}</p>` : nothing}
+    ${ld.note ? html`<p class="hint" style="margin:0;font-size:11px">${ld.note}</p>` : nothing}
 
-    <label for="ldName">scene name</label>
-    <input id="ldName" type="text" placeholder="e.g. Movie Night" .value=${live(ld.name)} @input=${(e: Event) => { ld.name = (e.target as HTMLInputElement).value; ld.error = ""; }}>
-
-    <label for="ldScope">assigned to (required)</label>
-    <select id="ldScope" .value=${live(scopeVal)} @change=${(e: Event) => { ld.scope = decodeScope((e.target as HTMLSelectElement).value); ed.requestUpdate(); }}>
-      <option value="house" ?selected=${scopeVal === "house"}>House (all floors)</option>
-      ${Object.entries(layout.floors).map(([fk, fl]) => html`
-        <optgroup label=${fl.title || fk}>
-          <option value=${`floor:${fk}`} ?selected=${scopeVal === `floor:${fk}`}>Floor: ${fl.title || fk}</option>
-          ${fl.rooms.filter((r) => r.kind !== "zone" && r.kind !== "fill").map((r) => html`
-            <option value=${`room:${fk}:${r.id}`} ?selected=${scopeVal === `room:${fk}:${r.id}`}>Room: ${r.name || r.id}</option>
+    <div class="ld-card">
+      <div>
+        <label for="ldName">Scene name</label>
+        <input id="ldName" type="text" placeholder="e.g. Movie Night" style="width:100%;box-sizing:border-box" .value=${live(ld.name)} @input=${(e: Event) => { ld.name = (e.target as HTMLInputElement).value; ld.error = ""; }}>
+      </div>
+      <div>
+        <label for="ldScope">Assigned to</label>
+        <select id="ldScope" style="width:100%;box-sizing:border-box" .value=${live(scopeVal)} @change=${(e: Event) => { ld.scope = decodeScope((e.target as HTMLSelectElement).value); ed.requestUpdate(); }}>
+          <option value="house" ?selected=${scopeVal === "house"}>House (all floors)</option>
+          ${Object.entries(layout.floors).map(([fk, fl]) => html`
+            <optgroup label=${fl.title || fk}>
+              <option value=${`floor:${fk}`} ?selected=${scopeVal === `floor:${fk}`}>Floor: ${fl.title || fk}</option>
+              ${fl.rooms.filter((r) => r.kind !== "zone" && r.kind !== "fill").map((r) => html`
+                <option value=${`room:${fk}:${r.id}`} ?selected=${scopeVal === `room:${fk}:${r.id}`}>Room: ${r.name || r.id}</option>
+              `)}
+            </optgroup>
           `)}
-        </optgroup>
-      `)}
-    </select>
-
-    <div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--fp-idle)">
-      <div style="display:flex;align-items:center;justify-content:space-between">
-        <span style="font-size:12px;font-weight:600">Global controls (${itemsArr.length} selected)</span>
-        ${previewColors.length ? html`<span style="display:inline-flex;gap:3px">${previewColors.map((c) => html`<span style="width:10px;height:10px;border-radius:50%;background:${c};border:1px solid rgba(255,255,255,.4)"></span>`)}</span>` : nothing}
+        </select>
       </div>
-      <label for="ldGlobalBri">intensity (${ld.globalBrightness}%)</label>
-      <input id="ldGlobalBri" type="range" min="1" max="100" .value=${live(String(ld.globalBrightness))} @input=${(e: Event) => { ld.globalBrightness = Number((e.target as HTMLInputElement).value); applyGlobal(ed, { brightness: ld.globalBrightness }); }}>
+    </div>
 
-      <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:4px 0">
-        <input id="ldGlobalCol" type="color" title="Set colour for all selected lights" .value=${live(ld.globalHex)} @input=${(e: Event) => { ld.globalHex = (e.target as HTMLInputElement).value; applyGlobal(ed, { hs: hexToHs(ld.globalHex) }); }}>
+    ${assignedRoom ? html`
+      <details class="ld-sec" id="ldRoomScenes">
+        <summary><span>Room scenes · ${assignedRoom.name || assignedRoom.id} (${roomSceneTotal})</span><span>▾</span></summary>
+        <div style="margin-top:6px;display:flex;flex-direction:column;gap:4px">
+          ${roomSceneTotal === 0 ? html`<span class="hint" style="margin:0;font-size:11px">No scenes in this room yet.</span>` : nothing}
+          ${roomCustomScenes.map((sc) => {
+            const cols = customSceneColors(sc as unknown as Record<string, unknown>);
+            return html`<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 6px;border:1px solid var(--fp-idle);border-radius:6px">
+              <span style="display:inline-flex;align-items:center;gap:4px;min-width:0;flex:1">
+                ${cols.length ? html`<span style="display:inline-flex;gap:2px;flex:none">${cols.map((col) => html`<span style="width:8px;height:8px;border-radius:50%;background:${col}"></span>`)}</span>` : nothing}
+                <span style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${sc.name}${sc.animation?.enabled ? " ↻" : ""}</span>
+              </span>
+              <button type="button" class="btn" style="font-size:11px;padding:2px 6px" @click=${() => openLightDesigner(ed, { scope: ld.scope, scene: sc })}>Edit</button>
+            </div>`;
+          })}
+          ${roomHaScenes.map((hs) => html`<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 6px;border:1px dashed var(--fp-idle);border-radius:6px">
+            <span style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${hs.name}</span>
+            <span style="display:inline-flex;align-items:center;gap:4px;flex:none">
+              <small class="tag">HA</small>
+              ${ed.writer && ld.scope.kind === "room" && ld.scope.floor === ed.st.floor && roomIdx >= 0
+                ? html`<button type="button" class="btn" style="font-size:11px;padding:2px 6px" title="Convert Hue scene to an editable HA scene" @click=${() => void convertHueSceneToHa(ed, roomIdx, hs.id, hs.name)}>→ HA</button>`
+                : nothing}
+            </span>
+          </div>`)}
+        </div>
+      </details>
+    ` : nothing}
+
+    <div class="ld-card">
+      <div class="ld-hd">
+        <span>All selected (${itemsArr.length})</span>
+        <span style="display:inline-flex;align-items:center;gap:4px">
+          ${previewColors.length ? html`<span style="display:inline-flex;gap:2px">${previewColors.map((c) => html`<span style="width:9px;height:9px;border-radius:50%;background:${c};border:1px solid rgba(255,255,255,.35)"></span>`)}</span>` : nothing}
+          <button type="button" class="btn" style="font-size:11px;padding:1px 6px" ?disabled=${!itemsArr.length} @click=${() => setAllOn(true)}>All on</button>
+          <button type="button" class="btn" style="font-size:11px;padding:1px 6px" ?disabled=${!itemsArr.length} @click=${() => setAllOn(false)}>All off</button>
+        </span>
+      </div>
+      <div style="display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;font-size:11px">
+        <label for="ldGlobalBri" style="margin:0">Bri</label>
+        <input id="ldGlobalBri" type="range" min="1" max="100" .value=${live(String(ld.globalBrightness))} @input=${(e: Event) => { ld.globalBrightness = Number((e.target as HTMLInputElement).value); applyGlobal(ed, { brightness: ld.globalBrightness }); }}>
+        <span>${ld.globalBrightness}%</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">
+        <input id="ldGlobalCol" type="color" title="Colour for all selected lights" style="width:28px;height:22px;padding:0" .value=${live(ld.globalHex)} @input=${(e: Event) => { ld.globalHex = (e.target as HTMLInputElement).value; applyGlobal(ed, { hs: hexToHs(ld.globalHex) }); }}>
         ${COLOR_SWATCHES.map(([lbl, hex]) => html`<button class="sw" type="button" title=${lbl} style="background:${hex}" @click=${() => { ld.globalHex = hex; applyGlobal(ed, { hs: hexToHs(hex) }); }}></button>`)}
       </div>
-
-      <label for="ldGlobalK">whites (${ld.globalKelvin} K)</label>
-      <div class="row" style="gap:4px;margin-bottom:4px">
+      <div class="row" style="gap:4px">
         ${WHITE_PRESETS.map(([lbl, k, hex]) => html`<button class="btn" type="button" style="flex:1;padding:2px 4px;font-size:11px;border-bottom:3px solid ${hex}" title=${`${lbl} (${k} K)`} @click=${() => { ld.globalKelvin = k; applyGlobal(ed, { kelvin: k }); }}>${lbl}</button>`)}
       </div>
-      <input id="ldGlobalK" type="range" min="2000" max="6500" step="100" .value=${live(String(ld.globalKelvin))} @input=${(e: Event) => { ld.globalKelvin = Number((e.target as HTMLInputElement).value); applyGlobal(ed, { kelvin: ld.globalKelvin }); }}>
-
-      <div style="margin-top:6px">
-        <label for="ldPhoto" style="font-size:11px">Extract palette from picture</label>
-        <input id="ldPhoto" type="file" accept="image/*" style="font-size:11px;width:100%" @change=${onPhoto}>
-        <div style="display:flex;align-items:center;gap:4px;margin-top:4px;flex-wrap:wrap">
-          ${ld.palette.map((hex) => html`<span style="width:16px;height:16px;border-radius:4px;background:${hex};border:1px solid rgba(255,255,255,.35)" title=${hex}></span>`)}
-          <button class="btn" id="ldApplyPal" type="button" style="font-size:11px;padding:2px 6px" ?disabled=${!itemsArr.length} @click=${() => applyPaletteToSelected(ed)}>Apply palette</button>
-        </div>
+      <div style="display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;font-size:11px">
+        <label for="ldGlobalK" style="margin:0">White</label>
+        <input id="ldGlobalK" type="range" min="2000" max="6500" step="100" .value=${live(String(ld.globalKelvin))} @input=${(e: Event) => { ld.globalKelvin = Number((e.target as HTMLInputElement).value); applyGlobal(ed, { kelvin: ld.globalKelvin }); }}>
+        <span>${ld.globalKelvin} K</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding-top:4px;border-top:1px solid color-mix(in srgb,var(--fp-idle) 40%,transparent)">
+        <label class="btn" for="ldPhoto" style="font-size:11px;padding:2px 6px;margin:0;cursor:pointer" title="Extract dominant colours from a picture">From picture…</label>
+        <input id="ldPhoto" type="file" accept="image/*" style="display:none" @change=${onPhoto}>
+        ${ld.palette.map((hex) => html`<span style="width:14px;height:14px;border-radius:3px;background:${hex};border:1px solid rgba(255,255,255,.35)" title=${hex}></span>`)}
+        <button class="btn" id="ldApplyPal" type="button" style="font-size:11px;padding:2px 6px;margin-left:auto" ?disabled=${!itemsArr.length} @click=${() => applyPaletteToSelected(ed)}>Apply</button>
       </div>
     </div>
 
-    <div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--fp-idle)">
-      <label class="chk" title="Fade and rotate colours between lights in the list">
-        <input id="ldAnimOn" type="checkbox" .checked=${ld.animation.enabled} @change=${(e: Event) => { ld.animation.enabled = (e.target as HTMLInputElement).checked; if (!ld.animation.enabled && ld.animPlaying) toggleAnimPreview(ed); ed.requestUpdate(); }}>
-        Animated colour rotation
-      </label>
-      ${ld.animation.enabled ? html`
-        <div class="grid2" style="margin-top:4px">
-          <div>
-            <label for="ldAnimDir">direction</label>
-            <select id="ldAnimDir" .value=${live(ld.animation.direction)} @change=${(e: Event) => { ld.animation.direction = (e.target as HTMLSelectElement).value === "ccw" ? "ccw" : "cw"; ed.requestUpdate(); }}>
-              <option value="cw" ?selected=${ld.animation.direction === "cw"}>Clockwise (CW)</option>
-              <option value="ccw" ?selected=${ld.animation.direction === "ccw"}>Counter-CW (CCW)</option>
-            </select>
+    <details class="ld-sec" ?open=${ld.animation.enabled}>
+      <summary><span>Animation ${ld.animation.enabled ? `(${ld.animation.direction.toUpperCase()} · ${ld.animation.interval}s)` : "(off)"}</span><span>▾</span></summary>
+      <div style="margin-top:6px">
+        <label class="chk" title="Fade and rotate colours between lights in the list">
+          <input id="ldAnimOn" type="checkbox" .checked=${ld.animation.enabled} @change=${(e: Event) => { ld.animation.enabled = (e.target as HTMLInputElement).checked; if (!ld.animation.enabled && ld.animPlaying) toggleAnimPreview(ed); ed.requestUpdate(); }}>
+          Animated colour rotation
+        </label>
+        ${ld.animation.enabled ? html`
+          <div class="grid2" style="margin-top:4px">
+            <div>
+              <label for="ldAnimDir">direction</label>
+              <select id="ldAnimDir" .value=${live(ld.animation.direction)} @change=${(e: Event) => { ld.animation.direction = (e.target as HTMLSelectElement).value === "ccw" ? "ccw" : "cw"; ed.requestUpdate(); }}>
+                <option value="cw" ?selected=${ld.animation.direction === "cw"}>Clockwise (CW)</option>
+                <option value="ccw" ?selected=${ld.animation.direction === "ccw"}>Counter-CW (CCW)</option>
+              </select>
+            </div>
+            <div>
+              <label for="ldAnimInt">interval (s)</label>
+              <input id="ldAnimInt" type="number" min="1" max="120" .value=${live(String(ld.animation.interval))} @change=${(e: Event) => { ld.animation.interval = Math.max(1, Math.min(120, Math.round(Number((e.target as HTMLInputElement).value) || 6))); ed.requestUpdate(); }}>
+            </div>
           </div>
-          <div>
-            <label for="ldAnimInt">interval (s)</label>
-            <input id="ldAnimInt" type="number" min="1" max="120" .value=${live(String(ld.animation.interval))} @change=${(e: Event) => { ld.animation.interval = Math.max(1, Math.min(120, Math.round(Number((e.target as HTMLInputElement).value) || 6))); ed.requestUpdate(); }}>
+          <div class="row" style="margin-top:6px">
+            <button class="btn" id="ldAnimPlay" type="button" ?disabled=${itemsArr.length < 2} @click=${() => toggleAnimPreview(ed)}>${ld.animPlaying ? "Stop animation" : "Preview animation"}</button>
           </div>
-        </div>
-        <div class="row" style="margin-top:4px">
-          <button class="btn" id="ldAnimPlay" type="button" ?disabled=${itemsArr.length < 2} @click=${() => toggleAnimPreview(ed)}>${ld.animPlaying ? "Stop animation" : "Preview animation"}</button>
-        </div>
-      ` : nothing}
-    </div>
+        ` : nothing}
+      </div>
+    </details>
 
-    <div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--fp-idle)">
-      <div style="font-size:12px;font-weight:600;margin-bottom:4px">Selected lights (${itemsArr.length})</div>
+    <div>
+      <div class="ld-hd" style="margin-bottom:5px">
+        <span>Selected lights (${itemsArr.length})</span>
+        <span style="font-size:10px;font-weight:400;opacity:.75">Click map light to toggle</span>
+      </div>
       ${itemsArr.length === 0
-        ? html`<p class="hint">Click lights on the plan, drag a box around lights, or click a room.</p>`
+        ? html`<p class="hint" style="margin:0">Click lights on the map to select/deselect, drag a box, or click a room.</p>`
         : itemsArr.map((it, idx) => {
             const meta = lightMap.get(it.entity);
             const label = meta?.name ?? it.entity;
@@ -571,11 +628,12 @@ export function lightDesignerPanel(ed: FloorplanStudioEditor) {
             const curHex = Array.isArray(it.hs) ? hsToHex(it.hs[0], it.hs[1]) : "#ffb469";
             const curSat = Array.isArray(it.hs) ? Math.round(it.hs[1]) : 0;
             const curBri = it.brightness ?? 80;
-            return html`<div class="ld-row" data-ld-ent=${it.entity} style=${`padding:6px;margin-bottom:5px;border-radius:6px;border:1px solid ${focused ? "var(--fp-primary,#3b82f6)" : "var(--fp-idle)"};background:${focused ? "color-mix(in srgb,var(--fp-primary,#3b82f6) 10%,transparent)" : "transparent"}`}>
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-                <button type="button" class="btn" style="flex:1;text-align:left;padding:2px 6px;display:flex;align-items:center;gap:6px;border:0;background:transparent" title="Highlight on plan and pulse light twice" @click=${() => focusAndPulseLight(ed, it.entity)}>
-                  <span style="width:10px;height:10px;border-radius:50%;flex:none;background:${itemCssColor(it)};border:1px solid rgba(255,255,255,.4)"></span>
+            return html`<div class=${`ld-row${focused ? " focused" : ""}`} data-ld-ent=${it.entity}>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:5px">
+                <button type="button" class="btn" style="flex:1;min-width:0;text-align:left;padding:2px 4px;display:flex;align-items:center;gap:5px;border:0;background:transparent" title="Focus on map and pulse light twice" @click=${() => focusAndPulseLight(ed, it.entity)}>
+                  <span style="width:10px;height:10px;border-radius:50%;flex:none;background:${itemCssColor(it)};border:1px solid rgba(255,255,255,.45)"></span>
                   <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:600">${label}</span>
+                  ${focused ? html`<span class="ld-badge">Focused</span>` : nothing}
                 </button>
                 <input type="checkbox" title="Light on/off in scene" .checked=${it.on} @change=${(e: Event) => { it.on = (e.target as HTMLInputElement).checked; scheduleLivePreview(ed); ed.requestUpdate(); }}>
                 <button type="button" class="btn warn" id=${`ldRm-${idx}`} title="Remove light from scene" aria-label=${`Remove ${label}`} style="width:22px;height:22px;min-width:22px;padding:0;border-radius:50%;font-weight:700;line-height:1" @click=${() => { ld.items.delete(it.entity); if (ld.focusedEntity === it.entity) ld.focusedEntity = ld.items.keys().next().value ?? null; ed.requestUpdate(); }}>&minus;</button>
@@ -590,8 +648,8 @@ export function lightDesignerPanel(ed: FloorplanStudioEditor) {
                   <span>${curSat}%</span>
                   <span>Col</span>
                   <div style="display:flex;align-items:center;gap:4px;grid-column:span 2">
-                    <input type="color" style="height:22px;width:36px;padding:0" .value=${live(curHex)} @input=${(e: Event) => { it.hs = hexToHs((e.target as HTMLInputElement).value); delete it.kelvin; scheduleLivePreview(ed); ed.requestUpdate(); }}>
-                    ${WHITE_PRESETS.slice(0, 3).map(([wl, wk, whex]) => html`<button type="button" class="btn" style="padding:1px 4px;font-size:10px;border-bottom:2px solid ${whex}" title=${`${wl} (${wk} K)`} @click=${() => { it.kelvin = wk; delete it.hs; scheduleLivePreview(ed); ed.requestUpdate(); }}>${wl[0]}</button>`)}
+                    <input type="color" style="height:20px;width:32px;padding:0" .value=${live(curHex)} @input=${(e: Event) => { it.hs = hexToHs((e.target as HTMLInputElement).value); delete it.kelvin; scheduleLivePreview(ed); ed.requestUpdate(); }}>
+                    ${WHITE_PRESETS.slice(0, 3).map(([wl, wk, whex]) => html`<button type="button" class="btn" style="padding:1px 5px;font-size:10px;border-bottom:2px solid ${whex}" title=${`${wl} (${wk} K)`} @click=${() => { it.kelvin = wk; delete it.hs; scheduleLivePreview(ed); ed.requestUpdate(); }}>${wl[0]}</button>`)}
                   </div>
                 </div>
               ` : nothing}
@@ -599,14 +657,14 @@ export function lightDesignerPanel(ed: FloorplanStudioEditor) {
           })}
     </div>
 
-    <div class="row" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--fp-idle)">
-      <button class="btn primary" id="ldSave" type="button" @click=${() => saveLightDesignerScene(ed)}>Save scene</button>
+    <div class="ld-footer">
+      <button class="btn primary" id="ldSave" type="button" style="flex:1" @click=${() => saveLightDesignerScene(ed)}>Save scene</button>
       <button class="btn" id="ldCancel" type="button" @click=${() => closeLightDesigner(ed, true)}>Cancel</button>
     </div>
   </div>`;
 }
 
-/** Projects Light Designer selection highlights onto the 2D SVG overlay. */
+/** Projects Light Designer selection & focus states onto the 2D SVG overlay (distinct unselected, selected, and focused visuals). */
 export function lightDesignerOverlay(ed: FloorplanStudioEditor, k: number): string {
   const ld = ed.lightDesigner;
   if (!ld?.active) return "";
@@ -615,12 +673,20 @@ export function lightDesignerOverlay(ed: FloorplanStudioEditor, k: number): stri
   f.devices.forEach((d) => {
     if (d.type !== "light" || !d.entity || !("x" in d)) return;
     const it = ld.items.get(d.entity);
-    if (!it) return;
+    if (!it) {
+      // Unselected light: muted dim scrim + faint dashed ring so selected lights pop clearly
+      out.push(`<circle pointer-events="none" class="ld-unsel" cx="${d.x}" cy="${d.y}" r="${17 * k}" fill="rgba(15,23,42,0.48)" stroke="rgba(148,163,184,0.45)" stroke-width="${1.5 * k}" stroke-dasharray="${3 * k} ${3 * k}"/>`);
+      return;
+    }
     const focused = ld.focusedEntity === d.entity;
     const col = itemCssColor(it);
-    const r = (focused ? 20 : 15) * k;
-    out.push(`<circle pointer-events="none" cx="${d.x}" cy="${d.y}" r="${r}" fill="none" stroke="${col}" stroke-width="${(focused ? 4 : 2.5) * k}"/>`);
-    if (focused) out.push(`<circle pointer-events="none" cx="${d.x}" cy="${d.y}" r="${26 * k}" fill="none" stroke="#fde047" stroke-width="${2 * k}" stroke-dasharray="${5 * k} ${3 * k}"/>`);
+    // Selected light: crisp glowing circle around the 20%-bigger icon
+    out.push(`<circle pointer-events="none" class="ld-sel" cx="${d.x}" cy="${d.y}" r="${21 * k}" fill="none" stroke="#38bdf8" stroke-opacity="0.92" stroke-width="${3.2 * k}"/>`);
+    out.push(`<circle pointer-events="none" cx="${d.x}" cy="${d.y}" r="${18 * k}" fill="none" stroke="${col}" stroke-width="${2.2 * k}"/>`);
+    if (focused) {
+      // Focused light: unmistakable gold double halo + beacon
+      out.push(`<circle pointer-events="none" class="ld-focused" cx="${d.x}" cy="${d.y}" r="${28 * k}" fill="rgba(250,204,21,0.14)" stroke="#facc15" stroke-width="${3 * k}" stroke-dasharray="${6 * k} ${3 * k}"/>`);
+    }
   });
   return out.join("");
 }
