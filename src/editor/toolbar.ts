@@ -16,7 +16,8 @@ import type { FloorplanStudioEditor } from "./editor-app";
 /** The toolbar's own styles: the bar, its menus and submenus, the Lock plan pill, the search box slot. */
 export const toolbarCss = css`
     .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0}
-    .bico{width:16px;height:16px;display:block}
+    .bico{width:16px;height:16px;display:inline-block;background:currentColor;-webkit-mask:var(--lk) center/contain no-repeat;mask:var(--lk) center/contain no-repeat}
+    .bico-sm{width:14px;height:14px;vertical-align:-2px;margin-right:5px}
     .btn-ico{display:inline-flex;align-items:center;justify-content:center;padding:4px 7px;min-width:28px;min-height:28px}
     /* S8.10: the floor chips stay left (in normal flow, no longer followed by a .grow spacer — that span's own
        zero flex-basis let the menu cluster after it wrap onto a line of its own with nothing to push it right,
@@ -192,7 +193,7 @@ export function toolbarView(h: FloorplanStudioEditor, entries: SearchEntry[]) {
         <!-- S8.10 follow-up: status is the cluster's first item; growing it moves only its own left edge, never
              a button after it (see .status's own comment above). -->
         <label class="lockplan ${st.planLocked ? "on" : ""}" title=${st.planLocked ? "The plan is locked: walls, rooms, doors, windows, stairs and furniture stay as they are. Click to unlock it. Devices and objects can still be added, moved and removed" : "The plan is editable. Click to lock it: walls, rooms, doors, windows, stairs and furniture then stay as they are"}><input type="checkbox" id="fixPlan" aria-label="Lock plan" .checked=${live(st.planLocked)} @change=${(e: Event) => h.setPlanLocked((e.target as HTMLInputElement).checked)}><span class="lk" aria-hidden="true" style=${maskOf(st.planLocked ? UI_ICONS.lock : UI_ICONS.lockOpen)}></span><span>${st.planLocked ? T("Plan locked") : T("Plan editable")}</span></label>
-        <button class="chip btn-ico" id="btn3d" aria-pressed=${pressed(h.open3d)} aria-label=${h.open3d ? "Switch to 2D plan" : "Switch to 3D view"} title=${h.open3d ? "Switch to 2D plan" : "Switch to 3D view"} @click=${() => h.toggle3d()}><svg class="bico" viewBox="0 0 24 24" aria-hidden="true"><path d=${mdiCubeOutline} fill="currentColor"/></svg></button>
+        <button class="chip btn-ico" id="btn3d" aria-pressed=${pressed(h.open3d)} aria-label=${h.open3d ? "Switch to 2D plan" : "Switch to 3D view"} title=${h.open3d ? "Switch to 2D plan" : "Switch to 3D view"} @click=${() => h.toggle3d()}><span class="bico" aria-hidden="true" style=${maskOf(mdiCubeOutline)}></span></button>
         <button class="chip" id="btnLightDesigner" aria-pressed=${pressed(Boolean(h.lightDesigner?.active))} title="Light Designer mode: select lights in 2D or 3D to design static or animated light scenes" @click=${() => h.toggleLightDesigner()}>${T("Light Designer")}</button>
         ${hiddenNote ? html`<button class="btn layers-note" id="layersNote" title="Open the Layers tab" @click=${h.openLayers}>${hiddenNote}</button>` : nothing}
         <details class="menu" id="mAdd" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">${T("Add")}</summary><div class="box">
@@ -312,19 +313,19 @@ export function toolbarView(h: FloorplanStudioEditor, entries: SearchEntry[]) {
         ${h.customActions.length ? html`<details class="menu" id="mActions" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">${T("Actions")}</summary><div class="box">
           ${h.customActions.map((a: CustomAction) => {
             const p = actionIconPath(a.icon);
-            return html`<button class="btn" data-custom-action=${a.id} title=${a.title ?? a.label} @click=${() => h.runCustomAction(a.id)}>${p ? html`<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-2px;margin-right:5px;fill:currentColor"><path d=${p}/></svg>` : nothing}${a.label}</button>`;
+            return html`<button class="btn" data-custom-action=${a.id} title=${a.title ?? a.label} @click=${() => h.runCustomAction(a.id)}>${p ? html`<span class="bico bico-sm" aria-hidden="true" style=${maskOf(p)}></span>` : nothing}${a.label}</button>`;
           })}
         </div></details>` : nothing}
         <!-- S8.10 follow-up: Help, then Undo and Redo as the cluster's last items, so Redo's own right edge is
              the one the toolbar-alignment acceptance test pins. -->
         ${st.detail !== DEFAULT_DETAIL ? html`<span class="grp" id="detailMode" title="Set in View, Detail">${T("Detail")}: ${DETAIL_LABELS[st.detail]}</span>` : nothing}
-        <button class="btn btn-ico" id="help" aria-expanded=${pressed(st.helpOpen)} aria-label=${T("Help")} title="Controls and a step-by-step guide" @click=${() => h.toggleHelp()}><svg class="bico" viewBox="0 0 24 24" aria-hidden="true"><path d=${mdiHelpCircleOutline} fill="currentColor"/></svg></button>
+        <button class="btn btn-ico" id="help" aria-expanded=${pressed(st.helpOpen)} aria-label=${T("Help")} title="Controls and a step-by-step guide" @click=${() => h.toggleHelp()}><span class="bico" aria-hidden="true" style=${maskOf(mdiHelpCircleOutline)}></span></button>
         <!-- S8.10 follow-up (Opus review): Undo and Redo as one flex item (nowrap inside), so wrapping ever moves
              the pair together onto the next row — two separate items let the row that fit Undo split Redo onto
              its own row alone. -->
         <div class="btnpair">
-        <button class="btn light btn-ico" id="undo" ?disabled=${!st.canUndo} aria-label=${T("Undo")} title=${`${T("Undo")} (${chordLabel(MENU_KEYS.undo, mac)})`} @click=${() => h.undo(true)}><svg class="bico" viewBox="0 0 24 24" aria-hidden="true"><path d=${mdiUndo} fill="currentColor"/></svg></button>
-        <button class="btn light btn-ico" id="redo" ?disabled=${!st.canRedo} aria-label=${T("Redo")} title=${`${T("Redo")} (${chordLabel(MENU_KEYS.redo, mac)})`} @click=${() => h.undo(false)}><svg class="bico" viewBox="0 0 24 24" aria-hidden="true"><path d=${mdiRedo} fill="currentColor"/></svg></button>
+        <button class="btn light btn-ico" id="undo" ?disabled=${!st.canUndo} aria-label=${T("Undo")} title=${`${T("Undo")} (${chordLabel(MENU_KEYS.undo, mac)})`} @click=${() => h.undo(true)}><span class="bico" aria-hidden="true" style=${maskOf(mdiUndo)}></span></button>
+        <button class="btn light btn-ico" id="redo" ?disabled=${!st.canRedo} aria-label=${T("Redo")} title=${`${T("Redo")} (${chordLabel(MENU_KEYS.redo, mac)})`} @click=${() => h.undo(false)}><span class="bico" aria-hidden="true" style=${maskOf(mdiRedo)}></span></button>
         </div>
         </div>
         <input type="file" id="file" accept=".json,application/json" hidden @change=${(e: Event) => h.openFile(e)}>

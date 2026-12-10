@@ -5401,3 +5401,10 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 
 - [x] **S149.1** Added batch **Convert all → HA** (`convertAllHueScenesToHa` in `editor-popups.ts`, wired in `panels.ts` and `light-designer.ts`) to convert all Hue/HA scenes in a room sequentially with live progress status.
 - [x] **S149.2** Added optional **Also save as HA scene** sync in `saveLightDesignerScene`, **All on floor / Clear** quick selection buttons, and `Escape` exit in `editor-keys.ts` (`light-designer.ts`, `editor-keys.ts`, `s139-light-designer.test.ts`).
+
+---
+
+## Sprint 150 — Studio First-SVG Invariant Fix & Playwright E2E Stability
+
+- [x] **S150.1** Converted Studio toolbar `.bico` (`toolbar.ts`) and Layers `.leye` (`editor-search.ts`, `editor-app.ts`) icons from inline `<svg>` to CSS `mask` spans so the floorplan `<svg>` is always the first `<svg>` in `floorplan-studio-editor`'s shadow root, and pinned the invariant with `tests/editor/s150-first-svg.test.ts`.
+- [x] **S150.2** Added `smoke` (`null`) and `air_quality` (CO2 ppm) states to `ON` in `tests/card/device-states-css.spec.ts` and updated `tests/editor/menu-keys.spec.ts` for icon-only `#undo`/`#redo` buttons.

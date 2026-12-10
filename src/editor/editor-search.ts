@@ -250,7 +250,8 @@ export function sideView(ed: FloorplanStudioEditor, tree: OutlineNode[]) {
 /** S24.6: one eye per family, its count on this floor. Click hides or shows it; alt-click shows only it (again: all). */
 export function layersView(ed: FloorplanStudioEditor) {
   const st = ed.st, counts = layerCounts(st.f), hidden = st.hidden;
-  const eye = (on: boolean) => html`<svg class="leye" viewBox="0 0 24 24" aria-hidden="true"><path d=${on ? EYE : EYE_OFF}/></svg>`;
+  const eyeMask = (d: string) => `--lk:url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='${d}'/></svg>`)}")`;
+  const eye = (on: boolean) => html`<span class="leye" aria-hidden="true" style=${eyeMask(on ? EYE : EYE_OFF)}></span>`;
   return html`<div class="side-body" id="layersPanel" role="tabpanel" aria-labelledby="tabLayers">
     <p class="lhint">Click hides a family. ${navigator.platform?.includes("Mac") ? "Option" : "Alt"}-click shows only that one.</p>
     <div class="layers">

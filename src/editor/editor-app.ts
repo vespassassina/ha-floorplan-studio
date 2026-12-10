@@ -536,7 +536,7 @@ export class FloorplanStudioEditor extends LitElement {
     .lrow.empty{opacity:.5}
     .lrow[aria-pressed="false"] .ll{text-decoration:line-through}
     .lrow[aria-pressed="false"] .leye{opacity:.6}
-    .leye{flex:none;width:18px;height:18px;fill:currentColor}
+    .leye{flex:none;width:18px;height:18px;display:inline-block;background:currentColor;-webkit-mask:var(--lk) center/contain no-repeat;mask:var(--lk) center/contain no-repeat}
     .ll{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .lc{flex:none;font-size:.85em;opacity:.75;font-variant-numeric:tabular-nums}
     #outlineFilter{width:100%;box-sizing:border-box;flex:none}

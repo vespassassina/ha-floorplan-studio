@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.81.0 - 2026-12-10
+
+Studio shadow-root SVG invariant fix and Playwright E2E stability recovery (Sprint 150):
+
+- **Plan `<svg>` stays first in Studio shadow root:** Converted Studio toolbar `.bico` (`#btn3d`, `#help`, `#undo`, `#redo`, custom actions) and Layers `.leye` icons to CSS `mask` spans (`maskOf`), restoring the documented invariant that `shadowRoot.querySelector("svg")` always resolves to the floorplan `<svg>` and fixing coordinate hit-testing across Studio E2E specs.
+- **Playwright E2E alignment:** Added `smoke` (`null`, uses `danger` class) and `air_quality` (high-CO2 ppm) entries to `ON` in `tests/card/device-states-css.spec.ts`, updated `tests/editor/menu-keys.spec.ts` for icon-only Undo/Redo buttons, and added `tests/editor/s150-first-svg.test.ts` to pin the first-SVG invariant.
+
 ## 0.80.0 - 2026-12-10
 
 Hue-to-HA scene conversion (single & batch), HA scene sync, and streamlined Light Designer UX (Sprints 148–149):
