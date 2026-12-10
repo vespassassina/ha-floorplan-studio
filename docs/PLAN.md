@@ -5408,3 +5408,10 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 
 - [x] **S150.1** Converted Studio toolbar `.bico` (`toolbar.ts`) and Layers `.leye` (`editor-search.ts`, `editor-app.ts`) icons from inline `<svg>` to CSS `mask` spans so the floorplan `<svg>` is always the first `<svg>` in `floorplan-studio-editor`'s shadow root, and pinned the invariant with `tests/editor/s150-first-svg.test.ts`.
 - [x] **S150.2** Added `smoke` (`null`) and `air_quality` (CO2 ppm) states to `ON` in `tests/card/device-states-css.spec.ts` and updated `tests/editor/menu-keys.spec.ts` for icon-only `#undo`/`#redo` buttons.
+
+---
+
+## Sprint 151 — Card Floating Windows: Resize, Hierarchical Memory, Border Snapping & Push-Below
+
+- [x] **S151.1** Added hierarchical window preferences (`src/card/window-prefs.ts`) storing position (`x`, `y`), size (`w`, `h`), z-order, and visibility (`hidden`) per `house -> floor -> area -> room -> device` with per-property inheritance and legacy fallback.
+- [x] **S151.2** Made floating overlay cards (`overview/panel.ts`, `overview/css.ts`) and floating device popups (`card-popup.ts`, `popup-ui.ts`) resizable with a corner grip (double-click to reset size), unified default overlay card width to 320 px, added border snapping on drag/resize with visual snap feedback, and added cascading push-below when expanding or resizing a card taller over cards snapped underneath (`tests/card/s151-window-prefs.test.ts`).

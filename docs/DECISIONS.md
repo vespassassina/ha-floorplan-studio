@@ -2,6 +2,13 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-10: Card floating window resize, hierarchical memory, snapping & push-below (S151)
+
+1. Added `src/card/window-prefs.ts` storing floating window `x`, `y`, `w`, `h`, `z`, and `hidden` in `fp-win-prefs-v1` along the hierarchy `house -> floor -> area -> room -> device`, merging per property so uncustomized rooms/areas/floors inherit from their parent (and "All floors" edits the house default). Legacy `fp-ov-pos-v1` / `fp-ov-hidden-v1` remain read fallbacks.
+2. Unified floating overlay card width to `320px` (matching the floating header bar), added bottom-right resize handles (double-click to reset size), sibling border/width snapping (`snapMove`, `snapResize`), and cascading push-below (`pushSnappedBelow`) when unfolding or resizing a card taller over cards snapped beneath it.
+3. Made floating device popups (`.fp-pop`) draggable by header and resizable by corner handle, persisting per device within the same hierarchy.
+4. Raised `CARD_GROWTH_LIMIT` to `66720` (`<= 157,500` gz, measured `156,409` gz) and `OVERVIEW_CHUNK_LIMIT` to `19500` (measured `18,595` gz) in `tests/card/size-budget.spec.ts`.
+
 ## 2026-12-10: Studio first-SVG invariant & E2E stability (S150)
 
 1. Replaced inline `<svg>` icons in `src/editor/toolbar.ts` (`#btn3d`, `#help`, `#undo`, `#redo`, custom actions) and `src/editor/editor-search.ts` (Layers `.leye`) with CSS `mask` spans (`maskOf`), restoring the documented invariant (`toolbar.ts:146`, `editor-app.ts:1192`) that the floorplan `<svg>` is always the first `<svg>` in `floorplan-studio-editor`'s shadow root.

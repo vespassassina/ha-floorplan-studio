@@ -11,7 +11,8 @@ import type { fireEvent, openView } from "../actions";
 import type { favouriteRefs } from "../favourites";
 import type { scenesTemplate } from "../room-scenes-ui";
 import type { html, nothing } from "lit";
-import type { TOGGLE_AT_ONCE, attentionOf, floorTitle, hiddenCards, keptHere, locate, pickRoom, picked, pickedFloorKey, toggleCardVisible } from "../card-overview";
+import type { TOGGLE_AT_ONCE, attentionOf, floorTitle, isCardHidden, keptHere, locate, pickRoom, picked, pickedFloorKey, toggleCardVisible, windowCtxOf } from "../card-overview";
+import type { DEFAULT_CARD_W, MIN_CARD_H, MIN_CARD_W, Rect, SNAP_GAP, maxWindowZ, patchWindowPref, pushSnappedBelow, resetWindowPrefs, resetWindowSize, resolveWindowPref, snapMove, snapResize } from "../window-prefs";
 import type { floorOffButton, openVacuumDialog } from "../card-dialogs";
 import type { openHistory, openLegend, openSceneEditor } from "../card-extras";
 import type { overviewStates } from "../card-replay";
@@ -27,7 +28,11 @@ export { OVERVIEW_CSS } from "./css";
 /** What the card hands the chunk: its helpers, each typed as it is in the card. */
 export interface OverviewDeps {
   ALL_OFF_TITLE: typeof ALL_OFF_TITLE;
+  DEFAULT_CARD_W: typeof DEFAULT_CARD_W;
   DEVICE_ICONS: typeof DEVICE_ICONS;
+  MIN_CARD_H: typeof MIN_CARD_H;
+  MIN_CARD_W: typeof MIN_CARD_W;
+  SNAP_GAP: typeof SNAP_GAP;
   TOGGLE_AT_ONCE: typeof TOGGLE_AT_ONCE;
   activeDevices: typeof activeDevices;
   allOffTitle: typeof allOffTitle;
@@ -47,12 +52,13 @@ export interface OverviewDeps {
   formatAge: typeof formatAge;
   formatChanged: typeof formatChanged;
   groupByCategory: typeof groupByCategory;
-  hiddenCards: typeof hiddenCards;
   html: typeof html;
+  isCardHidden: typeof isCardHidden;
   keptHere: typeof keptHere;
   layerWord: typeof layerWord;
   layoutEntries: typeof layoutEntries;
   locate: typeof locate;
+  maxWindowZ: typeof maxWindowZ;
   nothing: typeof nothing;
   openHistory: typeof openHistory;
   openLegend: typeof openLegend;
@@ -61,6 +67,7 @@ export interface OverviewDeps {
   openVacuumDialog: typeof openVacuumDialog;
   openView: typeof openView;
   overviewStates: typeof overviewStates;
+  patchWindowPref: typeof patchWindowPref;
   pickRoom: typeof pickRoom;
   picked: typeof picked;
   pickedFloorKey: typeof pickedFloorKey;
@@ -69,12 +76,18 @@ export interface OverviewDeps {
   popupInSheet: typeof popupInSheet;
   popupMarkup: typeof popupMarkup;
   presetCalls: typeof presetCalls;
+  pushSnappedBelow: typeof pushSnappedBelow;
+  resetWindowPrefs: typeof resetWindowPrefs;
+  resetWindowSize: typeof resetWindowSize;
+  resolveWindowPref: typeof resolveWindowPref;
   roomHeat: typeof roomHeat;
   roomScenes: typeof roomScenes;
   roomSummary: typeof roomSummary;
   runOp: typeof runOp;
   sceneNeedsConfirm: typeof sceneNeedsConfirm;
   scenesTemplate: typeof scenesTemplate;
+  snapMove: typeof snapMove;
+  snapResize: typeof snapResize;
   stateText: typeof stateText;
   subjectOp: typeof subjectOp;
   subjectText: typeof subjectText;
@@ -82,6 +95,7 @@ export interface OverviewDeps {
   tn: typeof tn;
   toggleActiveCollapsed: typeof toggleActiveCollapsed;
   toggleCardVisible: typeof toggleCardVisible;
+  windowCtxOf: typeof windowCtxOf;
 }
 
 /** The words the side panel says for a room and for a floor (S20.2): the same panel, one subject. */
@@ -91,7 +105,7 @@ interface Scope { unnamed: string; clear: string; noDevices: string; nothingOn: 
 interface OverviewRow { entity: string; name: string; floor: string; at: ThingRef | { what: "room"; index: number }; room?: string; state: string; age?: string; type?: DeviceType; colorVar: string; attn: boolean }
 
 export function make(d: OverviewDeps) {
-  const { ALL_OFF_TITLE, DEVICE_ICONS, TOGGLE_AT_ONCE, activeDevices, allOffTitle, attentionOf, back, callService, colorVarFor, customCalls, customScene, deviceSubject, favouriteRefs, filterToRoom, fireEvent, floorOffButton, floorSummary, floorTitle, formatAge, formatChanged, groupByCategory, hiddenCards, html, keptHere, layerWord, layoutEntries, locate, nothing, openHistory, openLegend, openPopup, openSceneEditor, openVacuumDialog, openView, overviewStates, pickRoom, picked, pickedFloorKey, pieceDevice, plugThreshold, popupInSheet, popupMarkup, presetCalls, roomHeat, roomScenes, roomSummary, runOp, sceneNeedsConfirm, scenesTemplate, stateText, subjectOp, subjectText, t, tn, toggleActiveCollapsed, toggleCardVisible } = d;
+  const { ALL_OFF_TITLE, DEFAULT_CARD_W, DEVICE_ICONS, MIN_CARD_H, MIN_CARD_W, TOGGLE_AT_ONCE, activeDevices, allOffTitle, attentionOf, back, callService, colorVarFor, customCalls, customScene, deviceSubject, favouriteRefs, filterToRoom, fireEvent, floorOffButton, floorSummary, floorTitle, formatAge, formatChanged, groupByCategory, html, isCardHidden, keptHere, layerWord, layoutEntries, locate, maxWindowZ, nothing, openHistory, openLegend, openPopup, openSceneEditor, openVacuumDialog, openView, overviewStates, patchWindowPref, pickRoom, picked, pickedFloorKey, pieceDevice, plugThreshold, popupInSheet, popupMarkup, presetCalls, pushSnappedBelow, resetWindowPrefs, resetWindowSize, resolveWindowPref, roomHeat, roomScenes, roomSummary, runOp, sceneNeedsConfirm, scenesTemplate, snapMove, snapResize, stateText, subjectOp, subjectText, t, tn, toggleActiveCollapsed, toggleCardVisible, windowCtxOf } = d;
 
 
   const ROOM_SCOPE: Scope = {
@@ -110,18 +124,16 @@ export function make(d: OverviewDeps) {
   /** S24.7: the Overview's Unavailable row starts folded, like Scenes: its entry means "opened". */
   const UNAVAILABLE_OPEN = "a:unavailable:open";
 
-  /** S115 / S116 / S120: per-floor sidebar card order (mobile) and free-floating (x, y, z) positions over the stage (desktop), persisted in localStorage. */
+  /** S115 / S116 / S120 / S151: hierarchical (house/floor/area/room) floating card positions, sizes & visibility, with border snapping and push-below. */
   type CardScope = "home" | "room";
-  interface CardPos { x: number; y: number; z: number }
+  interface CardGeom { x: number; y: number; w?: number; h?: number; z: number }
   const ORDER_KEY = "fp-ov-order-v1";
-  const POS_KEY = "fp-ov-pos-v1";
   const DEFAULT_ORDER: Record<CardScope, string[]> = {
-    home: ["summary", "favs", "attn", "active"],
+    home: ["summary", "scenes", "favs", "attn", "active"],
     room: ["summary", "music", "scenes", "active", "devices"],
   };
   let orderCache: Record<string, string[]> | null = null;
-  let posCache: Record<string, Record<string, CardPos>> | null = null;
-  let topZ = 10;
+  let topZ = maxWindowZ();
   let dragState: { scope: CardScope; id: string } | null = null;
   let dragOverId: string | null = null;
   let suppressToggle = false;
@@ -132,61 +144,50 @@ export function make(d: OverviewDeps) {
 
   const sKey = (scope: CardScope, floor?: string | null) => (floor ? `${scope}:${floor}` : scope);
 
-  function loadPositions(): Record<string, Record<string, CardPos>> {
-    if (!posCache) {
-      try {
-        const raw = globalThis.localStorage?.getItem(POS_KEY);
-        const parsed = raw ? JSON.parse(raw) : {};
-        const loaded: Record<string, Record<string, CardPos>> = parsed && typeof parsed === "object" ? (parsed as Record<string, Record<string, CardPos>>) : {};
-        posCache = loaded;
-        for (const sc of Object.values(loaded)) {
-          if (!sc || typeof sc !== "object") continue;
-          for (const p of Object.values(sc)) if (p && typeof p.z === "number" && p.z > topZ) topZ = p.z;
-        }
-      } catch {
-        posCache = {};
-      }
-    }
-    return posCache!;
-  }
-
-  function defaultCardPos(scope: CardScope, id: string, stageW: number, hasAttn: boolean): CardPos {
-    const rightX = Math.max(306, stageW - 412);
+  function defaultCardPos(scope: CardScope, id: string, stageW: number, hasAttn: boolean): CardGeom {
+    const rightX = Math.max(DEFAULT_CARD_W + 20, stageW - DEFAULT_CARD_W - 10);
     if (scope === "home") {
       if (id === "summary") return { x: 10, y: 168, z: 1 };
-      if (id === "favs") return { x: 10, y: 478, z: 2 };
-      if (id === "attn") return { x: rightX, y: 58, z: 3 };
-      return { x: rightX, y: hasAttn ? 206 : 58, z: 4 };
+      if (id === "scenes") return { x: 10, y: 368, z: 2 };
+      if (id === "favs") return { x: 10, y: 508, z: 3 };
+      if (id === "attn") return { x: rightX, y: 58, z: 4 };
+      return { x: rightX, y: hasAttn ? 206 : 58, z: 5 };
     }
     if (id === "summary") return { x: 10, y: 72, z: 1 };
-    if (id === "music") return { x: 10, y: 406, z: 2 };
-    if (id === "scenes") return { x: 10, y: 586, z: 3 };
+    if (id === "music") return { x: 10, y: 392, z: 2 };
+    if (id === "scenes") return { x: 10, y: 572, z: 3 };
     if (id === "active") return { x: rightX, y: 58, z: 4 };
     return { x: rightX, y: 320, z: 5 };
   }
 
-  function cardPos(scope: CardScope, floor: string | null | undefined, id: string, stageW: number, hasAttn: boolean): CardPos {
-    const all = loadPositions(), fk = sKey(scope, floor);
-    const saved = all[fk]?.[id] ?? all[scope]?.[id];
-    if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) return saved;
-    return defaultCardPos(scope, id, stageW, hasAttn);
+  function cardGeom(c: FloorplanStudioCard, scope: CardScope, id: string, stageW: number, hasAttn: boolean): CardGeom {
+    const def = defaultCardPos(scope, id, stageW, hasAttn);
+    const saved = resolveWindowPref(windowCtxOf(c), id, scope);
+    return {
+      x: saved.x ?? def.x,
+      y: saved.y ?? def.y,
+      w: saved.w,
+      h: saved.h,
+      z: saved.z ?? def.z,
+    };
   }
 
-  function saveCardPos(c: FloorplanStudioCard, scope: CardScope, floor: string | null | undefined, id: string, pos: CardPos): void {
-    const all = loadPositions(), fk = sKey(scope, floor);
-    posCache = { ...all, [fk]: { ...(all[fk] ?? {}), [id]: pos } };
-    try { globalThis.localStorage?.setItem(POS_KEY, JSON.stringify(posCache)); } catch { /* storage blocked */ }
+  function resetPositions(c: FloorplanStudioCard, scope: CardScope): void {
+    resetWindowPrefs(windowCtxOf(c), scope);
     c.requestUpdate();
   }
 
-  function resetPositions(c: FloorplanStudioCard, scope: CardScope, floor?: string | null): void {
-    const all = loadPositions(), fk = sKey(scope, floor);
-    const next = { ...all };
-    delete next[fk];
-    delete next[scope];
-    posCache = next;
-    try { globalThis.localStorage?.setItem(POS_KEY, JSON.stringify(posCache)); } catch { /* storage blocked */ }
-    c.requestUpdate();
+  /** Read sibling floating cards' rectangles in stage-local coordinates. */
+  function siblingRects(stage: HTMLElement, excludeId?: string): { id: string; el: HTMLElement; rect: Rect }[] {
+    const sRect = stage.getBoundingClientRect();
+    const out: { id: string; el: HTMLElement; rect: Rect }[] = [];
+    for (const el of Array.from(stage.querySelectorAll<HTMLElement>(".fp-ov-card[data-card]"))) {
+      const id = el.dataset.card;
+      if (!id || id === excludeId) continue;
+      const r = el.getBoundingClientRect();
+      out.push({ id, el, rect: { x: r.left - sRect.left, y: r.top - sRect.top, w: r.width, h: r.height } });
+    }
+    return out;
   }
 
   function loadOrder(scope: CardScope, floor?: string | null): string[] {
@@ -243,8 +244,8 @@ export function make(d: OverviewDeps) {
 
   function renderCardDeck(c: FloorplanStudioCard, scope: CardScope, cards: CardSpec[]) {
     const fl = c._floorKey();
-    const hidden = hiddenCards(scope, fl);
-    const byId = new Map(cards.filter((k) => !hidden.has(k.id)).map((k) => [k.id, k]));
+    const ctx = windowCtxOf(c);
+    const byId = new Map(cards.filter((k) => !isCardHidden(c, scope, k.id)).map((k) => [k.id, k]));
     const ordered = loadOrder(scope, fl).map((id) => byId.get(id)).filter((x): x is CardSpec => !!x);
     const visIds = ordered.map((k) => k.id);
     const floating = c._frame === "side";
@@ -255,14 +256,23 @@ export function make(d: OverviewDeps) {
       const folded = k.invertFold ? !c._foldedCats.has(fKey) : c._foldedCats.has(fKey);
       const isDrag = dragState?.scope === scope && dragState.id === k.id;
       const isOver = dragState?.scope === scope && dragOverId === k.id && dragState.id !== k.id;
-      const secCls = ["fp-ov-card", k.cls ?? "", folded ? "fp-card-folded" : "", isDrag ? "fp-card-dragging" : "", isOver ? "fp-card-over" : ""].filter(Boolean).join(" ");
-      const pos = floating ? cardPos(scope, fl, k.id, stageW, hasAttn) : null;
-      const posStyle = pos ? `left:${Math.round(pos.x)}px;top:${Math.round(pos.y)}px;z-index:${pos.z}` : "";
+      const pos = floating ? cardGeom(c, scope, k.id, stageW, hasAttn) : null;
+      const narrow = Boolean(pos?.w && pos.w < 300);
+      const secCls = ["fp-ov-card", k.cls ?? "", folded ? "fp-card-folded" : "", narrow ? "fp-card-narrow" : "", isDrag ? "fp-card-dragging" : "", isOver ? "fp-card-over" : ""].filter(Boolean).join(" ");
+      const posStyle = pos
+        ? [
+          `left:${Math.round(pos.x)}px`,
+          `top:${Math.round(pos.y)}px`,
+          `z-index:${pos.z}`,
+          pos.w ? `width:${Math.round(pos.w)}px` : "",
+          !folded && pos.h ? `height:${Math.round(pos.h)}px;max-height:none` : "",
+        ].filter(Boolean).join(";")
+        : "";
 
       const onPtrDown = (e: PointerEvent) => {
         if (!floating || e.button !== 0) return;
         const tgt = e.target as HTMLElement | null;
-        if (tgt?.closest(".fp-show-all, .fp-room-clear, .fp-ov-snooze-clear, .fp-ov-mv-b, .fp-ov-hide")) return;
+        if (tgt?.closest(".fp-show-all, .fp-room-clear, .fp-ov-snooze-clear, .fp-ov-mv-b, .fp-ov-hide, .fp-ov-resize")) return;
         const hd = e.currentTarget as HTMLElement;
         const sec = hd.closest(".fp-ov-card") as HTMLElement | null;
         const stage = sec?.closest(".fp-ov-cards") as HTMLElement | null;
@@ -271,6 +281,7 @@ export function make(d: OverviewDeps) {
         const origX = pos ? pos.x : sec.offsetLeft, origY = pos ? pos.y : sec.offsetTop;
         const sRect = stage.getBoundingClientRect();
         const cRect = sec.getBoundingClientRect();
+        const others = siblingRects(stage, k.id).map((s) => s.rect);
         let moved = false, curX = origX, curY = origY;
         const z = ++topZ;
         sec.style.zIndex = String(z);
@@ -282,29 +293,142 @@ export function make(d: OverviewDeps) {
             sec.classList.add("fp-card-dragging");
             try { hd.setPointerCapture(e.pointerId); } catch { /* ignore */ }
           }
-          const maxX = Math.max(8, sRect.width - Math.min(cRect.width, sRect.width - 16) - 8);
-          const maxY = Math.max(8, sRect.height - 44);
-          curX = Math.max(8, Math.min(maxX, origX + dx));
-          curY = Math.max(8, Math.min(maxY, origY + dy));
-          sec.style.left = `${Math.round(curX)}px`;
-          sec.style.top = `${Math.round(curY)}px`;
+          const snapped = snapMove({ x: origX + dx, y: origY + dy, w: cRect.width, h: cRect.height }, others, { w: sRect.width, h: sRect.height });
+          curX = snapped.x;
+          curY = snapped.y;
+          sec.classList.toggle("fp-card-snapped", snapped.snapped);
+          sec.style.left = `${curX}px`;
+          sec.style.top = `${curY}px`;
         };
         const onUp = () => {
           window.removeEventListener("pointermove", onMove);
           window.removeEventListener("pointerup", onUp);
           window.removeEventListener("pointercancel", onUp);
-          sec.classList.remove("fp-card-dragging");
+          sec.classList.remove("fp-card-dragging", "fp-card-snapped");
           if (moved) {
             suppressToggle = true;
             setTimeout(() => { suppressToggle = false; }, 0);
-            saveCardPos(c, scope, fl, k.id, { x: Math.round(curX), y: Math.round(curY), z });
+            patchWindowPref(ctx, k.id, { x: curX, y: curY, z });
           } else {
-            saveCardPos(c, scope, fl, k.id, { x: Math.round(origX), y: Math.round(origY), z });
+            patchWindowPref(ctx, k.id, { z });
           }
+          c.requestUpdate();
         };
         window.addEventListener("pointermove", onMove);
         window.addEventListener("pointerup", onUp);
         window.addEventListener("pointercancel", onUp);
+      };
+
+      const onResizeDown = (e: PointerEvent) => {
+        if (!floating || folded || e.button !== 0) return;
+        e.stopPropagation();
+        e.preventDefault();
+        const handle = e.currentTarget as HTMLElement;
+        const sec = handle.closest(".fp-ov-card") as HTMLElement | null;
+        const stage = sec?.closest(".fp-ov-cards") as HTMLElement | null;
+        if (!sec || !stage) return;
+        const sRect = stage.getBoundingClientRect();
+        const cRect = sec.getBoundingClientRect();
+        const origX = cRect.left - sRect.left, origY = cRect.top - sRect.top;
+        const origW = cRect.width, origH = cRect.height;
+        const startX = e.clientX, startY = e.clientY;
+        const sibs = siblingRects(stage, k.id);
+        const others = sibs.map((s) => s.rect);
+        const origSibY = new Map(sibs.map((s) => [s.id, s.rect.y]));
+        const pushed = new Map<string, number>();
+        let curW = origW, curH = origH, prevBottom = origY + origH;
+        const z = ++topZ;
+        sec.style.zIndex = String(z);
+        sec.classList.add("fp-card-resizing");
+        try { handle.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+
+        const onMove = (ev: PointerEvent) => {
+          const snapped = snapResize(
+            { x: origX, y: origY, w: origW + (ev.clientX - startX), h: origH + (ev.clientY - startY) },
+            others,
+            { w: sRect.width, h: sRect.height },
+            MIN_CARD_W,
+            MIN_CARD_H,
+          );
+          curW = snapped.w;
+          curH = snapped.h;
+          sec.classList.toggle("fp-card-snapped", snapped.snapped);
+          sec.classList.toggle("fp-card-narrow", curW < 300);
+          sec.style.width = `${curW}px`;
+          sec.style.height = `${curH}px`;
+          sec.style.maxHeight = "none";
+
+          // Push any card(s) snapped below this card as it grows taller.
+          const curSibs = sibs.map((s) => ({
+            id: s.id,
+            rect: { ...s.rect, y: pushed.get(s.id) ?? origSibY.get(s.id) ?? s.rect.y },
+          }));
+          const updates = pushSnappedBelow(k.id, { x: origX, y: origY, w: curW, h: curH }, prevBottom, curSibs, sRect.height);
+          prevBottom = origY + curH;
+          for (const u of updates) {
+            pushed.set(u.id, u.y);
+            const target = sibs.find((s) => s.id === u.id);
+            if (target) target.el.style.top = `${u.y}px`;
+          }
+        };
+
+        const onUp = () => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
+          sec.classList.remove("fp-card-resizing", "fp-card-snapped");
+          patchWindowPref(ctx, k.id, { w: curW, h: curH, z });
+          for (const [sid, sy] of pushed) patchWindowPref(ctx, sid, { y: sy });
+          c.requestUpdate();
+        };
+
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+      };
+
+      const onResizeDblClick = (e: MouseEvent) => {
+        e.stopPropagation();
+        resetWindowSize(ctx, k.id);
+        c.requestUpdate();
+      };
+
+      const onToggleFold = (e: MouseEvent) => {
+        if (suppressToggle) return;
+        const willExpand = folded && floating;
+        const btn = e.currentTarget as HTMLElement | null;
+        const sec = btn?.closest(".fp-ov-card") as HTMLElement | null;
+        const stage = sec?.closest(".fp-ov-cards") as HTMLElement | null;
+        const before = willExpand && sec && stage ? (() => {
+          const sRect = stage.getBoundingClientRect();
+          const cRect = sec.getBoundingClientRect();
+          return {
+            prevBottom: cRect.bottom - sRect.top,
+            stageH: sRect.height,
+            sibs: siblingRects(stage, k.id),
+          };
+        })() : null;
+        toggleCat(c, fKey);
+        if (before) {
+          void c.updateComplete.then(() => {
+            const expandedEl = c.shadowRoot?.querySelector<HTMLElement>(`.fp-ov-cards[data-scope="${scope}"] .fp-ov-card[data-card="${k.id}"]`);
+            const stageEl = expandedEl?.closest(".fp-ov-cards") as HTMLElement | null;
+            if (!expandedEl || !stageEl) return;
+            const sRect = stageEl.getBoundingClientRect();
+            const r = expandedEl.getBoundingClientRect();
+            const updates = pushSnappedBelow(
+              k.id,
+              { x: r.left - sRect.left, y: r.top - sRect.top, w: r.width, h: r.height },
+              before.prevBottom,
+              before.sibs.map((s) => ({ id: s.id, rect: s.rect })),
+              sRect.height || before.stageH,
+            );
+            if (updates.length) {
+              for (const u of updates) patchWindowPref(ctx, u.id, { y: u.y });
+              c.requestUpdate();
+            }
+          });
+        }
       };
 
       const onDragStart = (e: DragEvent) => {
@@ -337,16 +461,17 @@ export function make(d: OverviewDeps) {
       return html`<section class=${secCls} data-card=${k.id} style=${posStyle} @dragover=${onDragOver} @drop=${onDrop} @dragend=${onDragEnd}>
         <div class=${["fp-ov-card-hd", k.hdCls ?? ""].filter(Boolean).join(" ")} draggable=${floating ? "false" : "true"} @pointerdown=${onPtrDown} @dragstart=${onDragStart}>
           <span class="fp-ov-grip" aria-hidden="true">⋮⋮</span>
-          <button type="button" class=${["fp-ov-card-toggle", k.btnCls ?? ""].filter(Boolean).join(" ")} aria-expanded=${folded ? "false" : "true"} @click=${() => { if (!suppressToggle) toggleCat(c, fKey); }}>
+          <button type="button" class=${["fp-ov-card-toggle", k.btnCls ?? ""].filter(Boolean).join(" ")} aria-expanded=${folded ? "false" : "true"} @click=${onToggleFold}>
             <span class="fp-cat-chev" aria-hidden="true">${folded ? "▸" : "▾"}</span>
             <span class="fp-cat-name">${k.title}</span>
             ${k.count !== undefined ? html`<span class="fp-active-count">${k.count}</span>` : nothing}
           </button>
           ${k.extra ?? nothing}
           ${mvBtns}
-          <button type="button" class="fp-ov-hide" aria-label=${t("Hide")} title=${t("Hide")} @click=${(e: Event) => { e.stopPropagation(); toggleCardVisible(c, scope, k.id, fl); }}>×</button>
+          <button type="button" class="fp-ov-hide" aria-label=${t("Hide")} title=${t("Hide")} @click=${(e: Event) => { e.stopPropagation(); toggleCardVisible(c, scope, k.id); }}>×</button>
         </div>
         ${folded ? nothing : k.rawBody ? k.body() : html`<div class="fp-ov-card-body">${k.body()}</div>`}
+        ${floating && !folded ? html`<div class="fp-ov-resize" role="separator" aria-label=${t("Resize")} title=${t("Resize")} @pointerdown=${onResizeDown} @dblclick=${onResizeDblClick}></div>` : nothing}
       </section>`;
     })}</div>`;
   }
@@ -1098,7 +1223,7 @@ export function make(d: OverviewDeps) {
           ${summary ? html`<button type="button" class="fp-back" aria-label=${t("Back")} title=${t("Back")} @click=${() => back(c)}>←</button>` : nothing}
           <span class="fp-active-title">${t("Home")}${crumb ? html`<span class="fp-crumb"> › ${crumb}</span>` : nothing}</span>
           ${summary ? nothing : allFloorsBtn}
-          <button type="button" class="fp-ov-reset" aria-label=${t("Reset view")} title=${t("Reset view")} @click=${() => resetPositions(c, summary ? "room" : "home", shown)}>↺</button>
+          <button type="button" class="fp-ov-reset" aria-label=${t("Reset view")} title=${t("Reset view")} @click=${() => resetPositions(c, summary ? "room" : "home")}>↺</button>
           ${summary
           ? nothing
           : html`<button

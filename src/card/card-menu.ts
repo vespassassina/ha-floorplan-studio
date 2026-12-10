@@ -4,7 +4,7 @@ import type { MenuItem, MenuSection } from "./more-menu";
 import { BELOW_LABELS, BELOW_MODES, type BelowMode, HEAT_LABELS, normaliseRotation, ROTATION_STEP, shortestDelta } from "./view-state";
 import type { Pt } from "./viewport";
 import { html, nothing } from "lit";
-import { attentionOf, hiddenCards, openSearch, pickFloor, picked, pickedFloorKey, toggleCardVisible } from "./card-overview";
+import { attentionOf, isCardHidden, openSearch, pickFloor, picked, pickedFloorKey, toggleCardVisible } from "./card-overview";
 import { popupInSheet } from "./card-sheet";
 import { canReplay, openReplay, replayAlways } from "./card-replay";
 import { saveViewNow } from "./card-view-state";
@@ -105,15 +105,13 @@ export function menuSections(c: FloorplanStudioCard): MenuSection[] {
       { label: t("Thumbnail size"), items: CAM_SIZES.map((s) => radio(t(CAM_WORDS[s]), `camsize:${s}`, s === th.size)) },
       { label: t("Thumbnail position"), items: CAM_POS.map((p) => radio(t(CAM_WORDS[p]), `campos:${p}`, p === th.pos)) });
   }
-  // S117 / S120: floating/sidebar card visibility checkboxes per current scope (`home` or `room`) and floor.
+  // S117 / S120 / S151: floating/sidebar card visibility checkboxes per hierarchical context (house/floor/area/room).
   if (c._activeListVisible() && c._layout) {
     const scope = picked(c) !== null || pickedFloorKey(c) !== null ? "room" : "home";
-    const fl = c._floorKey();
-    const hidden = hiddenCards(scope, fl);
     const defs: readonly [string, string][] = scope === "home"
       ? [["summary", t("Overview")], ["scenes", t("Scenes")], ["favs", t("Favourites")], ["attn", t("Attention")], ["active", t("Active")]]
       : [["summary", t("Overview")], ["music", t("Music")], ["scenes", t("Scenes")], ["active", t("Active")], ["devices", t("Devices")]];
-    out.push({ label: t("Cards"), items: defs.map(([id, label]): MenuItem => ({ kind: "check", label, value: `card:${scope}:${id}`, checked: !hidden.has(id) })) });
+    out.push({ label: t("Cards"), items: defs.map(([id, label]): MenuItem => ({ kind: "check", label, value: `card:${scope}:${id}`, checked: !isCardHidden(c, scope, id) })) });
   }
   if (!c._shows3d() && c._hasViewControls()) {
     const acts: MenuItem[] = [];
@@ -221,7 +219,7 @@ export function onMenuPick(c: FloorplanStudioCard, ev: Event): void {
     case "card": {
       const sep = arg.indexOf(":");
       const scope = arg.slice(0, sep), id = arg.slice(sep + 1);
-      if ((scope === "home" || scope === "room") && id) toggleCardVisible(c, scope, id, c._floorKey());
+      if ((scope === "home" || scope === "room") && id) toggleCardVisible(c, scope, id);
       break;
     }
     case "rotate": if (arg === "1" || arg === "-1") c._turnBy(Number(arg) * ROTATION_STEP); break;

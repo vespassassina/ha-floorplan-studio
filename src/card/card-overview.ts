@@ -13,6 +13,7 @@ import { callService, closePopup, deviceSubject, openPopup, openSubject, popupMa
 import { back, popupInSheet, sheetTo, toggleActiveCollapsed } from "./card-sheet";
 import { scheduleSave } from "./card-view-state";
 import { lazy } from "./lazy";
+import { DEFAULT_CARD_W, MIN_CARD_H, MIN_CARD_W, SNAP_GAP, type WindowCtx, maxWindowZ, patchWindowPref, pushSnappedBelow, resetWindowPrefs, resetWindowSize, resolveWindowPref, snapMove, snapResize } from "./window-prefs";
 import type { FloorplanStudioCard, PickMemo } from "./floorplan-studio-card";
 
 // B52.2: the Overview's rows, sheets, scenes, favourites and search are a chunk of their own (overview/panel.ts), with their stylesheet. The picks,
@@ -65,42 +66,33 @@ function popupWithoutSheet(c: FloorplanStudioCard) {
   return pop && html`<div class="fp-pop-wait">${pop}</div>`;
 }
 
-const HIDDEN_CARDS_KEY = "fp-ov-hidden-v1";
 export type OverviewCardScope = "home" | "room";
-let hiddenCardsCache: Record<string, string[]> | null = null;
 
-function scopeKey(scope: OverviewCardScope, floor?: string | null): string {
-  return floor ? `${scope}:${floor}` : scope;
-}
-
-function loadHiddenCards(): Record<string, string[]> {
-  if (!hiddenCardsCache) {
-    try {
-      const raw = globalThis.localStorage?.getItem(HIDDEN_CARDS_KEY);
-      const parsed = raw ? JSON.parse(raw) : {};
-      hiddenCardsCache = parsed && typeof parsed === "object" ? (parsed as Record<string, string[]>) : {};
-    } catch {
-      hiddenCardsCache = {};
-    }
+/** S151: build the hierarchical window-preference context (house -> floor -> area -> room -> device) for the card's current view. */
+export function windowCtxOf(c: FloorplanStudioCard, device?: string | null): WindowCtx {
+  const house = c._config?.layout_id?.trim() || "default";
+  const ri = picked(c);
+  const pkFloor = pickedFloorKey(c);
+  const fl = pkFloor ?? c._floorKey();
+  if (ri !== null) {
+    const r = fl ? c._layout?.floors[fl]?.rooms[ri] : undefined;
+    return { house, floor: fl, area: r?.area ?? null, room: r?.id ?? String(ri), device: device ?? null };
   }
-  return hiddenCardsCache!;
+  if (pkFloor !== null) return { house, floor: pkFloor, device: device ?? null };
+  if (c._overviewAll) return { house, floor: null, device: device ?? null };
+  return { house, floor: fl, device: device ?? null };
 }
 
-/** S117 / S120: set of card IDs hidden by the user in `scope` (`home` or `room`) for `floor`, persisted in localStorage. */
-export function hiddenCards(scope: OverviewCardScope, floor?: string | null): Set<string> {
-  const all = loadHiddenCards();
-  const key = scopeKey(scope, floor);
-  const arr = Object.prototype.hasOwnProperty.call(all, key) ? all[key] : all[scope];
-  return new Set(Array.isArray(arr) ? arr.filter((x): x is string => typeof x === "string") : []);
+/** S117 / S120 / S151: whether floating/sidebar card `id` is hidden in the current hierarchical context. */
+export function isCardHidden(c: FloorplanStudioCard, scope: OverviewCardScope, id: string): boolean {
+  return resolveWindowPref(windowCtxOf(c), id, scope).hidden === true;
 }
 
-/** S117 / S120: toggle visibility of a floating/sidebar card for `scope` + `floor` and persist in localStorage. */
-export function toggleCardVisible(c: FloorplanStudioCard, scope: OverviewCardScope, id: string, floor?: string | null): void {
-  const set = hiddenCards(scope, floor);
-  if (!set.delete(id)) set.add(id);
-  const next = { ...loadHiddenCards(), [scopeKey(scope, floor)]: [...set] };
-  hiddenCardsCache = next;
-  try { globalThis.localStorage?.setItem(HIDDEN_CARDS_KEY, JSON.stringify(next)); } catch { /* storage blocked */ }
+/** S117 / S120 / S151: toggle visibility of a floating/sidebar card at the current hierarchy level and persist. */
+export function toggleCardVisible(c: FloorplanStudioCard, scope: OverviewCardScope, id: string): void {
+  const ctx = windowCtxOf(c);
+  const cur = resolveWindowPref(ctx, id, scope).hidden === true;
+  patchWindowPref(ctx, id, { hidden: !cur });
   c.requestUpdate();
 }
 
@@ -117,7 +109,7 @@ export function activePanel(c: FloorplanStudioCard) {
     return html`<p class="fp-3d-note" role="status">${t(UNAVAILABLE)}</p>${pop}`;
   }
   if (c.shadowRoot) adoptSheet(c.shadowRoot, p.OVERVIEW_CSS);
-  made ??= p.make({ ALL_OFF_TITLE, DEVICE_ICONS, TOGGLE_AT_ONCE, activeDevices, allOffTitle, attentionOf, back, callService, colorVarFor, customCalls, customScene, deviceSubject, favouriteRefs, filterToRoom, fireEvent, floorOffButton, floorSummary, floorTitle, formatAge, formatChanged, groupByCategory, hiddenCards, html, keptHere, layerWord, layoutEntries, locate, nothing, openHistory, openLegend, openPopup, openSceneEditor, openVacuumDialog, openView, overviewStates, pickRoom, picked, pickedFloorKey, pieceDevice, plugThreshold, popupInSheet, popupMarkup, presetCalls, roomHeat, roomScenes, roomSummary, runOp, sceneNeedsConfirm, scenesTemplate, stateText, subjectOp, subjectText, t, tn, toggleActiveCollapsed, toggleCardVisible });
+  made ??= p.make({ ALL_OFF_TITLE, DEFAULT_CARD_W, DEVICE_ICONS, MIN_CARD_H, MIN_CARD_W, SNAP_GAP, TOGGLE_AT_ONCE, activeDevices, allOffTitle, attentionOf, back, callService, colorVarFor, customCalls, customScene, deviceSubject, favouriteRefs, filterToRoom, fireEvent, floorOffButton, floorSummary, floorTitle, formatAge, formatChanged, groupByCategory, html, isCardHidden, keptHere, layerWord, layoutEntries, locate, maxWindowZ, nothing, openHistory, openLegend, openPopup, openSceneEditor, openVacuumDialog, openView, overviewStates, patchWindowPref, pickRoom, picked, pickedFloorKey, pieceDevice, plugThreshold, popupInSheet, popupMarkup, presetCalls, pushSnappedBelow, resetWindowPrefs, resetWindowSize, resolveWindowPref, roomHeat, roomScenes, roomSummary, runOp, sceneNeedsConfirm, scenesTemplate, snapMove, snapResize, stateText, subjectOp, subjectText, t, tn, toggleActiveCollapsed, toggleCardVisible, windowCtxOf });
   return made.activePanel(c);
 }
 
