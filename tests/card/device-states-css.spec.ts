@@ -13,6 +13,8 @@ const ON: Record<string, ReturnType<typeof st> | null> = {
   media: st("playing"), speaker: st("playing"), tv: st("on"), person: st("home"), alarm: st("armed_away"), vacuum: st("cleaning"),
   cover: st("open", { device_class: "garage" }),
   car: st("charging"), // S35.3: a car is on while a sensor says it charges, so its fixture entity is a sensor (below)
+  smoke: null, // S98: smoke alarm uses class "danger" rather than "on"
+  air_quality: st("1800", { unit_of_measurement: "ppm", device_class: "carbon_dioxide" }), // S94: CO2/AQI warning state
 };
 const onState = (t: string) => (t in ON ? ON[t] : st("on"));
 const ALL = DEVICE_TYPES.map((type, i) => ({ id: `d${i}`, type, entity: `${type === "siren" ? "siren" : type === "car" ? "sensor" : "x"}.d${i}`, x: 60 + (i % 8) * 100, y: 80 + Math.floor(i / 8) * 120 }));

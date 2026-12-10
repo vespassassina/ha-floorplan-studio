@@ -2,6 +2,11 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-10: Studio first-SVG invariant & E2E stability (S150)
+
+1. Replaced inline `<svg>` icons in `src/editor/toolbar.ts` (`#btn3d`, `#help`, `#undo`, `#redo`, custom actions) and `src/editor/editor-search.ts` (Layers `.leye`) with CSS `mask` spans (`maskOf`), restoring the documented invariant (`toolbar.ts:146`, `editor-app.ts:1192`) that the floorplan `<svg>` is always the first `<svg>` in `floorplan-studio-editor`'s shadow root.
+2. Updated `tests/card/device-states-css.spec.ts` (`smoke: null`, `air_quality` high-CO2 state) and `tests/editor/menu-keys.spec.ts` (icon-only `#undo`/`#redo` `aria-label` + `title` checks), and added `tests/editor/s150-first-svg.test.ts`.
+
 ## 2026-12-10: Batch Hue-to-HA convert, Light Designer HA scene sync & quick actions (S149)
 
 1. Added `convertAllHueScenesToHa` (`src/editor/editor-popups.ts`) wired to a **Convert all → HA** button in `roomScenesPanel` (`src/editor/panels.ts`) and Light Designer's `#ldRoomScenes` group (`src/editor/light-designer.ts`).

@@ -18,9 +18,9 @@ for (const mac of [true, false]) {
       await expect(page.locator(`${EDITOR} svg polygon[data-r]`).first()).toBeVisible();
     });
 
-    const ITEMS: { name: string; sel: string; key: string; open?: string }[] = [
-      { name: "Undo", sel: "#undo", key: MENU_KEYS.undo },
-      { name: "Redo", sel: "#redo", key: MENU_KEYS.redo },
+    const ITEMS: { name: string; sel: string; key: string; open?: string; icon?: boolean }[] = [
+      { name: "Undo", sel: "#undo", key: MENU_KEYS.undo, icon: true },
+      { name: "Redo", sel: "#redo", key: MENU_KEYS.redo, icon: true },
       { name: "Save", sel: "#save", key: MENU_KEYS.save, open: "#mFile" },
       { name: "Fit to window", sel: "#fit", key: MENU_KEYS.fit, open: "#mOpt" },
     ];
@@ -28,6 +28,11 @@ for (const mac of [true, false]) {
       test(`${it.name} ends in its key, at its right edge`, async ({ page }) => {
         if (it.open) await page.locator(`${it.open} > summary`).click();
         const want = chordLabel(it.key, mac);
+        if (it.icon) {
+          await expect(page.locator(it.sel)).toHaveAttribute("aria-label", it.name);
+          await expect(page.locator(it.sel)).toHaveAttribute("title", `${it.name} (${want})`);
+          return;
+        }
         const text = (await page.locator(it.sel).textContent())!.trim();
         expect(text.endsWith(want), `${text} should end in ${want}`).toBe(true);
         expect(text.startsWith(it.name)).toBe(true);
