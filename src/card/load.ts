@@ -21,15 +21,19 @@ export const NO_ANSWER = mark("no answer");
  * change (a hass update, no new error) changes its words. A `null` value stands for the words `NO_ANSWER`, also translated then. */
 export interface StoredError { key: string; vars?: Record<string, string | null> }
 
-/** One load in flight per connection: a dashboard of cards asks once, not once per card. Dropped when it settles, so a
+/** One load in flight per connection & layout_id: a dashboard of cards asks once, not once per card. Dropped when it settles, so a
  * later card, or a reload after a save, asks again. Callers get the same reply object: copy it before use. */
-const inflight = new WeakMap<object, Promise<{ layout: unknown }>>();
-export function loadShared(conn: Conn): Promise<{ layout: unknown }> {
-  const open = inflight.get(conn);
+const inflight = new WeakMap<object, Map<string, Promise<{ layout: unknown }>>>();
+export function loadShared(conn: Conn, layoutId?: string): Promise<{ layout: unknown }> {
+  const key = layoutId && layoutId !== "default" ? layoutId : "default";
+  let byId = inflight.get(conn);
+  if (!byId) { byId = new Map(); inflight.set(conn, byId); }
+  const open = byId.get(key);
   if (open) return open;
-  const p = conn.sendMessagePromise<{ layout: unknown }>({ type: "floorplan_studio/load" });
-  inflight.set(conn, p);
-  const done = () => { if (inflight.get(conn) === p) inflight.delete(conn); };
+  const msg: Record<string, unknown> = key === "default" ? { type: "floorplan_studio/load" } : { type: "floorplan_studio/load", layout_id: key };
+  const p = conn.sendMessagePromise<{ layout: unknown }>(msg);
+  byId.set(key, p);
+  const done = () => { if (byId!.get(key) === p) byId!.delete(key); };
   p.then(done, done);
   return p;
 }

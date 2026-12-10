@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.76.0 - 2026-12-10
+
+Multiple layouts (several houses / buildings) across Home Assistant storage, Studio, and Dashboard cards (Sprint 144):
+
+- **Multi-layout HA storage & WebSocket API:** Added `floorplan_studio/list_layouts`, `create_layout`, `rename_layout`, and `delete_layout`, plus optional `layout_id` on `load`, `save`, and `subscribe` (with full backwards compatibility for existing `.storage/floorplan_studio.layout`).
+- **Studio House switcher:** Added a top-bar House selector with **+ New**, **Rename**, **Delete**, and a `layout_id` Card YAML hint when editing secondary layouts.
+- **Card YAML & Edit-card form:** Added `layout_id` support to `FloorplanStudioCard` (with independent inflight caching, update subscription filtering, and per-layout `localStorage` keys) and a **Layout** dropdown in the Edit-card dialog whenever multiple layouts exist.
+
 ## 0.75.0 - 2026-12-09
 
 Full test suite and CI recovery, card i18n completion, and bug fixes across 2D labels, outdoor sun patches, and Overview collapse (Sprint 143):

@@ -98,6 +98,8 @@ export interface FloorplanStudioCardConfig {
   room_glow?: boolean;
   layout?: Layout;
   layout_url?: string;
+  /** S144: which stored layout (house/building) to load over websocket. Omitted or "default" loads the primary layout. */
+  layout_id?: string;
   /** `blueprint` (default), `midnight`, `light`, `slate`, `terminal`, `solarized`, or `ha` to take the neutrals from Home Assistant's own theme variables. */
   theme?: Theme;
   /** S7.4: `true` (default) pinch, drag, double-tap, Ctrl/Cmd+wheel and the +/−/fit buttons; `"wheel"` also zooms
@@ -543,7 +545,8 @@ export class FloorplanStudioCard extends LitElement {
    * actually set: putting them in unconditionally, even as `null`, would change the JSON string — and so the
    * hash — for every card that has neither key, wiping the stored position everyone already has. */
   _storageSeed(): unknown[] {
-    const source = this._config.layout_url ?? (this._config.layout ? "inline" : "ws");
+    const lid = this._config.layout_id && this._config.layout_id !== "default" ? this._config.layout_id : "";
+    const source = this._config.layout_url ?? (this._config.layout ? "inline" : lid ? `ws:${lid}` : "ws");
     const seed: unknown[] = [source, this._config.floor ?? null, this._config.floors ?? null];
     if (this._config.center !== undefined) seed.push(this._config.center);
     if (this._config.zoom_level !== undefined) seed.push(this._config.zoom_level);
@@ -841,7 +844,7 @@ export class FloorplanStudioCard extends LitElement {
     const prev = this._config;
     this._config = config ?? {};
     // A new config with the same source keeps the loaded plan: the card editor calls setConfig on every keystroke.
-    const sameSource = !!this._layout && !this._config.layout && !prev.layout && prev.layout_url === this._config.layout_url;
+    const sameSource = !!this._layout && !this._config.layout && !prev.layout && prev.layout_url === this._config.layout_url && (prev.layout_id || "default") === (this._config.layout_id || "default");
     this._warnActions();
     this._readFavourites();
     this._warnHeat();
@@ -1088,7 +1091,7 @@ export class FloorplanStudioCard extends LitElement {
    * every card on the connection, so each applies its own copy. A `reload` (after a Studio save) keeps what is on screen if it fails. */
   private _fetchLayout(reload: boolean): void {
     const conn = this._hass!.connection!;
-    loadShared(conn).then((r) => {
+    loadShared(conn, this._config.layout_id).then((r) => {
       this._wsFails = 0;
       if (r?.layout == null) {
         if (!reload) { this._error = { key: NOTHING_SAVED }; this.requestUpdate(); }
@@ -1114,7 +1117,15 @@ export class FloorplanStudioCard extends LitElement {
   private _watchUpdates(): void {
     const conn = this._hass?.connection;
     if (!conn || (!conn.subscribeMessage && !conn.subscribeEvents) || this._sub || this._config.layout || this._config.layout_url) return;
-    const onSave = (): void => { if (!this._config.layout && !this._config.layout_url) this._fetchLayout(true); };
+    const wantId = this._config.layout_id || "default";
+    const onSave = (ev?: unknown): void => {
+      if (this._config.layout || this._config.layout_url) return;
+      const evId = ev && typeof ev === "object" && "layout_id" in ev && typeof (ev as { layout_id?: unknown }).layout_id === "string"
+        ? (ev as { layout_id: string }).layout_id
+        : undefined;
+      if (evId && evId !== wantId) return;
+      this._fetchLayout(true);
+    };
     const old = (): Promise<() => void> => conn.subscribeEvents ? conn.subscribeEvents(onSave, "floorplan_studio_updated") : Promise.reject(new Error("no subscribeEvents"));
     this._sub = conn.subscribeMessage
       ? conn.subscribeMessage(onSave, { type: "floorplan_studio/subscribe" }).catch((e: { code?: string }) => { if (e?.code === "unknown_command") return old(); throw e; })
