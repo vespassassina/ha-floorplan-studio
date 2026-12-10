@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from "vitest";
+import { themeExtras } from "../../src/core/ink";
 import {
   DEFAULT_CARD_W,
   MIN_CARD_H,
@@ -141,5 +142,11 @@ describe("S151: overlay card border snapping and push-below cascade", () => {
       { id: "mid", y: 340 + SNAP_GAP },             // 348
       { id: "bot", y: 348 + 120 + SNAP_GAP },       // 476
     ]);
+  });
+
+  it("generates WCAG-AA ink tokens for underscored --fp-dev-access_point and --fp-warn", () => {
+    const out = themeExtras("--fp-dev-access_point:#2c7fb8;--fp-warn:#f28c28;--fp-on-dark:#fff;--fp-on-light:#2b2a27", false);
+    expect(out).toContain("--fp-dev-access_point-ink:#000");
+    expect(out).toContain("--fp-warn-ink:#2b2a27");
   });
 });
