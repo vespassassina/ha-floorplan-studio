@@ -5379,3 +5379,10 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 
 - [x] **S146.1** Omitted `layout_id` from `ws_subscribe` events for `"default"` layout (`websocket.py`) and registered `layout_id` in `surface-freeze.test.ts` so both `web` and `python` CI jobs pass 100%.
 - [x] **S146.2** Added `concurrency: cancel-in-progress` and per-job `timeout-minutes` guards in `.github/workflows/ci.yml` so rapid pushes and runaway Playwright shards cannot exhaust Actions minutes.
+
+---
+
+## Sprint 147 — Studio 2D `planRev` Cache Fix & Smart Mini 3D Default
+
+- [x] **S147.1** Added `planRev` invalidation counter to `FloorplanStudioEditor` (`editor-app.ts`) so `guard()` re-renders 2D SVG immediately on in-place edits (`changed`, `undo`, live drags, texture/item sliders) while keeping pan/hover memoized.
+- [x] **S147.2** Scoped default auto-open of `showMini3d` to roof floors while keeping manual **View > 3D preview** persisted across all floors (`fp-mini3d-on-v1`), updated `furniture-pieces.spec.ts`, and added `tests/editor/s147-plan-rev.test.ts`.

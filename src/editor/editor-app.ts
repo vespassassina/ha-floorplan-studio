@@ -130,7 +130,15 @@ export class FloorplanStudioEditor extends LitElement {
   get studioLang(): StudioLang { return resolveStudioLang(this.langPref, this.haLang); }
   te(key: StudioKey): string { return te(this.studioLang, key); }
   setLangPref(pref: StudioLangPref) { this.langPref = pref; writeStudioLangPref(pref); this.requestUpdate(); }
-  get showMini3d(): boolean { return !this.open3d && this.roofPreview; }
+  private mini3dPref: "on" | "off" | null = null;
+  /** S147: incremented on every layout mutation / live drag so `guard` re-renders 2D SVG immediately on in-place edits. */
+  planRev = 0;
+  get showMini3d(): boolean {
+    if (this.open3d) return false;
+    if (this.mini3dPref === "on") return true;
+    if (this.mini3dPref === "off") return false;
+    return Boolean(this.st.f.roof);
+  }
   get any3d(): boolean { return this.open3d || this.showMini3d; }
   studio3d = new Studio3D(this);
 
@@ -246,10 +254,12 @@ export class FloorplanStudioEditor extends LitElement {
     this.haListLoading = false;
     this.haListErr = "";
     this.open3d = false;
-    this.roofPreview = true;
+    this.roofPreview = false;
+    this.mini3dPref = null;
     try {
       const savedOn = globalThis.localStorage?.getItem("fp-mini3d-on-v1");
-      if (savedOn === "0" || savedOn === "false") this.roofPreview = false;
+      if (savedOn === "1" || savedOn === "true") { this.mini3dPref = "on"; this.roofPreview = true; }
+      else if (savedOn === "0" || savedOn === "false") { this.mini3dPref = "off"; this.roofPreview = false; }
     } catch { /* storage blocked */ }
     this.mini3dSize = { w: 320, h: 210 };
     try {
@@ -736,8 +746,10 @@ export class FloorplanStudioEditor extends LitElement {
   }
 
   toggleMini3d(on?: boolean) {
-    this.roofPreview = on ?? !this.roofPreview;
-    try { globalThis.localStorage?.setItem("fp-mini3d-on-v1", this.roofPreview ? "1" : "0"); } catch { /* storage blocked */ }
+    const next = on ?? !this.showMini3d;
+    this.mini3dPref = next ? "on" : "off";
+    this.roofPreview = next;
+    try { globalThis.localStorage?.setItem("fp-mini3d-on-v1", next ? "1" : "0"); } catch { /* storage blocked */ }
     this.requestUpdate();
   }
   toggleLightDesigner() {
@@ -813,6 +825,7 @@ export class FloorplanStudioEditor extends LitElement {
   }
   /** After any change: autosave, tell the host, redraw. */
   changed(status = "Edited") {
+    this.planRev++;
     // S7.11 / Opus review 2026-09-25: the autosave may have dropped the trace image for lack of room; say so, or a
     // reload before Save loses the scan without a word.
     const kept = this.st.persist();
@@ -831,9 +844,9 @@ export class FloorplanStudioEditor extends LitElement {
   attachEntity = (entity: string | string[], apply: (f: Floor) => void, label: string, keepDeviceId?: string) => attachEntity(this, entity, apply, label, keepDeviceId); // editor-changes.ts
   attachToRoom = (i: number) => attachToRoom(this, i); // editor-changes.ts
   select = (s: Sel) => { this.st.sel = s; this.requestUpdate(); };
-  rotateTexture = (on: "rooms" | "stairs" | "furniture", i: number, rot: number, phase: "live" | "commit") => rotateTexture(this, on, i, rot, phase); // editor-changes.ts
-  rotateItem = (on: "furniture" | "unlinked", i: number, rot: number, phase: "live" | "commit") => rotateItem(this, on, i, rot, phase); // editor-changes.ts
-  scaleTexture = (on: "rooms" | "stairs" | "furniture", i: number, scale: number, phase: "live" | "commit") => scaleTexture(this, on, i, scale, phase); // editor-changes.ts
+  rotateTexture = (on: "rooms" | "stairs" | "furniture", i: number, rot: number, phase: "live" | "commit") => { this.planRev++; return rotateTexture(this, on, i, rot, phase); }; // editor-changes.ts
+  rotateItem = (on: "furniture" | "unlinked", i: number, rot: number, phase: "live" | "commit") => { this.planRev++; return rotateItem(this, on, i, rot, phase); }; // editor-changes.ts
+  scaleTexture = (on: "rooms" | "stairs" | "furniture", i: number, scale: number, phase: "live" | "commit") => { this.planRev++; return scaleTexture(this, on, i, scale, phase); }; // editor-changes.ts
   ctx(): PanelCtx {
     return { st: this.st, tempUnit: this.tempUnit, commit: this.commit, attachEntity: this.attachEntity, attachToRoom: this.attachToRoom, paint: (on, i, p) => { if (this.st.paint(on, i, p)) this.changed(); else this.refused(); }, edited: (ok) => { if (ok) this.changed(); else this.refused(); }, rotateTexture: this.rotateTexture, rotateItem: this.rotateItem, scaleTexture: this.scaleTexture, select: this.select, say: (m) => { this.status = m; this.requestUpdate(); }, refresh: () => this.requestUpdate(), help: () => { if (!this.st.helpOpen) this.toggleHelp(); }, areaDiff: (i) => { const a = areaDiff(this, i); return a ? { name: a.name } : null; }, moveArea: (i) => void offerAreaMove(this, i, true), createArea: this.writer && this.st.ha ? (i) => void createArea(this, i) : undefined, drawArea: (a) => { startDraw(this, "room", "wall", a); if (this.draw) this.status = `Drawing a room for ${a.name}. ${DRAW_HINT}`; }, drawRoofLine: (k) => { startDraw(this, k); if (this.draw) this.status = k === "ridge" ? "Click points for roof spine (ridge), double-click or Enter to finish." : "Click spine point and outer roof corner for hip line."; }, roofPreview: this.roofPreview, toggleRoofPreview: () => this.toggleMini3d(), roofAddMode: this.roofAddMode, setRoofAddMode: (m) => { const next = this.roofAddMode === m ? null : m; if (next) { stopDraw(this, ""); this.open3d = false; this.traceMove = false; this.ruler = null; this.vacCalPick = null; closeAlign(this, false); } this.roofAddMode = next; this.roofLinkFrom = null; this.status = this.roofAddMode === "ridge" ? "Click plan to add red ridge points (auto-links to nearest ridge). Esc to finish." : this.roofAddMode === "hip" ? "Click roof border to add orange hip points (auto-links to nearest ridge). Esc to finish." : this.roofAddMode === "link" ? "Click two red ridge points to connect or disconnect a red ridge line. Esc to finish." : "Ready"; this.requestUpdate(); }, hassStates: this._hassStates, vacCalPick: this.vacCalPick, setVacCalPick: (pick) => { if (pick) { stopDraw(this, ""); this.open3d = false; this.traceMove = false; this.ruler = null; this.roofAddMode = null; closeAlign(this, false); } this.vacCalPick = pick; this.status = pick ? `Click on the 2D plan to place vacuum calibration ${pick.point.toUpperCase()}. Esc to cancel.` : "Ready"; this.requestUpdate(); }, addRoofWithOverhang: (oh) => addRoofFloor(this, oh), applyRoofOverhang: (oh) => applyRoofOverhang(this, oh), placeArea: (i) => openPlace(this, i), designScene: (i, id) => openScene(this, i, id), openLightDesigner: (opts) => { const preselectLights = opts.preselectRoomIndex !== undefined && this.st.f.rooms[opts.preselectRoomIndex] ? lightsInRoom(this.st.f, this.st.f.rooms[opts.preselectRoomIndex]).map((d) => d.entity) : undefined; openLightDesigner(this, { scope: opts.scope, scene: opts.scene, preselectLights }); }, makeLight: this.writer && this.st.ha ? (i) => void makeLight(this, i) : undefined, createGroup: this.writer && this.st.ha ? (is, kind, name) => void createGroup(this, is, kind, name) : undefined, controlsAutomation: this.writer ? (i, targets) => void controlsAutomation(this, i, targets) : undefined, scheduleAutomation: this.writer ? (i, on, off) => void scheduleAutomation(this, i, on, off) : undefined, linkMotion: this.writer && this.st.ha ? (i, motionEntity, minutes) => void motionAutomation(this, motionEntity, this.st.f.devices[i].entity, minutes, i) : undefined, moreInfo: (id) => moreInfo(this, id), runScene: this.writer ? (id) => void runScene(this, id) : undefined, addToArea: this.writer ? (i, id) => void addToArea(this, i, id) : undefined, floors: { rename: (k, t) => renameFloor(this, k, t), move: (k, d) => moveFloor(this, k, d), remove: (k) => deleteFloor(this, k) } };
   }
@@ -938,7 +951,7 @@ export class FloorplanStudioEditor extends LitElement {
 
   // ---- actions -------------------------------------------------------------
 
-  undo(back: boolean) { return undo(this, back); } // editor-actions.ts
+  undo(back: boolean) { this.planRev++; return undo(this, back); } // editor-actions.ts
   setColour(t: DeviceType, hex: string | null) { return setColour(this, t, hex); } // editor-actions.ts
   openLink() { return openLink(this); } // editor-actions.ts
   closeLink() { return closeLink(this); } // editor-actions.ts
@@ -1146,8 +1159,9 @@ export class FloorplanStudioEditor extends LitElement {
     const ghost = ghostOpts(this), ghostAbove = ghostAboveOpts(this);
     const camThumb = st.cam.on ? { ...st.cam, bust: this.thumbs.bust, failed: this.thumbs.failed } : undefined;
     const scaleBucket = Math.round(s * 20);
+    const livePlanRev = this.drag && this.drag.type !== "pan" && this.drag.type !== "marquee" ? ++this.planRev : this.planRev;
     const planEl = guard(
-      [f, st.floor, st.sel, hiddenLayers, ldActive, detail, st.showNames, handles, rot?.deg, rot?.pivot, st.layout.colors, st.layout.wallColors, st.theme, dark, activeGroup, st.night, state, st.ghostFloor, st.ghostFloorAbove, st.labels, st.heat, st.cam.on, st.cam.size, st.cam.pos, this.thumbs.bust, this.locate, scaleBucket],
+      [livePlanRev, f, st.floor, st.sel, hiddenLayers, ldActive, detail, st.showNames, handles, rot?.deg, rot?.pivot, st.layout.colors, st.layout.wallColors, st.theme, dark, activeGroup, st.night, state, st.ghostFloor, st.ghostFloorAbove, st.labels, st.heat, st.cam.on, st.cam.size, st.cam.pos, this.thumbs.bust, this.locate, scaleBucket],
       () => unsafeSVG(renderFloor(f, { lampLib: lampRenderer, scale: s, selection: ldActive ? null : sel, keep: st.sel && (st.sel.t === "furn" || st.sel.t === "unl") ? { t: st.sel.t, i: st.sel.i } : null, hiddenLayers, detail, showNames: st.showNames, editor: true, handles, trace: true, rotate: rot, colors: st.layout.colors, wallColors: st.layout.wallColors, theme: st.theme, dark, dimmed, night: st.night, daylight: outdoorShade(state?.["weather.home"]?.state, new Date().getHours()), state, tempWarn: this.temps.warnFor(st.floor), now: Date.now(), roomGlow: true, ghost, ghostAbove, labels: st.labels, heat: st.heat, camThumb, around: floorsAroundKey(st.layout, st.floor), locate: this.locate?.floor === st.floor ? { t: this.locate.t, i: this.locate.i } : null })),
     );
     const find = findData(this);

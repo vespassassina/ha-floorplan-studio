@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.79.0 - 2026-12-10
+
+Studio 2D instant re-render fix (`planRev`) and smart mini 3D preview default (Sprint 147):
+
+- **Instant 2D re-render on in-place edits:** Added a `planRev` mutation counter to the `guard()` cache in `FloorplanStudioEditor` so in-place edits (room/wall/trace changes, colours, undo/redo, live drags) update the 2D SVG immediately while keeping hover/pan/zoom memoized.
+- **Smart mini 3D preview default:** Kept the mini 3D preview auto-open on roof floors and opt-in via **View > 3D preview** (persisted in `localStorage`) on regular 2D floors so regular 2D editing stays fast with no bottom-right canvas overlap or unnecessary WebGL context.
+
 ## 0.78.0 - 2026-12-10
 
 CI reliability fixes (`web` & `python` 100% green) and GitHub Actions quota protection (Sprint 146):
