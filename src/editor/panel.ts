@@ -62,6 +62,8 @@ export class FloorplanStudioPanel extends LitElement {
     stale: { state: true },
     draftAt: { state: true },
     conflict: { state: true },
+    activeLayoutId: { state: true },
+    layouts: { state: true },
   };
   declare hass: PanelHass | undefined;
   declare narrow: boolean;
@@ -85,6 +87,9 @@ export class FloorplanStudioPanel extends LitElement {
   private autosaveTimer: ReturnType<typeof setInterval> | null = null;
   /** Empty, or what to tell the person after the server refused a save because the plan changed elsewhere. */
   declare conflict: string;
+  /** S144: active layout id ("default" or additional house/building id) and list of stored layouts. */
+  declare activeLayoutId: string;
+  declare layouts: { id: string; name: string }[];
   /** The stored revision this page last saw; null when the integration does not report one (then a save carries no `expected_rev`). */
   private rev: number | null = null;
   /** Counts loads. The editor is drawn again only when it changes, never when `layout` is updated after a save. */
@@ -102,6 +107,10 @@ export class FloorplanStudioPanel extends LitElement {
     this.stale = "";
     this.draftAt = "";
     this.conflict = "";
+    let savedId = "default";
+    try { savedId = localStorage.getItem("fp-studio-layout-id-v1") || "default"; } catch { /* ignore */ }
+    this.activeLayoutId = savedId;
+    this.layouts = [];
   }
 
   private onVisible = () => { if (document.visibilityState !== "hidden") void this.checkVersion(); };
@@ -145,22 +154,86 @@ export class FloorplanStudioPanel extends LitElement {
     }
   }
 
-  private async load() {
+  private layoutParam(): Record<string, unknown> {
+    return this.activeLayoutId && this.activeLayoutId !== "default" ? { layout_id: this.activeLayoutId } : {};
+  }
+
+  private async loadLayouts() {
+    try {
+      const listRes = await this.hass!.callWS<{ layouts?: { id: string; name: string }[] }>({ type: "floorplan_studio/list_layouts" });
+      if (Array.isArray(listRes?.layouts) && listRes.layouts.length) {
+        this.layouts = listRes.layouts;
+        if (!this.layouts.some((l) => l.id === this.activeLayoutId)) void this.load("default");
+      }
+    } catch { /* older integration: single-layout mode */ }
+  }
+
+  private async load(nextId?: string) {
+    if (nextId) {
+      this.activeLayoutId = nextId;
+      try { localStorage.setItem("fp-studio-layout-id-v1", nextId); } catch { /* ignore */ }
+    }
     this.error = "";
     try {
-      const r = await this.hass!.callWS<{ layout: Layout | null; rev?: number }>({ type: "floorplan_studio/load", with_trace: true });
+      const r = await this.hass!.callWS<{ layout: Layout | null; rev?: number }>({ type: "floorplan_studio/load", with_trace: true, ...this.layoutParam() });
       this.rev = typeof r.rev === "number" ? r.rev : null;
-      this.offerDraft(r.layout); // before the editor exists: its first autosave would overwrite the draft
+      if (this.activeLayoutId === "default") this.offerDraft(r.layout); // before the editor exists: its first autosave would overwrite the draft
+      else { this.draft = null; this.draftAt = ""; }
       this.layout = r.layout;
       this.loadId++;
       this.conflict = "";
       this.ready = true;
       void this.loadHa();
+      void this.loadLayouts();
     } catch (e) {
       // No editor on a failed load: saving from it would overwrite the stored plan with an empty one.
       this.layout = null;
       this.ready = false;
       this.error = `Could not load the floor plan: ${errText(e)}`;
+    }
+  }
+
+  private async switchLayout(id: string) {
+    if (id === this.activeLayoutId) return;
+    if (this.editor()?.dirty && !confirm("Switch layout? Unsaved changes in the current layout will be lost.")) return;
+    await this.load(id);
+  }
+
+  private async createLayout() {
+    if (this.editor()?.dirty && !confirm("Create a new layout? Unsaved changes in the current layout will be lost.")) return;
+    const name = prompt("Name for the new layout (e.g. Guest House, Office, Garage):");
+    if (!name || !name.trim()) return;
+    try {
+      const r = await this.hass!.callWS<{ id: string; layouts?: { id: string; name: string }[] }>({ type: "floorplan_studio/create_layout", name: name.trim() });
+      if (Array.isArray(r?.layouts)) this.layouts = r.layouts;
+      if (r?.id) await this.load(r.id);
+    } catch (e) {
+      this.error = `Could not create layout: ${errText(e)}`;
+    }
+  }
+
+  private async renameLayout() {
+    const cur = this.layouts.find((l) => l.id === this.activeLayoutId);
+    const name = prompt("Rename layout:", cur?.name ?? this.activeLayoutId);
+    if (!name || !name.trim()) return;
+    try {
+      const r = await this.hass!.callWS<{ layouts?: { id: string; name: string }[] }>({ type: "floorplan_studio/rename_layout", layout_id: this.activeLayoutId, name: name.trim() });
+      if (Array.isArray(r?.layouts)) this.layouts = r.layouts;
+    } catch (e) {
+      this.error = `Could not rename layout: ${errText(e)}`;
+    }
+  }
+
+  private async deleteLayout() {
+    if (this.activeLayoutId === "default") return;
+    const cur = this.layouts.find((l) => l.id === this.activeLayoutId);
+    if (!confirm(`Delete layout "${cur?.name ?? this.activeLayoutId}" permanently?`)) return;
+    try {
+      const r = await this.hass!.callWS<{ layouts?: { id: string; name: string }[] }>({ type: "floorplan_studio/delete_layout", layout_id: this.activeLayoutId });
+      if (Array.isArray(r?.layouts)) this.layouts = r.layouts;
+      await this.load("default");
+    } catch (e) {
+      this.error = `Could not delete layout: ${errText(e)}`;
     }
   }
 
@@ -234,7 +307,7 @@ export class FloorplanStudioPanel extends LitElement {
     // `layout` is the editor's live object; copy it now, before the await, so an edit made while saving is not mistaken for saved.
     const sent = structuredClone(layout);
     try {
-      const r = await this.hass!.callWS<{ rev?: number } | undefined>({ type: "floorplan_studio/save", layout, ...(this.rev === null ? {} : { expected_rev: this.rev }) });
+      const r = await this.hass!.callWS<{ rev?: number } | undefined>({ type: "floorplan_studio/save", layout, ...this.layoutParam(), ...(this.rev === null ? {} : { expected_rev: this.rev }) });
       this.rev = typeof r?.rev === "number" ? r.rev : null;
       this.layout = sent; // what is stored now; the editor is not drawn again for it (see `render`)
       this.conflict = "";
@@ -260,7 +333,7 @@ export class FloorplanStudioPanel extends LitElement {
     if (!ed) return;
     try {
       // with_trace: the server strips every trace image without it, and this plan is loaded as saved: the next Save would erase them.
-      const r = await this.hass!.callWS<{ layout: Layout | null; rev?: number }>({ type: "floorplan_studio/load", with_trace: true });
+      const r = await this.hass!.callWS<{ layout: Layout | null; rev?: number }>({ type: "floorplan_studio/load", with_trace: true, ...this.layoutParam() });
       if (!ed.adoptLayout(r.layout, "Reloaded the plan saved elsewhere. Undo brings your version back.")) return; // the editor lists why; the conflict stays
       ed.markSaved();
       this.rev = typeof r.rev === "number" ? r.rev : null;
@@ -275,7 +348,7 @@ export class FloorplanStudioPanel extends LitElement {
     const ed = this.editor();
     if (!ed) return;
     try {
-      const r = await this.hass!.callWS<{ rev?: number }>({ type: "floorplan_studio/load", with_trace: true }); // only the revision is used; asked the same as every Studio load
+      const r = await this.hass!.callWS<{ rev?: number }>({ type: "floorplan_studio/load", with_trace: true, ...this.layoutParam() }); // only the revision is used; asked the same as every Studio load
       this.rev = typeof r.rev === "number" ? r.rev : null;
       this.conflict = "";
       ed.save();
@@ -327,6 +400,21 @@ export class FloorplanStudioPanel extends LitElement {
     return html`<div class="bar">${menu}<span>Floorplan Studio</span></div>`;
   }
 
+  private layoutBar() {
+    if (!this.layouts.length) return nothing;
+    return html`<div class="layout-bar">
+      <label for="fp-layout-sel">House:</label>
+      <select id="fp-layout-sel" .value=${this.activeLayoutId} @change=${(e: Event) => void this.switchLayout((e.target as HTMLSelectElement).value)}>
+        ${this.layouts.map((l) => html`<option value=${l.id} ?selected=${l.id === this.activeLayoutId}>${l.name}</option>`)}
+      </select>
+      <button type="button" title="Add a new house or building layout" @click=${() => void this.createLayout()}>+ New</button>
+      <button type="button" title="Rename this layout" @click=${() => void this.renameLayout()}>Rename</button>
+      ${this.activeLayoutId !== "default"
+        ? html`<button type="button" class="danger" title="Delete this layout" @click=${() => void this.deleteLayout()}>Delete</button><span class="lid-hint">Card YAML: <code>layout_id: ${this.activeLayoutId}</code></span>`
+        : nothing}
+    </div>`;
+  }
+
   render() {
     if (this.error) {
       return html`<div class="msg"><p>${this.error}</p><button @click=${() => this.load()}>Retry</button></div>`;
@@ -342,7 +430,7 @@ export class FloorplanStudioPanel extends LitElement {
     const editor = guard([this.loadId], () => this.layout
       ? html`<floorplan-studio-editor dashboard-href="/" .layout=${this.layout} .demo=${demoLayout} .haDark=${dark} @save-request=${this.onSave}></floorplan-studio-editor>`
       : html`<floorplan-studio-editor dashboard-href="/" .demo=${demoLayout} .firstRun=${true} .haDark=${dark} @save-request=${this.onSave}></floorplan-studio-editor>`); // S37.1: nothing stored, so the editor offers its three first choices
-    return html`${this.bar()}<div class="notices">${this.banner()}${this.draftBanner()}${this.conflictBanner()}</div>${editor}`;
+    return html`${this.bar()}${this.layoutBar()}<div class="notices">${this.banner()}${this.draftBanner()}${this.conflictBanner()}</div>${editor}`;
   }
 
   static styles = css`
@@ -354,6 +442,11 @@ export class FloorplanStudioPanel extends LitElement {
     .update { pointer-events: auto; margin: 0; padding: 8px 12px; border-radius: 8px; background: ${unsafeCSS(panelVar("accent"))}; color: ${unsafeCSS(panelVar("accentText"))}; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
     .bar { display: flex; align-items: center; gap: 8px; margin: -8px -12px 8px; padding: 4px 8px; font-weight: 600; }
     .bar .menu { background: none; border: 0; font-size: 20px; color: inherit; }
+    .layout-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; padding: 4px 8px; font-size: 12px; border-radius: 6px; background: color-mix(in srgb, currentColor 6%, transparent); }
+    .layout-bar select { font: inherit; color: inherit; background: transparent; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 5px; padding: 2px 6px; }
+    .layout-bar button { font-size: 12px; padding: 2px 8px; border-radius: 5px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); background: transparent; color: inherit; }
+    .layout-bar button.danger { color: #e05252; border-color: color-mix(in srgb, #e05252 50%, transparent); }
+    .layout-bar .lid-hint { margin-left: auto; opacity: 0.72; font-size: 11px; }
     .update a { color: inherit; margin-left: 8px; }
     .update .bad { margin-left: 8px; font-weight: 600; }
     button { font: inherit; padding: 4px 12px; cursor: pointer; }

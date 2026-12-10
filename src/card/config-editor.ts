@@ -1,4 +1,4 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { CAM_POS, CAM_SIZES, camThumbOf, UI_ICONS, DEFAULT_TILT, HEAT_KINDS, heatKindOf, pieceDevice, DETAIL_LABELS, DETAIL_MODES, parseDetailMode, THEMES, WALLS_LABELS, WALLS_MODES, wallsModeOf, clampTilt, migrate, validate } from "../core";
 import type { DetailMode, HeatKind, Layout, Theme, WallsMode } from "../core";
 import type { FloorplanStudioCardConfig, Hass } from "./floorplan-studio-card";
@@ -65,6 +65,8 @@ export class FloorplanStudioCardEditor extends LitElement {
   private _layout: Layout | null = null;
   private _urlRequested = false;
   private _wsRequested = false;
+  private _layoutsRequested = false;
+  private _layouts: { id: string; name: string }[] = [];
   /** S9.6 review (Opus, 2026-09-27): the Center X/Y boxes' own draft, held independently of `_config.center` while
    * the pair is not yet both valid. Both boxes read `.value=${this._centerX()}`/`${this._centerY()}` on every
    * render; without a draft, clearing X to retype it deleted `center` from the config, and the *next* render then
@@ -78,7 +80,12 @@ export class FloorplanStudioCardEditor extends LitElement {
   setConfig(config: FloorplanStudioCardConfig): void {
     // CLAUDE.md finding 1: config comes from a saved dashboard, which a person (or an LLM helping them) can hand-edit —
     // never trust its shape further than reading the handful of keys this form understands.
+    const prevId = this._config.layout_id || "default";
     this._config = { ...((config ?? {}) as EditorConfig) };
+    if ((this._config.layout_id || "default") !== prevId) {
+      this._layout = null;
+      this._wsRequested = false;
+    }
     this._centerDraft = null; // a fresh config (a different card, or a reload) starts from its own settled values
     this._loadLayout();
     this.requestUpdate();
@@ -113,11 +120,19 @@ export class FloorplanStudioCardEditor extends LitElement {
       return;
     }
     if (this._hass?.connection) {
+      if (!this._layoutsRequested) {
+        this._layoutsRequested = true;
+        this._hass.connection
+          .sendMessagePromise<{ layouts?: { id: string; name: string }[] }>({ type: "floorplan_studio/list_layouts" })
+          .then((r) => { if (Array.isArray(r?.layouts)) { this._layouts = r.layouts; this.requestUpdate(); } })
+          .catch(() => { /* older integration: no list_layouts command */ });
+      }
       if (this._wsRequested) return;
       this._wsRequested = true;
+      const lid = this._config.layout_id && this._config.layout_id !== "default" ? this._config.layout_id : undefined;
       this._hass.connection
         // websocket.py answers `{ layout }`, same as the card reads it (S34 review M1).
-        .sendMessagePromise<{ layout: unknown }>({ type: "floorplan_studio/load" })
+        .sendMessagePromise<{ layout: unknown }>(lid ? { type: "floorplan_studio/load", layout_id: lid } : { type: "floorplan_studio/load" })
         .then((r) => this._applyLayout(r?.layout))
         .catch(() => { /* no layout: the floor list just stays empty */ });
     }
@@ -500,6 +515,21 @@ export class FloorplanStudioCardEditor extends LitElement {
 
   /** Clear removes open_color outright, distinct from picking the default colour by hand (the field can't tell
    * those apart on its own — see DEFAULT_OPEN_COLOR's comment). */
+  private _onLayoutId(e: Event): void {
+    const id = (e.target as HTMLSelectElement).value;
+    const next: EditorConfig = { ...this._config };
+    if (!id || id === "default") delete next.layout_id;
+    else next.layout_id = id;
+    delete next.floor;
+    delete next.floors;
+    this._config = next;
+    this._layout = null;
+    this._wsRequested = false;
+    this._loadLayout();
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: next }, bubbles: true, composed: true }));
+    this.requestUpdate();
+  }
+
   private _onOpenColorClear(): void {
     const next: EditorConfig = { ...this._config };
     delete next.open_color;
@@ -520,6 +550,17 @@ export class FloorplanStudioCardEditor extends LitElement {
           ${THEMES.map((t) => html`<option value=${t} ?selected=${t === this._theme()}>${t}</option>`)}
         </select>
       </div>
+
+      ${this._layouts.length > 1 || this._config.layout_id
+        ? html`<div class="row">
+            <label class="main" for="layout_id">Layout</label>
+            <select id="layout_id" @change=${this._onLayoutId}>
+              ${(this._layouts.length ? this._layouts : [{ id: "default", name: "Main House" }]).map(
+                (l) => html`<option value=${l.id} ?selected=${l.id === (this._config.layout_id || "default")}>${l.name}</option>`,
+              )}
+            </select>
+          </div>`
+        : nothing}
 
       <div class="row">
         <label class="main" for="floor">Floor</label>

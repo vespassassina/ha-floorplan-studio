@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-10: Multiple layouts (several houses / buildings) in HA storage, Studio & Card (S144)
+
+1. Kept the default layout (`layout_id = "default"` or omitted) at `.storage/floorplan_studio.layout` with unchanged websocket reply shapes so existing installs and tests require zero migration. Secondary layouts live at `.storage/floorplan_studio.layout.<id>` (validated against `^[a-z0-9][a-z0-9_-]{0,47}$`, max 32 layouts) indexed in `.storage/floorplan_studio.layouts`.
+2. Added `floorplan_studio/list_layouts`, `create_layout`, `rename_layout`, and `delete_layout` websocket commands (`custom_components/floorplan_studio/websocket.py`), and `layout_id` filtering on `floorplan_studio/subscribe`.
+3. Wired `layout_id` into `src/card/load.ts`, `src/card/floorplan-studio-card.ts`, `src/card/config-editor.ts`, and the Studio `House` switcher in `src/editor/panel.ts`.
+
 ## 2026-12-09: Full Vitest suite & CI recovery (S143)
 
 1. Moved `.fp-ml*` CSS rules into `DIALOGS_CSS` and wrapped all multi-light popover copy in `t()` (`src/card/dialogs/index.ts`), adding `Device icons`, `Select lights`, and `White temp` to all 9 language catalogues.
