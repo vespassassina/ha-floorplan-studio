@@ -5394,3 +5394,10 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 - [x] **S148.1** Added 1-click **→ HA** Hue-to-HA scene conversion (`convertHueSceneToHa` in `editor-popups.ts`, wired in `panels.ts` and `light-designer.ts`), keeping room, name, colours, intensity, and saturation as an editable HA + Studio scene.
 - [x] **S148.2** Scaled Light Designer map icons 20% bigger (`svg[data-ld] .dev-light`), added distinct unselected (`.ld-unsel`), selected (`.ld-sel`), and focused (`.ld-focused` + badge) indicators, ensured map click toggles selection without turning off lights on, and stopped room clicks from forcing lights on.
 - [x] **S148.3** Added collapsed **Room scenes** group (`#ldRoomScenes`) and streamlined the Light Designer UI into clean cards with sticky Save/Cancel footer (`light-designer.ts`, `editor-app.ts`, `s139-light-designer.test.ts`).
+
+---
+
+## Sprint 149 — Batch Hue-to-HA Convert, HA Scene Sync & Light Designer Quick Actions
+
+- [x] **S149.1** Added batch **Convert all → HA** (`convertAllHueScenesToHa` in `editor-popups.ts`, wired in `panels.ts` and `light-designer.ts`) to convert all Hue/HA scenes in a room sequentially with live progress status.
+- [x] **S149.2** Added optional **Also save as HA scene** sync in `saveLightDesignerScene`, **All on floor / Clear** quick selection buttons, and `Escape` exit in `editor-keys.ts` (`light-designer.ts`, `editor-keys.ts`, `s139-light-designer.test.ts`).
