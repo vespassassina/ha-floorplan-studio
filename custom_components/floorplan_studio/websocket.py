@@ -181,10 +181,11 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 
     @callback
     def forward(event: Any) -> None:
-        connection.send_message(websocket_api.event_message(msg_id, {
-            "rev": event.data.get("rev"),
-            "layout_id": event.data.get("layout_id", DEFAULT_LAYOUT_ID),
-        }))
+        payload: dict[str, Any] = {"rev": event.data.get("rev")}
+        lid = event.data.get("layout_id")
+        if lid and lid != DEFAULT_LAYOUT_ID:
+            payload["layout_id"] = lid
+        connection.send_message(websocket_api.event_message(msg_id, payload))
 
     connection.subscriptions[msg_id] = hass.bus.async_listen("floorplan_studio_updated", forward)
     connection.send_result(msg_id)
