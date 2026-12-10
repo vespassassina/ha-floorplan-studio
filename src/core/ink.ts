@@ -80,7 +80,7 @@ export function heatColour(h: number): string {
 /** S28.1: `--fp-shade-alpha` per theme kind. */
 export const SHADE_ALPHA = { light: 0.16, dark: 0.32 } as const;
 
-const pairs = (tokens: string) => new Map((tokens.match(/--fp-[a-z0-9-]+:[^;]+/g) ?? []).map((kv) => { const i = kv.indexOf(":"); return [kv.slice(0, i), kv.slice(i + 1).trim()] as [string, string]; }));
+const pairs = (tokens: string) => new Map((tokens.match(/--fp-[a-z0-9_-]+:[^;]+/g) ?? []).map((kv) => { const i = kv.indexOf(":"); return [kv.slice(0, i), kv.slice(i + 1).trim()] as [string, string]; }));
 
 /**
  * What a theme adds on top of its tokens, as a CSS declaration list: an `-ink` for each device colour, idle and danger (the
@@ -93,7 +93,7 @@ export function themeExtras(tokens: string, dark: boolean, idle?: string): strin
   const oldIdle = t.get("--fp-idle");
   if (idle) for (const [k, v] of t) if (v === oldIdle) { t.set(k, idle); out.push(`${k}:${idle}`); }
   const onLight = t.get("--fp-on-light") ?? "#2b2a27", onDark = t.get("--fp-on-dark") ?? "#fff";
-  for (const [k, v] of t) if ((k === "--fp-idle" || k === "--fp-danger" || k.startsWith("--fp-dev-")) && parse(v)) out.push(`${k}-ink:${pickInk(v, onLight, onDark)}`);
+  for (const [k, v] of t) if ((k === "--fp-idle" || k === "--fp-danger" || k === "--fp-warn" || k.startsWith("--fp-dev-")) && parse(v)) out.push(`${k}-ink:${pickInk(v, onLight, onDark)}`);
   out.push(`--fp-glow-blend:${dark ? "screen" : "multiply"}`);
   // S28.1: how strong the baked contact shadow is. A dark plan needs more to show at all. Tuned by looking; the tests pin the order and a step.
   out.push(`--fp-shade-alpha:${dark ? SHADE_ALPHA.dark : SHADE_ALPHA.light}`);

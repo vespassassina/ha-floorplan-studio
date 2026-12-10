@@ -7,7 +7,7 @@ import ts from "typescript";
 
 /** gzip -9 of dist/floorplan-studio-card.js built from the commit before the 3D work (36b22c4, the 0.13.x card), 2026-10-05. */
 const PRE_3D_CARD = 90780;
-const CARD_GROWTH_LIMIT = 63220; // card file ≤ 154,000 gz (S139, 2026-12-09: +2,000 B headroom for animated scene schema/rotation, road pavement, building focus bounds, device icons toggle, and card multi-light drag-select; measured 152,716 gz). Before: 61220 / ≤ 152,000 gz (S121).
+const CARD_GROWTH_LIMIT = 66720; // card file ≤ 157,500 gz (S151, 2026-12-10: +3,500 B headroom for hierarchical window-prefs, border snapping, push-below, and draggable/resizable device popups; measured 156,409 gz). Before: 63220 / ≤ 154,000 gz (S139).
 const CHUNK_LIMIT = 233000; // Diego, 2026-10-06
 const LANG_CHUNK_LIMIT = 5500; // S98 (2026-11-28): +500 B headroom for S94/S98 air quality & smoke badge strings (pl reached 5047 B gz; DECISIONS). Before: 5000 (S37.5).
 /** The size `gzip -9` gives, the figure this budget is written in (node's zlib at level 9 differs by about 0.3 percent). */
@@ -200,7 +200,7 @@ test("no shipped file carries optional chaining printed out as `==null?void 0`",
 // B52.2 (docs/specs/batch-s52.md items 13 and 14, criterion 1; docs/DECISIONS.md, 2026-11-02): the Overview (the side sheet, the phone's
 // bottom sheet, their rows, scenes, favourites and search, with the stylesheet that draws them) is a lazy chunk. The card file fell from
 // 124,096 to 118,059 gzip, 6,037 freed. The chunk was 8,443 when written; the limit leaves about 550 for the rows that follow.
-const OVERVIEW_CHUNK_LIMIT = 18500; // S141 (2026-12-09): raised from 17000 for Floor & House Light Scenes overview card + animated CW/CCW runner + mobile quick-room strip (measured 17,329 gz; lazy chunk, 0 B in card; DECISIONS). Was 17000 (S121), 15000 (S116), 13500 (S115), 12000 (S111), 11000 (S74), 9000 (B52.2)
+const OVERVIEW_CHUNK_LIMIT = 19500; // S151 (2026-12-10): raised from 18500 for resizable overlay cards, border snapping, uniform 320px width, and push-below cascade (measured 18,595 gz; lazy chunk, 0 B in card; DECISIONS). Was 18500 (S141), 17000 (S121), 15000 (S116), 13500 (S115), 12000 (S111), 11000 (S74), 9000 (B52.2)
 const overviewChunks = () => readdirSync("dist").filter((f) => /^floorplan-studio-overview-.+\.js$/.test(f));
 
 test(`there is exactly one overview chunk, at most ${OVERVIEW_CHUNK_LIMIT} bytes gzipped, importing nothing from the card, and the card names it by import()`, () => {

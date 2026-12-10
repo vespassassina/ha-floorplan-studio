@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.82.0 - 2026-12-10
+
+Resizable card windows, hierarchical layout memory, border snapping, push-below, and WCAG icon contrast fix (Sprint 151):
+
+- **Resizable floating windows & uniform width:** Made floating overlay cards and floating device popups resizable via a bottom-right corner handle (double-click to reset size) and unified all floating overlay cards and the header bar to a consistent `320px` default width with a single-column narrow fallback.
+- **Hierarchical window memory (`house -> floor -> area -> room -> device`):** Persisted custom window positions, sizes, z-order, and visibility per level in `fp-win-prefs-v1` with per-property inheritance from parent levels (`All floors` edits the house default; `↺` resets the current level back to its parent).
+- **Border snapping & push-below cascade:** Snapped dragged and resized windows to sibling edges, sibling widths, and stage margins with visual snap feedback, and automatically pushed cards snapped below an expanding or growing card down smoothly.
+- **WCAG glyph contrast for `access_point` and `air_quality`:** Fixed `themeExtras()` in `src/core/ink.ts` to match underscored device tokens (`--fp-dev-access_point`) and generate `--fp-warn-ink` so every active device icon meets 4.5:1 contrast across all 15 themes.
+
 ## 0.81.0 - 2026-12-10
 
 Studio shadow-root SVG invariant fix and Playwright E2E stability recovery (Sprint 150):

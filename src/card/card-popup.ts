@@ -6,7 +6,8 @@ import { placeNear, type PopupSubject, popupTemplate, type SliderKind } from "./
 import { holdActionOf, tapActionOf } from "./tap-action";
 import type { Pt, View } from "./viewport";
 import { coverService, dialogOpen, openChooserDialog, openCoverDialog } from "./card-dialogs";
-import { TOGGLE_AT_ONCE } from "./card-overview";
+import { TOGGLE_AT_ONCE, windowCtxOf } from "./card-overview";
+import { MIN_CARD_H, MIN_CARD_W, patchWindowPref, resetWindowSize, resolveWindowPref, snapMove, snapResize } from "./window-prefs";
 import { carExtra, openHistory } from "./card-extras";
 import { popupInSheet, sheetTo } from "./card-sheet";
 import type { FloorplanStudioCard } from "./floorplan-studio-card";
@@ -209,6 +210,73 @@ export function popupMarkup(c: FloorplanStudioCard, inSheet = false) {
     return p.draft && p.draft.kind === k && p.draft.from === now ? p.draft.value : now;
   };
   const histIds = s.powerEntity ? [...s.entities, s.powerEntity] : s.entities;
+  const onDrag = (e: PointerEvent) => {
+    if (e.button !== 0 || inSheet) return;
+    const popEl = (e.currentTarget as HTMLElement).closest<HTMLElement>(".fp-pop");
+    if (!popEl) return;
+    const hRect = c.getBoundingClientRect(), pRect = popEl.getBoundingClientRect();
+    const origX = pRect.left - hRect.left, origY = pRect.top - hRect.top;
+    const startX = e.clientX, startY = e.clientY;
+    const others = Array.from(c.shadowRoot?.querySelectorAll<HTMLElement>(".fp-ov-card[data-card]") ?? []).map((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left - hRect.left, y: r.top - hRect.top, w: r.width, h: r.height };
+    });
+    let moved = false, curX = origX, curY = origY;
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX, dy = ev.clientY - startY;
+      if (!moved && Math.hypot(dx, dy) < 4) return;
+      if (!moved) { moved = true; popEl.classList.add("fp-pop-drag"); }
+      const sn = snapMove({ x: origX + dx, y: origY + dy, w: pRect.width, h: pRect.height }, others, { w: hRect.width, h: hRect.height });
+      curX = sn.x; curY = sn.y;
+      popEl.style.left = `${curX}px`;
+      popEl.style.top = `${curY}px`;
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      popEl.classList.remove("fp-pop-drag");
+      if (moved) patchWindowPref(windowCtxOf(c, s.entity || s.key), "popup", { x: curX, y: curY });
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  };
+  const onResize = (e: PointerEvent) => {
+    if (e.button !== 0 || inSheet) return;
+    e.stopPropagation(); e.preventDefault();
+    const popEl = (e.currentTarget as HTMLElement).closest<HTMLElement>(".fp-pop");
+    if (!popEl) return;
+    const hRect = c.getBoundingClientRect(), pRect = popEl.getBoundingClientRect();
+    const origX = pRect.left - hRect.left, origY = pRect.top - hRect.top;
+    const origW = pRect.width, origH = pRect.height, startX = e.clientX, startY = e.clientY;
+    const others = Array.from(c.shadowRoot?.querySelectorAll<HTMLElement>(".fp-ov-card[data-card]") ?? []).map((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left - hRect.left, y: r.top - hRect.top, w: r.width, h: r.height };
+    });
+    let curW = origW, curH = origH;
+    const onMove = (ev: PointerEvent) => {
+      const sn = snapResize({ x: origX, y: origY, w: origW + (ev.clientX - startX), h: origH + (ev.clientY - startY) }, others, { w: hRect.width, h: hRect.height }, MIN_CARD_W, MIN_CARD_H);
+      curW = sn.w; curH = sn.h;
+      popEl.style.width = `${curW}px`;
+      popEl.style.height = `${curH}px`;
+      popEl.style.maxHeight = "none";
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      patchWindowPref(windowCtxOf(c, s.entity || s.key), "popup", { w: curW, h: curH });
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  };
+  const onResetSize = (e: MouseEvent) => {
+    e.stopPropagation();
+    resetWindowSize(windowCtxOf(c, s.entity || s.key), "popup");
+    c.requestUpdate();
+  };
   return popupTemplate({
     subject: s, text: [subjectText(c, s), ...(s.meters ? meterLines(meterOf(s.entities, c._stateForRender())) : [])].filter(Boolean).join("\n"), op, confirming: p.confirming, kiosk: c._kiosk(), caps, fan,
     info: c._kiosk() || !(s.entity ?? s.entities[0]) ? [] : deviceInfo((s.entity ?? s.entities[0])!, { ...c._hass, states: c._stateForRender() }, c._format),
@@ -222,6 +290,9 @@ export function popupMarkup(c: FloorplanStudioCard, inSheet = false) {
     key: (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePopup(c); } },
     slide: (kind, value, commit) => popupSlide(c, kind, value, commit),
     inSheet,
+    onDrag,
+    onResize,
+    onResetSize,
   });
 }
 
@@ -292,8 +363,21 @@ export function popupSlide(c: FloorplanStudioCard, kind: SliderKind, value: numb
 export function syncPopup(c: FloorplanStudioCard): void {
   const key = c._popup?.s.key ?? null, el = c.shadowRoot?.querySelector<HTMLElement>(".fp-pop") ?? null;
   if (c._popup && el && !popupInSheet(c)) {
-    const o = c._popup.opener;
-    placeNear(el, c, c._popup.x, c._popup.y, 14, o?.isConnected && o.matches(".fp-active-row, fp-search") ? besideRect(c, o) : null);
+    const pref = resolveWindowPref(windowCtxOf(c, c._popup.s.entity || c._popup.s.key), "popup");
+    const hr = c.getBoundingClientRect();
+    if (pref.w) el.style.width = `${Math.min(pref.w, Math.max(MIN_CARD_W, Math.round(hr.width - 16)))}px`;
+    else el.style.width = "";
+    if (pref.h) { el.style.height = `${Math.min(pref.h, Math.max(MIN_CARD_H, Math.round(hr.height - 16)))}px`; el.style.maxHeight = "none"; }
+    else { el.style.height = ""; el.style.maxHeight = ""; }
+    if (pref.x !== undefined && pref.y !== undefined) {
+      const maxX = Math.max(8, Math.round(hr.width - (el.offsetWidth || pref.w || 248) - 8));
+      const maxY = Math.max(8, Math.round(hr.height - 44));
+      el.style.left = `${Math.max(8, Math.min(maxX, pref.x))}px`;
+      el.style.top = `${Math.max(8, Math.min(maxY, pref.y))}px`;
+    } else {
+      const o = c._popup.opener;
+      placeNear(el, c, c._popup.x, c._popup.y, 14, o?.isConnected && o.matches(".fp-active-row, fp-search") ? besideRect(c, o) : null);
+    }
   }
   if (key === c._popupFocusKey) return;
   c._popupFocusKey = key;
