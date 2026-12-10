@@ -234,6 +234,53 @@ export async function loadExistingScene(ed: FloorplanStudioEditor, item: RoomHaS
   ed.requestUpdate();
 }
 
+/** S148: One-click convert a Hue scene in a room to an editable Home Assistant + Studio scene, preserving room, name, colours, intensity & saturation. */
+export async function convertHueSceneToHa(ed: FloorplanStudioEditor, roomIndex: number, entityId: string, sceneName: string): Promise<boolean> {
+  const w = ed.writer;
+  const r = ed.st.f.rooms[roomIndex];
+  if (!w || !r || ed.sceneBusy) return false;
+  ed.sceneBusy = true;
+  ed.status = `Converting "${sceneName}" to an editable HA scene…`;
+  ed.requestUpdate();
+  try {
+    await w.runScene(entityId);
+    await new Promise((res) => setTimeout(res, 900));
+    const got = captureRoomItems(sceneTargets(ed.st.f, roomIndex), ed._hassStates ?? {});
+    const clean = [...got.values()].flatMap((it) => { const c = cleanSceneItem(it); return c ? [c] : []; });
+    if (!clean.length) {
+      ed.status = `Activated "${sceneName}", but no lights in "${r.name}" reported state.`;
+      ed.sceneBusy = false;
+      ed.requestUpdate();
+      return false;
+    }
+    if (w.saveScene) {
+      await w.saveScene({ id: null, name: sceneName, areaId: r.area, items: clean });
+    }
+    ed.commit((fl) => {
+      const rm = fl.rooms[roomIndex];
+      if (!rm) return;
+      const list = (rm.scenes ??= []);
+      const existing = list.find((s) => s.name === sceneName);
+      if (existing) {
+        existing.items = clean;
+      } else {
+        let n = list.length + 1;
+        while (list.some((s) => s.id === `scene-${n}`)) n++;
+        list.push({ id: `scene-${n}`, name: sceneName, items: clean });
+      }
+    });
+    ed.status = `Converted "${sceneName}" to an editable HA scene (${clean.length} light${clean.length === 1 ? "" : "s"}).`;
+    ed.sceneBusy = false;
+    ed.requestUpdate();
+    return true;
+  } catch (err) {
+    ed.status = `Convert failed: ${err instanceof Error ? err.message : String(err)}`;
+    ed.sceneBusy = false;
+    ed.requestUpdate();
+    return false;
+  }
+}
+
 /** S63: activates a Hue scene, waits briefly for lights to report live states, and captures into Studio's draft. */
 export async function migrateHueSceneDraft(ed: FloorplanStudioEditor, item: RoomHaSceneItem) {
   const d = ed.sceneDraft, w = ed.writer;

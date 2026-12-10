@@ -108,6 +108,8 @@ export interface PanelCtx {
   designScene(roomIndex: number, id: string | null): void;
   /** S139: opens the Light Designer mode in 2D/3D for a room/floor/house scene. */
   openLightDesigner?: (opts: { scope: SceneScope; scene?: RoomScene | null; preselectRoomIndex?: number }) => void;
+  /** S148: converts a Hue/bridge scene in this room into an editable HA + Studio scene (preserving room, name, colours, intensity & saturation). */
+  convertHueScene?: (roomIndex: number, entityId: string, name: string) => void;
   /** S4.5: create an HA group of the devices at `is` (all one kind), named `name`, after asking. Absent without a writer. */
   createGroup?: (is: number[], kind: "light" | "motion", name: string) => void;
   /** S4.6: build and create the "switch controls..." automation for the switch at `devIndex`, after asking, then open it in HA. Absent without a writer. */
@@ -1062,8 +1064,8 @@ function roomScenesPanel(c: PanelCtx, i: number) {
     </details>
     ${ha ? html`<details class="pnl-sec">
       <summary class="pnl-h">Home Assistant scenes (${inArea.length + extra.length})</summary>
-      ${inArea.map((e) => html`<div class="scene-item" data-ha-scene=${e.id}><span>${e.name}</span><small class="tag">HA · this area</small></div>`)}
-      ${extra.map((e, k) => html`<div class="scene-item" data-ha-scene=${e}>${removeX(`rsc-ha-rm-${k}`, nameOf(e), () => w((room) => { setRoomHaScenes(room, extra.filter((x) => x !== e)); }))}<span>${nameOf(e)}</span><small class="tag">HA · offered</small></div>`)}
+      ${inArea.map((e, k) => html`<div class="scene-item" data-ha-scene=${e.id} style="display:flex;align-items:center;justify-content:space-between;gap:6px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${e.name}</span><span style="display:inline-flex;align-items:center;gap:4px;flex:none"><small class="tag">HA</small>${c.convertHueScene ? button(`rsc-hue-conv-${k}`, "→ HA", () => c.convertHueScene!(i, e.id, e.name), "", "Convert this Hue scene to an editable Home Assistant scene (keeps room, name, colours, intensity & saturation)") : nothing}</span></div>`)}
+      ${extra.map((e, k) => html`<div class="scene-item" data-ha-scene=${e} style="display:flex;align-items:center;justify-content:space-between;gap:6px">${removeX(`rsc-ha-rm-${k}`, nameOf(e), () => w((room) => { setRoomHaScenes(room, extra.filter((x) => x !== e)); }))}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">${nameOf(e)}</span><span style="display:inline-flex;align-items:center;gap:4px;flex:none"><small class="tag">offered</small>${c.convertHueScene ? button(`rsc-hue-conv-x-${k}`, "→ HA", () => c.convertHueScene!(i, e, nameOf(e)), "", "Convert this Hue scene to an editable Home Assistant scene (keeps room, name, colours, intensity & saturation)") : nothing}</span></div>`)}
       ${more.length ? html`<label for="rsc-ha-add">Offer another scene</label><select id="rsc-ha-add" .value=${live("")} @change=${(e: Event) => { const v = val(e); if (v) w((room) => { setRoomHaScenes(room, [...extra, v]); }); c.refresh(); }}><option value="">(a Home Assistant scene)</option>${more.map((e) => html`<option value=${e.id}>${e.name}</option>`)}</select>` : nothing}
     </details>` : nothing}
     <p>${button("rsc-new", "New scene", () => c.openLightDesigner ? c.openLightDesigner({ scope: { kind: "room", floor: floorKey, roomId: r.id }, scene: null, preselectRoomIndex: i }) : c.designScene(i, null), "primary", "Opens the Light Designer for this room.")}</p>`);
