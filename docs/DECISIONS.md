@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-10: Green CI (`web` + `python`) & GitHub Actions quota guards (S146)
+
+1. Omitted `layout_id` from `ws_subscribe` pushed events when the saved layout is `"default"` (`custom_components/floorplan_studio/websocket.py`), matching `ws_load`/`ws_save` backwards compatibility.
+2. Registered `layout_id` in `tests/card/surface-freeze.test.ts` per S144 decision.
+3. Added `concurrency: cancel-in-progress: true` and `timeout-minutes` guards (`10` for `web`/`python`, `20` for `e2e`) in `.github/workflows/ci.yml` to protect GitHub Actions minutes.
+
 ## 2026-12-10: Studio UI translation (i18n) across all 9 card languages (S145)
 
 1. Added `src/editor/i18n.ts` (editor-only, zero bytes added to the card bundle) with synchronous translation tables for all 9 card languages (`it`, `es`, `pt`, `pt-BR`, `fr`, `de`, `nl`, `zh-Hans`, `pl`) and English fallback.

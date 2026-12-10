@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.78.0 - 2026-12-10
+
+CI reliability fixes (`web` & `python` 100% green) and GitHub Actions quota protection (Sprint 146):
+
+- **WebSocket subscribe compatibility:** Omitted `layout_id` from `floorplan_studio/subscribe` events for the `"default"` layout so legacy subscribers and `test_websocket.py` stay byte-compatible.
+- **Surface freeze & CI guards:** Registered `layout_id` in `surface-freeze.test.ts` and added `concurrency: cancel-in-progress` plus `timeout-minutes` guards in `.github/workflows/ci.yml` to prevent runaway E2E shards from exhausting Actions minutes.
+
 ## 0.77.0 - 2026-12-10
 
 Studio UI translation (i18n) across all 9 card languages with automatic Home Assistant language detection (Sprint 145):

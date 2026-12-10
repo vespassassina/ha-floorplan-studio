@@ -5372,3 +5372,10 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 
 - [x] **S145.1** Created `src/editor/i18n.ts` with complete Studio UI dictionaries for all 9 card languages (`it`, `es`, `pt`, `pt-BR`, `fr`, `de`, `nl`, `zh-Hans`, `pl`) plus `resolveStudioLang()` and `localStorage` preference persistence.
 - [x] **S145.2** Wired Home Assistant `hass.language` auto-detection and **View > Language** manual override into `editor-app.ts`, `panel.ts`, and `toolbar.ts`, with unit tests in `tests/editor/studio-i18n.test.ts`.
+
+---
+
+## Sprint 146 — Green CI (`web` + `python`) & GitHub Actions Quota Guards
+
+- [x] **S146.1** Omitted `layout_id` from `ws_subscribe` events for `"default"` layout (`websocket.py`) and registered `layout_id` in `surface-freeze.test.ts` so both `web` and `python` CI jobs pass 100%.
+- [x] **S146.2** Added `concurrency: cancel-in-progress` and per-job `timeout-minutes` guards in `.github/workflows/ci.yml` so rapid pushes and runaway Playwright shards cannot exhaust Actions minutes.
