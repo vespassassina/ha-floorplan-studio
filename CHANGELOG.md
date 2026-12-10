@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.77.0 - 2026-12-10
+
+Studio UI translation (i18n) across all 9 card languages with automatic Home Assistant language detection (Sprint 145):
+
+- **Studio UI translation:** Translated Studio menus, toolbar buttons, submenus, and the House switcher bar into Italian, Spanish, Portuguese, Brazilian Portuguese, French, German, Dutch, Simplified Chinese, and Polish (`src/editor/i18n.ts`).
+- **Auto-detect + Language switcher:** Automatically follows Home Assistant's `hass.language`, with a **View > Language** submenu to override manually in both Home Assistant and standalone Studio (persisted in `localStorage`).
+
 ## 0.76.0 - 2026-12-10
 
 Multiple layouts (several houses / buildings) across Home Assistant storage, Studio, and Dashboard cards (Sprint 144):

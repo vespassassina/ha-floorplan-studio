@@ -5365,3 +5365,10 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 - [x] **S144.1** Extended HA `LayoutStore` (`storage.py`) and `websocket.py` with `list_layouts`, `create_layout`, `rename_layout`, `delete_layout`, and optional `layout_id` on `load`/`save`/`subscribe` (keeping default layout at `.storage/floorplan_studio.layout` for 100% backwards compatibility).
 - [x] **S144.2** Added `layout_id` support to `load.ts`, `floorplan-studio-card.ts` (independent cache, subscription filtering, storage key seed), and `config-editor.ts` (Layout dropdown).
 - [x] **S144.3** Added House/Layout switcher (`+ New`, `Rename`, `Delete`, YAML hint) in Studio `panel.ts`, plus Python (`test_multi_layout.py`) and TS (`multi-layout.test.ts`) tests.
+
+---
+
+## Sprint 145 — Studio UI Translation (i18n)
+
+- [x] **S145.1** Created `src/editor/i18n.ts` with complete Studio UI dictionaries for all 9 card languages (`it`, `es`, `pt`, `pt-BR`, `fr`, `de`, `nl`, `zh-Hans`, `pl`) plus `resolveStudioLang()` and `localStorage` preference persistence.
+- [x] **S145.2** Wired Home Assistant `hass.language` auto-detection and **View > Language** manual override into `editor-app.ts`, `panel.ts`, and `toolbar.ts`, with unit tests in `tests/editor/studio-i18n.test.ts`.

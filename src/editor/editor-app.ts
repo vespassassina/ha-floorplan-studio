@@ -17,6 +17,7 @@ import type { PanelCtx } from "./panels";
 import type { TempUnit } from "./temp-range-ops";
 import type { Labelled, HaWriter } from "./hass-write";
 import { EditorState, loadLayout, isBlank, type Sel } from "./state";
+import { readStudioLangPref, resolveStudioLang, te, writeStudioLangPref, type StudioKey, type StudioLang, type StudioLangPref } from "./i18n";
 import { toolbarCss, floorGroups, toolbarView } from "./toolbar";
 import { type AsideMode, inspectorCss, type AlignSteps, readAlignSteps, asideView } from "./inspector";
 import { firstRunCss, firstRunView } from "./first-run";
@@ -89,6 +90,8 @@ export class FloorplanStudioEditor extends LitElement {
     roofAddMode: { state: true },
     vacCalPick: { state: true },
     roofLinkFrom: { state: true },
+    haLang: { attribute: false },
+    langPref: { state: true },
   };
   declare floor: string;
   /** S37.3: where the "too narrow" message sends the person: the host (the panel) sets it to the dashboard. Unset on the standalone page, which has none. */
@@ -99,6 +102,10 @@ export class FloorplanStudioEditor extends LitElement {
   declare haDark: boolean | undefined;
   /** S42.5: the unit of the temperature range fields, set by the panel host from `hass.config.unit_system.temperature`. Standalone: °C. */
   declare tempUnit: TempUnit | undefined;
+  /** S145: Home Assistant UI language (e.g. "it", "de", "pt-BR"), pushed by the panel host. */
+  declare haLang: string | undefined;
+  /** S145: user-selected Studio UI language preference ("auto" follows Home Assistant). */
+  declare langPref: StudioLangPref;
   declare demo: Layout | undefined;
   /** S37.1: set by the host when nothing is stored (the panel, on `{ layout: null }`). The standalone page never sets it: it always opens on a plan. Any choice, or drawing anything, ends it. */
   declare firstRun: boolean;
@@ -120,6 +127,9 @@ export class FloorplanStudioEditor extends LitElement {
   declare roofLinkFrom: { ri: number; i: number } | null;
   /** S139: Studio Light Designer mode (works in 2D and 3D; locks non-light items). */
   lightDesigner: LightDesignerState | null = null;
+  get studioLang(): StudioLang { return resolveStudioLang(this.langPref, this.haLang); }
+  te(key: StudioKey): string { return te(this.studioLang, key); }
+  setLangPref(pref: StudioLangPref) { this.langPref = pref; writeStudioLangPref(pref); this.requestUpdate(); }
   get showMini3d(): boolean { return !this.open3d && this.roofPreview; }
   get any3d(): boolean { return this.open3d || this.showMini3d; }
   studio3d = new Studio3D(this);
@@ -253,6 +263,7 @@ export class FloorplanStudioEditor extends LitElement {
     } catch { /* storage blocked */ }
     this.roofAddMode = null;
     this.vacCalPick = null;
+    this.langPref = readStudioLangPref();
     this.roofLinkFrom = null;
   }
 
