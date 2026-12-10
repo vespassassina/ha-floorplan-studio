@@ -11,6 +11,7 @@ import type { HaData } from "../core";
 import type { FloorplanStudioEditor } from "./editor-app";
 import { CARD_VERSION } from "../card/version";
 import { clearDraft, isBlank, loadLayout, readDraft } from "./state";
+import { readStudioLangPref, resolveStudioLang, te, type StudioKey } from "./i18n";
 
 /** "2026-10-21 14:03" in the browser's time zone, 24 h; "an earlier session" when the draft carries no usable time. */
 function draftTime(iso: string): string {
@@ -23,6 +24,7 @@ function draftTime(iso: string): string {
 /** The part of Home Assistant's `hass` object the panel uses. */
 interface PanelHass {
   callWS<T>(msg: { type: string; [k: string]: unknown }): Promise<T>;
+  language?: string;
   themes?: { darkMode?: boolean };
   config?: { unit_system?: { temperature?: string } };
   states?: Record<string, { state: string; attributes: Record<string, unknown>; last_changed: string }>;
@@ -285,6 +287,7 @@ export class FloorplanStudioPanel extends LitElement {
     if (ed && ed.haDark !== this.hass?.themes?.darkMode) ed.haDark = this.hass?.themes?.darkMode;
     const unit = tempUnitOf(this.hass?.config?.unit_system?.temperature);
     if (ed && ed.tempUnit !== unit) ed.tempUnit = unit; // a primitive, so setting it never re-runs the layout setter
+    if (ed && ed.haLang !== this.hass?.language) ed.haLang = this.hass?.language;
     // Push only a copy the panel has not handed to this editor yet: the editor patches its own after an area or name
     // write, and pushing the old copy on every state update would undo that patch.
     if (ed && this.ha && (this.pushed?.ed !== ed || this.pushed.ha !== this.ha)) { ed.ha = this.ha; this.pushed = { ed, ha: this.ha }; }
@@ -402,15 +405,18 @@ export class FloorplanStudioPanel extends LitElement {
 
   private layoutBar() {
     if (!this.layouts.length) return nothing;
+    const ed = this.editor();
+    const lang = resolveStudioLang(ed?.langPref ?? readStudioLangPref(), this.hass?.language);
+    const t = (k: StudioKey) => te(lang, k);
     return html`<div class="layout-bar">
-      <label for="fp-layout-sel">House:</label>
+      <label for="fp-layout-sel">${t("House")}:</label>
       <select id="fp-layout-sel" .value=${this.activeLayoutId} @change=${(e: Event) => void this.switchLayout((e.target as HTMLSelectElement).value)}>
         ${this.layouts.map((l) => html`<option value=${l.id} ?selected=${l.id === this.activeLayoutId}>${l.name}</option>`)}
       </select>
-      <button type="button" title="Add a new house or building layout" @click=${() => void this.createLayout()}>+ New</button>
-      <button type="button" title="Rename this layout" @click=${() => void this.renameLayout()}>Rename</button>
+      <button type="button" title="Add a new house or building layout" @click=${() => void this.createLayout()}>${t("+ New")}</button>
+      <button type="button" title="Rename this layout" @click=${() => void this.renameLayout()}>${t("Rename")}</button>
       ${this.activeLayoutId !== "default"
-        ? html`<button type="button" class="danger" title="Delete this layout" @click=${() => void this.deleteLayout()}>Delete</button><span class="lid-hint">Card YAML: <code>layout_id: ${this.activeLayoutId}</code></span>`
+        ? html`<button type="button" class="danger" title="Delete this layout" @click=${() => void this.deleteLayout()}>${t("Delete")}</button><span class="lid-hint">Card YAML: <code>layout_id: ${this.activeLayoutId}</code></span>`
         : nothing}
     </div>`;
   }

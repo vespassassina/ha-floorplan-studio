@@ -2,6 +2,11 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-10: Studio UI translation (i18n) across all 9 card languages (S145)
+
+1. Added `src/editor/i18n.ts` (editor-only, zero bytes added to the card bundle) with synchronous translation tables for all 9 card languages (`it`, `es`, `pt`, `pt-BR`, `fr`, `de`, `nl`, `zh-Hans`, `pl`) and English fallback.
+2. Wired `hass.language` from `src/editor/panel.ts` into `FloorplanStudioEditor.haLang` (`src/editor/editor-app.ts`) and added a **View > Language** submenu (`src/editor/toolbar.ts`) persisted in `localStorage` (`fp-studio-lang-v1`).
+
 ## 2026-12-10: Multiple layouts (several houses / buildings) in HA storage, Studio & Card (S144)
 
 1. Kept the default layout (`layout_id = "default"` or omitted) at `.storage/floorplan_studio.layout` with unchanged websocket reply shapes so existing installs and tests require zero migration. Secondary layouts live at `.storage/floorplan_studio.layout.<id>` (validated against `^[a-z0-9][a-z0-9_-]{0,47}$`, max 32 layouts) indexed in `.storage/floorplan_studio.layouts`.

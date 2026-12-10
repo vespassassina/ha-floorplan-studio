@@ -10,6 +10,7 @@ import { DEFAULT_DETAIL, GRID_VALUES, THEME_VALUES, isBlank, type EditorState } 
 import type { SearchEntry } from "../core/search";
 import { MENU_KEYS, chordLabel } from "./guide";
 import { actionIconPath, type CustomAction } from "./custom-actions";
+import { STUDIO_LANGS, type StudioKey } from "./i18n";
 import type { FloorplanStudioEditor } from "./editor-app";
 
 /** The toolbar's own styles: the bar, its menus and submenus, the Lock plan pill, the search box slot. */
@@ -149,34 +150,37 @@ const maskOf = (d: string) => `--lk:url("data:image/svg+xml,${encodeURIComponent
 /** S33.7: View, Saved views. Save current view (a name and Open in), then one item per view of the floor on show: a click shows it, a right-click (or the menu key) opens Rename and Delete. Names are data and go in as text. */
 function viewsSub(h: FloorplanStudioEditor) {
   const st = h.st, form = h.viewForm, mine = st.savedViews.filter((v) => v.floor === st.floor);
+  const T = (k: StudioKey) => h.te(k);
   const closed = (ev: Event) => { onSubToggle(ev); if (!(ev.currentTarget as HTMLDetailsElement).open) h.resetViews(); };
   const current = h.viewMenu ? st.savedViews.find((v) => v.id === h.viewMenu!.id) : undefined;
-  return html`<details class="sub" id="viewsSub" @toggle=${closed}><summary class="btn">Saved views</summary>
-    <button class="btn keep" id="saveView" title="Keep the floor, the turn and the zoom on show as a view every card offers" @click=${() => void h.startSaveView()}>Save current view…</button>
+  return html`<details class="sub" id="viewsSub" @toggle=${closed}><summary class="btn">${T("Saved views")}</summary>
+    <button class="btn keep" id="saveView" title="Keep the floor, the turn and the zoom on show as a view every card offers" @click=${() => void h.startSaveView()}>${T("Save current view…")}</button>
     ${form ? html`<div class="viewform">
       <label for="viewName">${form.rename ? "Rename view" : "Name of the view"}</label>
       <input id="viewName" type="text" maxlength="60" autocomplete="off" .value=${form.rename ? st.savedViews.find((v) => v.id === form.rename)?.name ?? "" : ""} @keydown=${h.onViewFormKey}>
       ${form.rename ? nothing : html`<label for="viewMode">Open in</label>
       <select id="viewMode" @keydown=${h.onViewFormKey}><option value="">Viewer's choice</option><option value="2d">2D</option><option value="2.5d">2.5D</option><option value="3d">3D</option></select>`}
-      <div class="rotrow"><button class="btn keep" id="viewOk" @click=${() => h.submitViewForm()}>${form.rename ? "Rename" : "Save"}</button><button class="btn keep" id="viewCancel" @click=${() => { h.viewForm = null; h.requestUpdate(); }}>Cancel</button></div>
+      <div class="rotrow"><button class="btn keep" id="viewOk" @click=${() => h.submitViewForm()}>${form.rename ? T("Rename") : T("Save")}</button><button class="btn keep" id="viewCancel" @click=${() => { h.viewForm = null; h.requestUpdate(); }}>${T("Cancel")}</button></div>
     </div>` : nothing}
     ${mine.map((v) => html`<button class="btn" data-view=${v.id} title=${`Show this view${v.mode ? `, opening in ${v.mode.toUpperCase()}` : ""}. Right-click to rename or delete`} @click=${() => h.applyView(v.id)} @contextmenu=${(e: MouseEvent) => h.openViewMenu(e, v.id)}>${v.name}</button>`)}
     ${mine.length ? nothing : html`<span class="grp" id="viewsNone">No saved views on this floor</span>`}
     ${current ? html`<div class="ctxmenu" id="viewCtx" role="menu" style=${`left:${h.viewMenu!.x}px;top:${h.viewMenu!.y}px`}>
-      <button class="btn keep" id="viewRename" role="menuitem" @click=${() => h.renameViewFromMenu()}>Rename…</button>
-      <button class="btn keep danger" id="viewDelete" role="menuitem" @click=${() => h.deleteViewFromMenu()}>Delete</button>
+      <button class="btn keep" id="viewRename" role="menuitem" @click=${() => h.renameViewFromMenu()}>${T("Rename")}…</button>
+      <button class="btn keep danger" id="viewDelete" role="menuitem" @click=${() => h.deleteViewFromMenu()}>${T("Delete")}</button>
     </div>` : nothing}
   </details>`;
 }
 
 export function toolbarView(h: FloorplanStudioEditor, entries: SearchEntry[]) {
   const st = h.st, ha = st.ha;
+  const T = (k: StudioKey) => h.te(k);
   const { groups, activeGroup } = floorGroups(st);
   const floorKeys = Object.keys(st.layout.floors);
   const hiddenNote = layersSummary(st.hidden);
   const pressed = (b: boolean) => (b ? "true" : "false");
   const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const kbd = (chord: string) => html`<span class="kbd">${chordLabel(chord, mac)}</span>`;
+  const langLabel = STUDIO_LANGS.find(([code]) => code === h.langPref)?.[1] ?? h.langPref;
   return html`
       <div class="bar">
         ${Object.entries(st.layout.floors).map(([name, fl]) => html`<button class="chip" data-f=${name} aria-pressed=${pressed(name === st.floor)} @click=${() => h.setFloor(name)}>${fl.title || name}</button>`)}
@@ -187,89 +191,92 @@ export function toolbarView(h: FloorplanStudioEditor, entries: SearchEntry[]) {
         <div class="bar-right">
         <!-- S8.10 follow-up: status is the cluster's first item; growing it moves only its own left edge, never
              a button after it (see .status's own comment above). -->
-        <label class="lockplan ${st.planLocked ? "on" : ""}" title=${st.planLocked ? "The plan is locked: walls, rooms, doors, windows, stairs and furniture stay as they are. Click to unlock it. Devices and objects can still be added, moved and removed" : "The plan is editable. Click to lock it: walls, rooms, doors, windows, stairs and furniture then stay as they are"}><input type="checkbox" id="fixPlan" aria-label="Lock plan" .checked=${live(st.planLocked)} @change=${(e: Event) => h.setPlanLocked((e.target as HTMLInputElement).checked)}><span class="lk" aria-hidden="true" style=${maskOf(st.planLocked ? UI_ICONS.lock : UI_ICONS.lockOpen)}></span><span>${st.planLocked ? "Plan locked" : "Plan editable"}</span></label>
+        <label class="lockplan ${st.planLocked ? "on" : ""}" title=${st.planLocked ? "The plan is locked: walls, rooms, doors, windows, stairs and furniture stay as they are. Click to unlock it. Devices and objects can still be added, moved and removed" : "The plan is editable. Click to lock it: walls, rooms, doors, windows, stairs and furniture then stay as they are"}><input type="checkbox" id="fixPlan" aria-label="Lock plan" .checked=${live(st.planLocked)} @change=${(e: Event) => h.setPlanLocked((e.target as HTMLInputElement).checked)}><span class="lk" aria-hidden="true" style=${maskOf(st.planLocked ? UI_ICONS.lock : UI_ICONS.lockOpen)}></span><span>${st.planLocked ? T("Plan locked") : T("Plan editable")}</span></label>
         <button class="chip btn-ico" id="btn3d" aria-pressed=${pressed(h.open3d)} aria-label=${h.open3d ? "Switch to 2D plan" : "Switch to 3D view"} title=${h.open3d ? "Switch to 2D plan" : "Switch to 3D view"} @click=${() => h.toggle3d()}><svg class="bico" viewBox="0 0 24 24" aria-hidden="true"><path d=${mdiCubeOutline} fill="currentColor"/></svg></button>
-        <button class="chip" id="btnLightDesigner" aria-pressed=${pressed(Boolean(h.lightDesigner?.active))} title="Light Designer mode: select lights in 2D or 3D to design static or animated light scenes" @click=${() => h.toggleLightDesigner()}>Light Designer</button>
+        <button class="chip" id="btnLightDesigner" aria-pressed=${pressed(Boolean(h.lightDesigner?.active))} title="Light Designer mode: select lights in 2D or 3D to design static or animated light scenes" @click=${() => h.toggleLightDesigner()}>${T("Light Designer")}</button>
         ${hiddenNote ? html`<button class="btn layers-note" id="layersNote" title="Open the Layers tab" @click=${h.openLayers}>${hiddenNote}</button>` : nothing}
-        <details class="menu" id="mAdd" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">Add</summary><div class="box">
-          <details class="sub" id="addOpenings" @toggle=${onSubToggle}><summary class="btn">Openings</summary>
-            <button class="btn" id="addDoor" @click=${() => h.addDoor("door", 90)}>Door</button>
-            <button class="btn" id="addOpenDoor" title="A doorway in a wall, with nothing drawn in it. Unlike Opening it can have a name and sensors" @click=${() => h.addDoor("open", 90)}>Open doorway</button>
-            <button class="btn" id="addWin" @click=${() => h.addDoor("window", 120)}>Window</button>
-            <button class="btn" id="addSlit" title="A window 60 cm high, from the ceiling down" @click=${() => h.addDoor("slit", 120)}>Slit window</button>
-            <button class="btn" id="addGap" title="A gap in a wall: the wall is not drawn there" @click=${() => h.addOpeningGap()}>Opening</button>
-            <button class="btn" id="drawOpening" @click=${() => h.startDraw("opening")}>Draw opening</button>
+        <details class="menu" id="mAdd" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">${T("Add")}</summary><div class="box">
+          <details class="sub" id="addOpenings" @toggle=${onSubToggle}><summary class="btn">${T("Openings")}</summary>
+            <button class="btn" id="addDoor" @click=${() => h.addDoor("door", 90)}>${T("Door")}</button>
+            <button class="btn" id="addOpenDoor" title="A doorway in a wall, with nothing drawn in it. Unlike Opening it can have a name and sensors" @click=${() => h.addDoor("open", 90)}>${T("Open doorway")}</button>
+            <button class="btn" id="addWin" @click=${() => h.addDoor("window", 120)}>${T("Window")}</button>
+            <button class="btn" id="addSlit" title="A window 60 cm high, from the ceiling down" @click=${() => h.addDoor("slit", 120)}>${T("Slit window")}</button>
+            <button class="btn" id="addGap" title="A gap in a wall: the wall is not drawn there" @click=${() => h.addOpeningGap()}>${T("Opening")}</button>
+            <button class="btn" id="drawOpening" @click=${() => h.startDraw("opening")}>${T("Draw opening")}</button>
           </details>
-          <details class="sub" id="addWallSub" @toggle=${onSubToggle}><summary class="btn">Wall</summary>
+          <details class="sub" id="addWallSub" @toggle=${onSubToggle}><summary class="btn">${T("Wall")}</summary>
             ${WALL_KINDS.map((k) => html`<button class="btn" id=${`addWall-${k}`} @click=${() => h.addWall(k)}>${WALL_LABELS[k]}</button>`)}
-            <details class="sub" id="drawWallSub" @toggle=${onSubToggle}><summary class="btn">Draw</summary>
+            <details class="sub" id="drawWallSub" @toggle=${onSubToggle}><summary class="btn">${T("Draw")}</summary>
               ${WALL_KINDS.map((k) => html`<button class="btn" id=${`drawWall-${k}`} @click=${() => h.startDraw("wall", k)}>${WALL_LABELS[k]}</button>`)}
             </details>
           </details>
-          <details class="sub" id="addAreas" @toggle=${onSubToggle}><summary class="btn">Areas</summary>
-            <button class="btn" id="addStr" @click=${() => h.addStructure()}>Structure</button>
-            <button class="btn" id="addZone" @click=${() => h.addArea("zone")}>Zone</button>
-            <button class="btn" id="addStairs" @click=${() => h.addStairs()}>Stairs</button>
-            <button class="btn" id="drawRoom" @click=${() => h.startDraw("room")}>Draw room</button>
-            <button class="btn" id="drawZone" @click=${() => h.startDraw("zone")}>Draw zone</button>
-            <button class="btn" id="drawWater" @click=${() => h.startDraw("water")}>Draw water</button>
-            <button class="btn" id="drawOutline" title="Replaces the outline of this floor" @click=${() => h.startDraw("outline")}>Draw outline</button>
-            <button class="btn" id="drawExtra" @click=${() => h.startDraw("extra")}>Draw structure line</button>
+          <details class="sub" id="addAreas" @toggle=${onSubToggle}><summary class="btn">${T("Areas")}</summary>
+            <button class="btn" id="addStr" @click=${() => h.addStructure()}>${T("Structure")}</button>
+            <button class="btn" id="addZone" @click=${() => h.addArea("zone")}>${T("Zone")}</button>
+            <button class="btn" id="addStairs" @click=${() => h.addStairs()}>${T("Stairs")}</button>
+            <button class="btn" id="drawRoom" @click=${() => h.startDraw("room")}>${T("Draw room")}</button>
+            <button class="btn" id="drawZone" @click=${() => h.startDraw("zone")}>${T("Draw zone")}</button>
+            <button class="btn" id="drawWater" @click=${() => h.startDraw("water")}>${T("Draw water")}</button>
+            <button class="btn" id="drawOutline" title="Replaces the outline of this floor" @click=${() => h.startDraw("outline")}>${T("Draw outline")}</button>
+            <button class="btn" id="drawExtra" @click=${() => h.startDraw("extra")}>${T("Draw structure line")}</button>
           </details>
-          <button class="btn" id="addDevBtn" @click=${() => h.openAddDev()}>Device…</button>
-          <button class="btn" id="addStreetLight" title="Ambient city/street light (sodium, LED, neon) that glows at night" @click=${() => { h.addStreetLight(); h.closeMenus(); }}>Street light</button>
-          ${sub("addFurn", "Furniture", furnitureMenu().map(([area, s]) => html`<div class="mh" role="presentation">${area}</div>${s.map((y) => html`<button class="btn" id=${`addFurn-${y}`} @click=${() => { h.addFurniture(y); h.closeMenus(); }}>${FURNITURE_LABELS[y]}</button>`)}`))}
-          ${sub("addUnlDev", "Unlinked device", unlinkedItems(h))}
+          <button class="btn" id="addDevBtn" @click=${() => h.openAddDev()}>${T("Device…")}</button>
+          <button class="btn" id="addStreetLight" title="Ambient city/street light (sodium, LED, neon) that glows at night" @click=${() => { h.addStreetLight(); h.closeMenus(); }}>${T("Street light")}</button>
+          ${sub("addFurn", T("Furniture"), furnitureMenu().map(([area, s]) => html`<div class="mh" role="presentation">${area}</div>${s.map((y) => html`<button class="btn" id=${`addFurn-${y}`} @click=${() => { h.addFurniture(y); h.closeMenus(); }}>${FURNITURE_LABELS[y]}</button>`)}`))}
+          ${sub("addUnlDev", T("Unlinked device"), unlinkedItems(h))}
         </div></details>
-        <details class="menu" id="mFloors" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">Floors</summary><div class="box">
-          <button class="btn" id="addFloor" title="Add a floor" @click=${() => h.startAddFloor()}>Add floor</button>
-          <button class="btn" id="addRoofFloor" title="Add a roof floor with overhang above the top floor" @click=${() => { h.addRoofFloor(); h.closeMenus(); }}>Add roof floor</button>
-          <button class="btn" id="alignFloor" ?disabled=${floorBelow(st.layout, st.floor) === null} title=${floorBelow(st.layout, st.floor) === null ? "This is the lowest floor: there is no floor below to align to" : "Lay this floor over the floor below"} @click=${() => h.openAlign("below")}>Align to floor below…</button>
-          <button class="btn" id="alignFloorAbove" ?disabled=${floorAbove(st.layout, st.floor) === null} title=${floorAbove(st.layout, st.floor) === null ? "This is the highest floor: there is no floor above to align to" : "Lay this floor under the floor above"} @click=${() => h.openAlign("above")}>Align to floor above…</button>
-          <button class="btn" id="mFloorUp" ?disabled=${floorKeys.indexOf(st.floor) >= floorKeys.length - 1} title="Higher floor: later in the chips" @click=${() => h.moveCurrentFloor(1)}>Move up</button>
-          <button class="btn" id="mFloorDown" ?disabled=${floorKeys.indexOf(st.floor) <= 0} title="Lower floor: earlier in the chips" @click=${() => h.moveCurrentFloor(-1)}>Move down</button>
-          <button class="btn danger" id="mFloorDel" ?disabled=${floorKeys.length < 2} title=${floorKeys.length < 2 ? "The last floor cannot be deleted" : "Delete this floor"} @click=${() => h.askDeleteFloor()}>Delete floor…</button>
+        <details class="menu" id="mFloors" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">${T("Floors")}</summary><div class="box">
+          <button class="btn" id="addFloor" title="Add a floor" @click=${() => h.startAddFloor()}>${T("Add floor")}</button>
+          <button class="btn" id="addRoofFloor" title="Add a roof floor with overhang above the top floor" @click=${() => { h.addRoofFloor(); h.closeMenus(); }}>${T("Add roof floor")}</button>
+          <button class="btn" id="alignFloor" ?disabled=${floorBelow(st.layout, st.floor) === null} title=${floorBelow(st.layout, st.floor) === null ? "This is the lowest floor: there is no floor below to align to" : "Lay this floor over the floor below"} @click=${() => h.openAlign("below")}>${T("Align to floor below…")}</button>
+          <button class="btn" id="alignFloorAbove" ?disabled=${floorAbove(st.layout, st.floor) === null} title=${floorAbove(st.layout, st.floor) === null ? "This is the highest floor: there is no floor above to align to" : "Lay this floor under the floor above"} @click=${() => h.openAlign("above")}>${T("Align to floor above…")}</button>
+          <button class="btn" id="mFloorUp" ?disabled=${floorKeys.indexOf(st.floor) >= floorKeys.length - 1} title="Higher floor: later in the chips" @click=${() => h.moveCurrentFloor(1)}>${T("Move up")}</button>
+          <button class="btn" id="mFloorDown" ?disabled=${floorKeys.indexOf(st.floor) <= 0} title="Lower floor: earlier in the chips" @click=${() => h.moveCurrentFloor(-1)}>${T("Move down")}</button>
+          <button class="btn danger" id="mFloorDel" ?disabled=${floorKeys.length < 2} title=${floorKeys.length < 2 ? "The last floor cannot be deleted" : "Delete this floor"} @click=${() => h.askDeleteFloor()}>${T("Delete floor…")}</button>
         </div></details>
-        <details class="menu" id="mOpt" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">View</summary><div class="box">
-          <div class="rotrow" id="snap" role="group" aria-label="Snap"><span>Snap</span>
-            ${GRID_VALUES.map((g) => html`<button class="chip keep" data-grid=${g} aria-pressed=${pressed(st.snapGrid === g)} @click=${() => { st.setGrid(g); h.requestUpdate(); }}>${g ? `${g} cm` : "None"}</button>`)}</div>
-          <button class="chip" id="mgrid" aria-pressed=${pressed(st.measure)} title="A faint 50 cm grid with metre markers, behind the plan" @click=${() => { st.setMeasure(!st.measure); h.requestUpdate(); }}>Measure grid</button>
-          <button class="chip" id="lens" aria-pressed=${pressed(st.showLen)} @click=${() => { st.showLen = !st.showLen; h.requestUpdate(); }}>Lengths</button>
-          <button class="chip" id="ruler" aria-pressed=${pressed(!!h.ruler)} title="Click two points to measure distance (shortcut: M)" @click=${() => h.toggleRuler()}>Ruler</button>
-          ${sub("labelsSub", "Labels", html`
-            <button class="chip" id="names" aria-pressed=${pressed(st.showNames)} title="Show every visible device's name on the plan" @click=${() => { st.showNames = !st.showNames; h.requestUpdate(); }}>Device names</button>
-            <button class="chip" id="labels" aria-pressed=${pressed(st.labels)} title="Show the names and values on the plan. Off leaves only the items and sensors." @click=${() => { st.setLabels(!st.labels); h.requestUpdate(); }}>Names and values</button>`)}
-          <button class="chip" id="ghostFloor" aria-pressed=${pressed(st.ghostFloor)} ?disabled=${floorBelow(st.layout, st.floor) === null} title=${floorBelow(st.layout, st.floor) === null ? "Floor below: this is the lowest floor, nothing is under it" : "Show the floor under this one as faint lines, at its place in the house"} @click=${() => { st.setGhostFloor(!st.ghostFloor); h.requestUpdate(); }}>Floor below</button>
-          <button class="chip" id="ghostFloorAbove" aria-pressed=${pressed(st.ghostFloorAbove)} ?disabled=${floorAbove(st.layout, st.floor) === null} title=${floorAbove(st.layout, st.floor) === null ? "Floor above: this is the highest floor, nothing is above it" : "Show the floor above this one as faint lines, at its place in the house"} @click=${() => { st.setGhostFloorAbove(!st.ghostFloorAbove); h.requestUpdate(); }}>Floor above</button>
-          <button class="chip" id="night" aria-pressed=${pressed(st.night)} title="Draw the plan as the card does after sunset. The editor has no live lights, so every room is dark." @click=${() => { st.setNight(!st.night); h.requestUpdate(); }}>Preview night</button>
-          <details class="sub" id="thSub" @toggle=${onSubToggle}><summary class="btn">Theme: ${THEME_LABELS[st.theme]}</summary>
+        <details class="menu" id="mOpt" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">${T("View")}</summary><div class="box">
+          <div class="rotrow" id="snap" role="group" aria-label=${T("Snap")}><span>${T("Snap")}</span>
+            ${GRID_VALUES.map((g) => html`<button class="chip keep" data-grid=${g} aria-pressed=${pressed(st.snapGrid === g)} @click=${() => { st.setGrid(g); h.requestUpdate(); }}>${g ? `${g} cm` : T("None")}</button>`)}</div>
+          <button class="chip" id="mgrid" aria-pressed=${pressed(st.measure)} title="A faint 50 cm grid with metre markers, behind the plan" @click=${() => { st.setMeasure(!st.measure); h.requestUpdate(); }}>${T("Measure grid")}</button>
+          <button class="chip" id="lens" aria-pressed=${pressed(st.showLen)} @click=${() => { st.showLen = !st.showLen; h.requestUpdate(); }}>${T("Lengths")}</button>
+          <button class="chip" id="ruler" aria-pressed=${pressed(!!h.ruler)} title="Click two points to measure distance (shortcut: M)" @click=${() => h.toggleRuler()}>${T("Ruler")}</button>
+          ${sub("labelsSub", T("Labels"), html`
+            <button class="chip" id="names" aria-pressed=${pressed(st.showNames)} title="Show every visible device's name on the plan" @click=${() => { st.showNames = !st.showNames; h.requestUpdate(); }}>${T("Device names")}</button>
+            <button class="chip" id="labels" aria-pressed=${pressed(st.labels)} title="Show the names and values on the plan. Off leaves only the items and sensors." @click=${() => { st.setLabels(!st.labels); h.requestUpdate(); }}>${T("Names and values")}</button>`)}
+          <button class="chip" id="ghostFloor" aria-pressed=${pressed(st.ghostFloor)} ?disabled=${floorBelow(st.layout, st.floor) === null} title=${floorBelow(st.layout, st.floor) === null ? "Floor below: this is the lowest floor, nothing is under it" : "Show the floor under this one as faint lines, at its place in the house"} @click=${() => { st.setGhostFloor(!st.ghostFloor); h.requestUpdate(); }}>${T("Floor below")}</button>
+          <button class="chip" id="ghostFloorAbove" aria-pressed=${pressed(st.ghostFloorAbove)} ?disabled=${floorAbove(st.layout, st.floor) === null} title=${floorAbove(st.layout, st.floor) === null ? "Floor above: this is the highest floor, nothing is above it" : "Show the floor above this one as faint lines, at its place in the house"} @click=${() => { st.setGhostFloorAbove(!st.ghostFloorAbove); h.requestUpdate(); }}>${T("Floor above")}</button>
+          <button class="chip" id="night" aria-pressed=${pressed(st.night)} title="Draw the plan as the card does after sunset. The editor has no live lights, so every room is dark." @click=${() => { st.setNight(!st.night); h.requestUpdate(); }}>${T("Preview night")}</button>
+          <details class="sub" id="thSub" @toggle=${onSubToggle}><summary class="btn">${T("Theme")}: ${THEME_LABELS[st.theme]}</summary>
             ${THEME_VALUES.map((t) => html`<button class="btn keep" data-th=${t} aria-pressed=${pressed(st.theme === t)} @click=${() => { st.setTheme(t); h.requestUpdate(); }}>${THEME_LABELS[t]}</button>`)}
           </details>
-          <details class="sub" id="detailSub" @toggle=${onSubToggle}><summary class="btn">Detail: ${DETAIL_LABELS[st.detail]}</summary>
+          <details class="sub" id="detailSub" @toggle=${onSubToggle}><summary class="btn">${T("Detail")}: ${DETAIL_LABELS[st.detail]}</summary>
             ${DETAIL_MODES.map((m) => html`<button class="btn keep" data-detail=${m} aria-pressed=${pressed(st.detail === m)} title=${m === "auto" ? "Follow the zoom: rooms far out, devices closer in" : m === "full" ? "Always draw everything (the default while editing)" : "Always draw only rooms and what needs attention"} @click=${() => { st.setDetail(m); h.requestUpdate(); }}>${DETAIL_LABELS[m]}</button>`)}
           </details>
-          <details class="sub" id="heatSub" @toggle=${onSubToggle}><summary class="btn">Heat map: ${HEAT_LABELS[st.heat]}</summary>
+          <details class="sub" id="heatSub" @toggle=${onSubToggle}><summary class="btn">${T("Heat map")}: ${HEAT_LABELS[st.heat]}</summary>
             ${STUDIO_HEAT_KINDS.map((k) => html`<button class="btn keep" data-heat=${k} aria-pressed=${pressed(st.heat === k)} title=${k === "off" ? "Rooms in their own colours" : `Colour each room by its ${k} reading, on the same scale every day`} @click=${() => { st.heat = k; h.requestUpdate(); }}>${HEAT_LABELS[k]}</button>`)}
           </details>
-          <details class="sub" id="camSub" @toggle=${onSubToggle}><summary class="btn">Camera thumbnail: ${st.cam.on ? "On" : "Off"}</summary>
-            ${[false, true].map((on) => html`<button class="btn keep" data-camon=${on ? "on" : "off"} aria-pressed=${pressed(st.cam.on === on)} title=${on ? "A small live picture beside each camera icon" : "No camera pictures"} @click=${() => { st.cam = { ...st.cam, on }; h.requestUpdate(); }}>${on ? "On" : "Off"}</button>`)}
+          <details class="sub" id="camSub" @toggle=${onSubToggle}><summary class="btn">${T("Camera thumbnail")}: ${st.cam.on ? T("On") : T("Off")}</summary>
+            ${[false, true].map((on) => html`<button class="btn keep" data-camon=${on ? "on" : "off"} aria-pressed=${pressed(st.cam.on === on)} title=${on ? "A small live picture beside each camera icon" : "No camera pictures"} @click=${() => { st.cam = { ...st.cam, on }; h.requestUpdate(); }}>${on ? T("On") : T("Off")}</button>`)}
             ${CAM_SIZES.map((size) => html`<button class="btn keep" data-camsize=${size} aria-pressed=${pressed(st.cam.size === size)} title="Picture size" @click=${() => { st.cam = { ...st.cam, size }; h.requestUpdate(); }}>Size: ${size}</button>`)}
             ${CAM_POS.map((pos) => html`<button class="btn keep" data-campos=${pos} aria-pressed=${pressed(st.cam.pos === pos)} title="Which side of the icon the picture sits" @click=${() => { st.cam = { ...st.cam, pos }; h.requestUpdate(); }}>Position: ${pos}</button>`)}
           </details>
+          <details class="sub" id="langSub" @toggle=${onSubToggle}><summary class="btn">${T("Language")}: ${langLabel}</summary>
+            ${STUDIO_LANGS.map(([code, name]) => html`<button class="btn keep" data-lang=${code} aria-pressed=${pressed(h.langPref === code)} @click=${() => h.setLangPref(code)}>${name}</button>`)}
+          </details>
           ${viewsSub(h)}
-          <button class="btn" id="recenter" @click=${() => { st.recenter(); h.requestUpdate(); }}>Re-center</button>
-          <button class="btn keyed" id="fit" title="Fit the whole floor in the window" @click=${() => { st.fit(); h.requestUpdate(); }}>Fit to window${kbd(MENU_KEYS.fit)}</button>
-          <button class="btn" id="view3dMenu" aria-pressed=${pressed(h.open3d)} title=${h.open3d ? "Switch to 2D plan" : "Switch to 3D view"} @click=${() => { h.toggle3d(); h.closeMenus(); }}>3D view</button>
-          <button class="btn" id="mini3dMenu" aria-pressed=${pressed(h.roofPreview)} title="Show resizable 3D preview in 2D mode" @click=${() => { h.toggleMini3d(); h.closeMenus(); }}>3D preview</button>
-          <button class="btn" id="fullscreenBtn" aria-pressed=${pressed(h.fullscreenOn)} title="Expand Studio to fullscreen (shortcut: F)" @click=${() => { h.toggleFullscreen(); h.closeMenus(); }}>Fullscreen</button>
-          <button class="btn" id="copyCardView" title="Copies center and zoom_level for a card pinned to what's on screen now" @click=${() => h.copyCardView()}>Copy card view</button>
+          <button class="btn" id="recenter" @click=${() => { st.recenter(); h.requestUpdate(); }}>${T("Re-center")}</button>
+          <button class="btn keyed" id="fit" title="Fit the whole floor in the window" @click=${() => { st.fit(); h.requestUpdate(); }}>${T("Fit to window")}${kbd(MENU_KEYS.fit)}</button>
+          <button class="btn" id="view3dMenu" aria-pressed=${pressed(h.open3d)} title=${h.open3d ? "Switch to 2D plan" : "Switch to 3D view"} @click=${() => { h.toggle3d(); h.closeMenus(); }}>${T("3D view")}</button>
+          <button class="btn" id="mini3dMenu" aria-pressed=${pressed(h.roofPreview)} title="Show resizable 3D preview in 2D mode" @click=${() => { h.toggleMini3d(); h.closeMenus(); }}>${T("3D preview")}</button>
+          <button class="btn" id="fullscreenBtn" aria-pressed=${pressed(h.fullscreenOn)} title="Expand Studio to fullscreen (shortcut: F)" @click=${() => { h.toggleFullscreen(); h.closeMenus(); }}>${T("Fullscreen")}</button>
+          <button class="btn" id="copyCardView" title="Copies center and zoom_level for a card pinned to what's on screen now" @click=${() => h.copyCardView()}>${T("Copy card view")}</button>
         </div></details>
-        <details class="menu" id="mEdit" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">Edit</summary><div class="box">
-          ${h.writer ? html`<button class="btn" id="mHA" ?disabled=${!h.haList?.length && !h.haListErr} aria-expanded=${pressed(!!h.haPos)} title=${h.haListErr || (h.haList?.length ? "What Floorplan Studio made in Home Assistant" : "Nothing Floorplan Studio made is labelled in Home Assistant yet")} @click=${() => h.toggleHa()}>Home Assistant</button>` : nothing}
-          ${ha ? html`<button class="btn" id="mHaSync" aria-expanded=${pressed(!!h.haSyncPos)} title="Check orphaned entities, room/device areas, and HA floors" @click=${() => h.toggleHaSync()}>Check HA sync…</button>` : nothing}
-          ${h.hassState ? html`<button class="btn" id="mAttention" aria-expanded=${pressed(!!h.attentionPos)} title="View Attention items and create notification automations" @click=${() => h.toggleAttention()}>Attention…</button>` : nothing}
-          ${ha ? html`<details class="sub" id="mGroup" @toggle=${onSubToggle}><summary class="btn">Group</summary>
-            <button class="btn" id="groupAll" aria-pressed=${pressed(!st.activeGroup)} @click=${() => { st.activeGroup = null; h.requestUpdate(); }}>All</button>
+        <details class="menu" id="mEdit" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">${T("Edit")}</summary><div class="box">
+          ${h.writer ? html`<button class="btn" id="mHA" ?disabled=${!h.haList?.length && !h.haListErr} aria-expanded=${pressed(!!h.haPos)} title=${h.haListErr || (h.haList?.length ? "What Floorplan Studio made in Home Assistant" : "Nothing Floorplan Studio made is labelled in Home Assistant yet")} @click=${() => h.toggleHa()}>${T("Home Assistant")}</button>` : nothing}
+          ${ha ? html`<button class="btn" id="mHaSync" aria-expanded=${pressed(!!h.haSyncPos)} title="Check orphaned entities, room/device areas, and HA floors" @click=${() => h.toggleHaSync()}>${T("Check HA sync…")}</button>` : nothing}
+          ${h.hassState ? html`<button class="btn" id="mAttention" aria-expanded=${pressed(!!h.attentionPos)} title="View Attention items and create notification automations" @click=${() => h.toggleAttention()}>${T("Attention…")}</button>` : nothing}
+          ${ha ? html`<details class="sub" id="mGroup" @toggle=${onSubToggle}><summary class="btn">${T("Group")}</summary>
+            <button class="btn" id="groupAll" aria-pressed=${pressed(!st.activeGroup)} @click=${() => { st.activeGroup = null; h.requestUpdate(); }}>${T("All")}</button>
             ${groups.length === 0 ? html`<span class="grp" id="groupNone">No Home Assistant group has a member on this floor</span>` : nothing}
             ${groups.map((g) => html`<button class="btn" data-group=${g.id} aria-pressed=${pressed(st.activeGroup === g.id)} @click=${() => { st.activeGroup = g.id; h.requestUpdate(); }}>${g.name}</button>`)}
             ${h.writer && activeGroup && groupKindOf(activeGroup) === "motion" ? html`<div class="sep"></div>
@@ -280,29 +287,29 @@ export function toolbarView(h: FloorplanStudioEditor, entries: SearchEntry[]) {
               <input id="motMinutes" type="number" min="1" step="1" .value=${live(st.motionMinutes)} @change=${(e: Event) => { st.motionMinutes = (e.target as HTMLInputElement).value; h.requestUpdate(); }}>
               <p><button class="btn" id="motGo" @click=${() => { const min = Number(st.motionMinutes); if (st.motionLightGroup && min > 0) void h.motionAutomation(activeGroup.id, st.motionLightGroup, min); }}>Create automation</button></p>` : nothing}
           </details>
-          <button class="btn" id="linkLights" title="Preview which switch each unbound light would be linked to, in the selection, the selected room or on this floor" @click=${() => h.openLink()}>Link lights to switches</button>` : nothing}
-          <div class="rotrow"><span id="rotv">Rotate the plan: ${st.layout.rotate ?? 0}°</span>
+          <button class="btn" id="linkLights" title="Preview which switch each unbound light would be linked to, in the selection, the selected room or on this floor" @click=${() => h.openLink()}>${T("Link lights to switches")}</button>` : nothing}
+          <div class="rotrow"><span id="rotv">${T("Rotate the plan")}: ${st.layout.rotate ?? 0}°</span>
             <button class="btn keep" id="rotl" aria-label="Rotate the plan 45 degrees left" @click=${() => h.rotatePlan(-45)}>&#8630; 45°</button>
             <button class="btn keep" id="rotr" aria-label="Rotate the plan 45 degrees right" @click=${() => h.rotatePlan(45)}>45° &#8631;</button></div>
-          <button class="btn" id="devcols" aria-expanded=${pressed(!!h.devColsPos)} @click=${() => h.toggleDevCols()}>Colours</button>
-          <button class="btn" id="traceBtn" aria-expanded=${pressed(h.traceOpen)} @click=${() => h.toggleTrace()}>Trace image…</button>
+          <button class="btn" id="devcols" aria-expanded=${pressed(!!h.devColsPos)} @click=${() => h.toggleDevCols()}>${T("Colours")}</button>
+          <button class="btn" id="traceBtn" aria-expanded=${pressed(h.traceOpen)} @click=${() => h.toggleTrace()}>${T("Trace image…")}</button>
           <div class="sep"></div>
-          <button class="btn" id="straighten90" title="Snap slightly skewed walls to exact 90° angles while keeping rooms stitched" @click=${() => h.straightenWalls(90)}>Straighten walls (90°)</button>
-          <button class="btn" id="straighten45" title="Snap slightly skewed walls to exact 45°/90° angles" @click=${() => h.straightenWalls(45)}>Straighten walls (45°)</button>
-          <button class="btn" id="simplifyWalls" title="Collapse multi-segment nearly-straight walls into single straight walls" @click=${() => h.simplifyWalls()}>Merge collinear walls</button>
+          <button class="btn" id="straighten90" title="Snap slightly skewed walls to exact 90° angles while keeping rooms stitched" @click=${() => h.straightenWalls(90)}>${T("Straighten walls (90°)")}</button>
+          <button class="btn" id="straighten45" title="Snap slightly skewed walls to exact 45°/90° angles" @click=${() => h.straightenWalls(45)}>${T("Straighten walls (45°)")}</button>
+          <button class="btn" id="simplifyWalls" title="Collapse multi-segment nearly-straight walls into single straight walls" @click=${() => h.simplifyWalls()}>${T("Merge collinear walls")}</button>
         </div></details>
-        <details class="menu" id="mFile" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">File</summary><div class="box">
-          <button class="btn" id="imp" @click=${() => h.renderRoot.querySelector<HTMLInputElement>("#file")?.click()}>Open…</button>
-          <button class="btn" id="impSvg" title="Import rooms and Home Assistant entity IDs from an ha-floorplan SVG" @click=${() => h.renderRoot.querySelector<HTMLInputElement>("#svgFile")?.click()}>Import SVG…</button>
-          <button class="btn" id="impAerial" title="Import a Google Maps satellite screenshot or drone roof photo to trace and align" @click=${() => { h.closeMenus(); void h.importAerialPhoto(); }}>Import aerial / drone photo…</button>
-          <button class="btn" id="exp" title="Download the current layout as JSON" @click=${() => h.exportJson()}>Export…</button>
-          <label class="grp"><input type="checkbox" id="expTrace" .checked=${live(h.exportTrace)} @change=${(e: Event) => { h.exportTrace = (e.target as HTMLInputElement).checked; }}> Include trace image</label>
-          <button class="btn" id="installcode" aria-expanded=${pressed(h.installCodeOpen)} @click=${() => h.toggleInstallCode()}>Install code…</button>
-          ${h.demo ? html`<button class="btn" id="loaddemo" ?disabled=${!isBlank(st.layout)} title=${isBlank(st.layout) ? "Load the demo home" : "Reset first: loading the demo would overwrite your plan."} @click=${() => h.loadDemo()}>Load demo</button>` : nothing}
-          <button class="btn danger" id="reset" title="Erase everything and start from a blank plan" @click=${() => h.reset()}>Reset</button>
-          <button class="btn primary keyed" id="save" @click=${() => h.save()}>Save${kbd(MENU_KEYS.save)}</button>
+        <details class="menu" id="mFile" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">${T("File")}</summary><div class="box">
+          <button class="btn" id="imp" @click=${() => h.renderRoot.querySelector<HTMLInputElement>("#file")?.click()}>${T("Open…")}</button>
+          <button class="btn" id="impSvg" title="Import rooms and Home Assistant entity IDs from an ha-floorplan SVG" @click=${() => h.renderRoot.querySelector<HTMLInputElement>("#svgFile")?.click()}>${T("Import SVG…")}</button>
+          <button class="btn" id="impAerial" title="Import a Google Maps satellite screenshot or drone roof photo to trace and align" @click=${() => { h.closeMenus(); void h.importAerialPhoto(); }}>${T("Import aerial / drone photo…")}</button>
+          <button class="btn" id="exp" title="Download the current layout as JSON" @click=${() => h.exportJson()}>${T("Export…")}</button>
+          <label class="grp"><input type="checkbox" id="expTrace" .checked=${live(h.exportTrace)} @change=${(e: Event) => { h.exportTrace = (e.target as HTMLInputElement).checked; }}> ${T("Include trace image")}</label>
+          <button class="btn" id="installcode" aria-expanded=${pressed(h.installCodeOpen)} @click=${() => h.toggleInstallCode()}>${T("Install code…")}</button>
+          ${h.demo ? html`<button class="btn" id="loaddemo" ?disabled=${!isBlank(st.layout)} title=${isBlank(st.layout) ? "Load the demo home" : "Reset first: loading the demo would overwrite your plan."} @click=${() => h.loadDemo()}>${T("Load demo")}</button>` : nothing}
+          <button class="btn danger" id="reset" title="Erase everything and start from a blank plan" @click=${() => h.reset()}>${T("Reset")}</button>
+          <button class="btn primary keyed" id="save" @click=${() => h.save()}>${T("Save")}${kbd(MENU_KEYS.save)}</button>
         </div></details>
-        ${h.customActions.length ? html`<details class="menu" id="mActions" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">Actions</summary><div class="box">
+        ${h.customActions.length ? html`<details class="menu" id="mActions" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">${T("Actions")}</summary><div class="box">
           ${h.customActions.map((a: CustomAction) => {
             const p = actionIconPath(a.icon);
             return html`<button class="btn" data-custom-action=${a.id} title=${a.title ?? a.label} @click=${() => h.runCustomAction(a.id)}>${p ? html`<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-2px;margin-right:5px;fill:currentColor"><path d=${p}/></svg>` : nothing}${a.label}</button>`;
@@ -310,14 +317,14 @@ export function toolbarView(h: FloorplanStudioEditor, entries: SearchEntry[]) {
         </div></details>` : nothing}
         <!-- S8.10 follow-up: Help, then Undo and Redo as the cluster's last items, so Redo's own right edge is
              the one the toolbar-alignment acceptance test pins. -->
-        ${st.detail !== DEFAULT_DETAIL ? html`<span class="grp" id="detailMode" title="Set in View, Detail">Detail: ${DETAIL_LABELS[st.detail]}</span>` : nothing}
-        <button class="btn btn-ico" id="help" aria-expanded=${pressed(st.helpOpen)} aria-label="Help" title="Controls and a step-by-step guide" @click=${() => h.toggleHelp()}><svg class="bico" viewBox="0 0 24 24" aria-hidden="true"><path d=${mdiHelpCircleOutline} fill="currentColor"/></svg></button>
+        ${st.detail !== DEFAULT_DETAIL ? html`<span class="grp" id="detailMode" title="Set in View, Detail">${T("Detail")}: ${DETAIL_LABELS[st.detail]}</span>` : nothing}
+        <button class="btn btn-ico" id="help" aria-expanded=${pressed(st.helpOpen)} aria-label=${T("Help")} title="Controls and a step-by-step guide" @click=${() => h.toggleHelp()}><svg class="bico" viewBox="0 0 24 24" aria-hidden="true"><path d=${mdiHelpCircleOutline} fill="currentColor"/></svg></button>
         <!-- S8.10 follow-up (Opus review): Undo and Redo as one flex item (nowrap inside), so wrapping ever moves
              the pair together onto the next row — two separate items let the row that fit Undo split Redo onto
              its own row alone. -->
         <div class="btnpair">
-        <button class="btn light btn-ico" id="undo" ?disabled=${!st.canUndo} aria-label="Undo" title=${`Undo (${chordLabel(MENU_KEYS.undo, mac)})`} @click=${() => h.undo(true)}><svg class="bico" viewBox="0 0 24 24" aria-hidden="true"><path d=${mdiUndo} fill="currentColor"/></svg></button>
-        <button class="btn light btn-ico" id="redo" ?disabled=${!st.canRedo} aria-label="Redo" title=${`Redo (${chordLabel(MENU_KEYS.redo, mac)})`} @click=${() => h.undo(false)}><svg class="bico" viewBox="0 0 24 24" aria-hidden="true"><path d=${mdiRedo} fill="currentColor"/></svg></button>
+        <button class="btn light btn-ico" id="undo" ?disabled=${!st.canUndo} aria-label=${T("Undo")} title=${`${T("Undo")} (${chordLabel(MENU_KEYS.undo, mac)})`} @click=${() => h.undo(true)}><svg class="bico" viewBox="0 0 24 24" aria-hidden="true"><path d=${mdiUndo} fill="currentColor"/></svg></button>
+        <button class="btn light btn-ico" id="redo" ?disabled=${!st.canRedo} aria-label=${T("Redo")} title=${`${T("Redo")} (${chordLabel(MENU_KEYS.redo, mac)})`} @click=${() => h.undo(false)}><svg class="bico" viewBox="0 0 24 24" aria-hidden="true"><path d=${mdiRedo} fill="currentColor"/></svg></button>
         </div>
         </div>
         <input type="file" id="file" accept=".json,application/json" hidden @change=${(e: Event) => h.openFile(e)}>
