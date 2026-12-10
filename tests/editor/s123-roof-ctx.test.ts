@@ -211,7 +211,10 @@ describe("S123: Studio contextmenu suppression, manual roof points, and underlyi
     ed.st.setLayout(structuredClone(L));
     expect(ed.st.f.roof).toBeUndefined();
     expect(ed.open3d).toBe(false);
+    expect(ed.showMini3d).toBe(false);
+    ed.toggleMini3d(true);
     expect(ed.showMini3d).toBe(true);
+    expect(localStorage.getItem("fp-mini3d-on-v1")).toBe("1");
     ed.toggleMini3d(false);
     expect(ed.showMini3d).toBe(false);
     expect(localStorage.getItem("fp-mini3d-on-v1")).toBe("0");

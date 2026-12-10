@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Floorplan Studio: your home as a live dashboard in Home Assistant</title>
+<meta name="description" content="Draw your home in 2D, 2.5D or 3D inside Home Assistant, attach your devices, and use it as a live dashboard. No external drawing tool, no YAML per element.">
+<meta property="og:title" content="Floorplan Studio for Home Assistant">
+<meta property="og:description" content="The floor plan with a real editor. 2D, 2.5D and 3D, live, installable through HACS.">
+<meta property="og:image" content="https://floorplan.nonmonkey.com/img/card-3d.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:dark;--bg:#14181d;--surface:#1b2128;--border:#2c353f;--text:#e8edf2;--muted:#9aa7b4;--accent:#6cc4a1;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:64px 24px 48px}
+.mark{display:flex;align-items:center;gap:12px;color:var(--accent);font:600 15px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.mark img{width:28px;height:28px}
+h1{font-size:clamp(32px,6vw,52px);line-height:1.08;letter-spacing:-.02em;margin:28px 0 16px}
+.lead{font-size:20px;color:var(--muted);max-width:660px;margin:0 0 28px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 40px}
+.btn{display:inline-block;padding:10px 18px;border-radius:6px;border:1px solid var(--accent);color:var(--accent);text-decoration:none;font-weight:600}
+.btn.primary{background:var(--accent);color:var(--bg)}
+h2{font:600 13px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:56px 0 16px}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border:1px solid var(--border);border-radius:8px}
+figcaption{color:var(--muted);font-size:14px;margin-top:8px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;align-items:start}
+.pair .phone{max-width:240px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;padding:0;margin:0;list-style:none}
+.grid li{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:16px}
+.grid b{display:block;margin-bottom:4px}
+.grid span{color:var(--muted);font-size:14px}
+ol{padding-left:20px}
+li{margin:6px 0}
+code{font-family:var(--mono);font-size:13px;color:var(--accent)}
+.note{color:var(--muted);font-size:14px}
+footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--border);color:var(--muted);font-size:14px}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+  <div class="mark"><img src="icon.svg" alt="" width="28" height="28">Floorplan Studio</div>
+  <h1>The floor plan with a real editor.</h1>
+  <p class="lead">Draw your home in 2D, 2.5D or 3D inside Home Assistant, attach your devices, and use it as a live dashboard. What is wrong comes first: an open window, an armed alarm. Then what is on.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=vespassassina&amp;repository=ha-floorplan-studio&amp;category=integration">Install with HACS</a>
+    <a class="btn" href="https://github.com/vespassassina/ha-floorplan-studio">GitHub</a>
+  </div>
+
+  <figure><img src="img/card-3d.png" alt="The demo home in 3D on an evening: cutaway walls, lit lamps, a carport over the charging car, a garden house and hedges." width="1100" height="700"><figcaption>The demo home in 3D, ground floor, evening.</figcaption></figure>
+
+  <h2>What it does</h2>
+  <ul class="grid">
+    <li><b>An editor in a panel</b><span>Floors, rooms, walls, doors, windows, stairs, furniture. Pick an area for a room and an entity for a device. No YAML per element.</span></li>
+    <li><b>2D, 2.5D and 3D</b><span>One plan, three views, live sun and shadows. Turn it, tilt it, replay the last 24 hours.</span></li>
+    <li><b>Live state</b><span>Lamps throw light, motion pings and fades, an open door turns red, a car shows its charge. Tap for more info.</span></li>
+    <li><b>Outdoors and roofs</b><span>Garden, hedges, fences, carport, awning, garden house, multi-wing roofs with solar and skylights.</span></li>
+    <li><b>Made for phones and wall tablets</b><span>A bottom sheet you drag, kiosk mode, idle dim and return.</span></li>
+    <li><b>Thirteen themes, nine languages</b><span>One key: <code>theme:</code>. No network at runtime, no cloud.</span></li>
+  </ul>
+
+  <h2>See it</h2>
+  <div class="pair">
+    <figure><img src="img/editor-overview.png" alt="The Studio editor with the demo home loaded." width="1280" height="800" loading="lazy"><figcaption>The Studio, with the demo home.</figcaption></figure>
+    <figure><img src="img/card-outdoor-2-5d.png" alt="The ground floor in 2.5D with carport, awning, garden house and hedges." width="876" height="628" loading="lazy"><figcaption>Ground floor in 2.5D.</figcaption></figure>
+    <figure><img src="img/card-roof-3d.png" alt="A multi-wing roof in 3D with solar panels, skylight and chimney." width="1100" height="700" loading="lazy"><figcaption>A multi-wing roof in 3D.</figcaption></figure>
+    <figure class="phone"><img src="img/card-phone.png" alt="The card on a phone with the Overview sheet half open." width="390" height="780" loading="lazy"><figcaption>On a phone.</figcaption></figure>
+  </div>
+  <figure style="margin-top:16px"><img src="img/themes.png" alt="The demo ground floor in each of the thirteen themes." width="1840" height="1436" loading="lazy"><figcaption>The same floor in thirteen themes.</figcaption></figure>
+
+  <h2>Install</h2>
+  <ol>
+    <li>Install <a href="https://hacs.xyz">HACS</a> in Home Assistant 2025.6 or later.</li>
+    <li>Press <b>Install with HACS</b> above, or add <code>https://github.com/vespassassina/ha-floorplan-studio</code> as a custom repository of type Integration.</li>
+    <li>Download it, restart Home Assistant, open Floorplan Studio in the sidebar, and choose File, Load demo.</li>
+  </ol>
+  <p class="note">Free and open source, MIT licence. Updates arrive through HACS.</p>
+
+  <footer>Floorplan Studio is made by <a href="https://nonmonkey.com">nonmonkey</a>. Contact: <a href="mailto:info@nonmonkey.com">info@nonmonkey.com</a></footer>
+</main>
+</body>
+</html>

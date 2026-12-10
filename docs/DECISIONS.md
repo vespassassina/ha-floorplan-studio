@@ -2,6 +2,11 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-10: Studio 2D `planRev` guard invalidation & smart mini 3D default (S147)
+
+1. Added `planRev` mutation counter in `src/editor/editor-app.ts` (incremented in `changed()`, `undo()`, live drags, and live texture/item sliders) and included it in `guard()` so in-place floor mutations re-render the 2D SVG immediately without losing S137 hover/pan memoization.
+2. Changed `showMini3d` default (`mini3dPref === null`) to auto-open on roof floors and stay off on regular 2D floors until toggled via **View > 3D preview** (persisted as `"1"`/`"0"` in `fp-mini3d-on-v1`), avoiding unnecessary WebGL contexts and bottom-right canvas overlap on regular 2D floors.
+
 ## 2026-12-10: Green CI (`web` + `python`) & GitHub Actions quota guards (S146)
 
 1. Omitted `layout_id` from `ws_subscribe` pushed events when the saved layout is `"default"` (`custom_components/floorplan_studio/websocket.py`), matching `ws_load`/`ws_save` backwards compatibility.
