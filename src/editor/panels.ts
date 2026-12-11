@@ -442,7 +442,6 @@ function roofFloorPanel(c: PanelCtx) {
         <div><label for="froofNewOh" title="Outward overhang past the top floor's outline, in cm">overhang (cm)</label><input id="froofNewOh" type="number" min="0" max="150" step="5" title="Outward overhang past the top floor's outline, in cm" .value=${String(newRoofOverhang)} @change=${(e: Event) => { newRoofOverhang = Math.max(0, Math.min(150, Math.round(Number(val(e)) || 0))); }}></div>
         <div style="display:flex;align-items:flex-end">${button("froofAddFloor", "Add Roof floor", () => c.addRoofWithOverhang!(newRoofOverhang), "", "Create a new Roof floor above the top floor using its outline plus this overhang")}</div>
       </div>
-      ${hint("Creates a new 'Roof' floor above the top floor with a selectable roof section.")}
     ` : nothing}
     <p>${button("froofOn", "Convert this floor to roof", () => c.commit((f) => { f.stairs = []; f.owk = f.outline.map(() => "none"); delete f.owc; f.roof = { shape: "hip", pitch: 30, ridge: 0, overhang: 40, wallHeight: 0, ridgeHeight: 180, color: "#5a5d64", ridgePts: [], ridgeEdges: [], hipPts: [] }; }), "", "Mark this existing floor as a roof floor without adding a new floor")}</p>`;
   const set = (patch: Partial<NonNullable<Floor["roof"]>>) => c.commit((f) => { if (f.roof) f.roof = { ...f.roof, ...patch }; });

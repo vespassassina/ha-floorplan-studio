@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.86.0 - 2026-12-11
+
+Tablet zoom-button clearance, clipped roof hint cleanup, and Studio E2E alignment (Sprint 155):
+
+- **Tablet coarse-pointer right-column clearance:** Raised default coarse-pointer `rightY` and `roomY` to `184px` in `src/card/overview/panel.ts` so right-column floating cards sit cleanly below the 3 stacked 44px zoom buttons (`+`, `-`, `Fit`) on tablets.
+- **Floor panel hint cleanup:** Removed the clipped inline `Creates a new 'Roof' floor...` text in `src/editor/panels.ts` (already carried by the `Add Roof floor` button tooltip).
+- **Studio E2E alignment:** Updated `tests/editor/editor.spec.ts` for the `hedge` wall kind (`Hedge (living)`), dynamic `Object.keys(DEVICE_COLOURS).length` (37 device types), off-light pill disc (`:not(.dev-light)`), and updated floor-panel help copy.
+
 ## 0.85.0 - 2026-12-11
 
 Coarse-pointer tablet card clearance and Studio rotated-plan E2E selector recovery (Sprint 154):

@@ -2,6 +2,11 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-11: Tablet zoom-button clearance, roof hint cleanup & Studio E2E alignment (S155)
+
+1. Raised coarse-pointer `rightY` and `roomY` to `184px` in `src/card/overview/panel.ts` so right-column floating cards never overlap the 3 stacked 44px zoom buttons (`+`, `-`, `Fit`) on tablets.
+2. Removed the clipped inline roof-floor hint in `src/editor/panels.ts` (the `Add Roof floor` button tooltip already carries the explanation) and updated `tests/editor/editor.spec.ts` for `hedge` wall kind, 37 device types, off-light pill disc, and floor-panel help text.
+
 ## 2026-12-11: Coarse-pointer card clearance & rotated-plan Studio E2E selectors (S154)
 
 1. Added `matchMedia("(pointer: coarse)")` vertical clearance in `defaultCardPos` (`src/card/overview/panel.ts`) so floating cards never overlap the 44px-target header bar or zoom controls on tablets on first render.

@@ -5438,3 +5438,10 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 
 - [x] **S154.1** Offset default floating card `y` positions on coarse-pointer viewports (`src/card/overview/panel.ts`) so cards clear `.fp-active-head` and top-right zoom controls on first render.
 - [x] **S154.2** Replaced `:scope > g.plan-turn` with `g.plan-turn` across 25 `tests/editor/*.spec.ts` files and aligned `tests/editor/editor.spec.ts` with `theme: home` and `demo/home.json`'s `roof` floor.
+
+---
+
+## Sprint 155 — Tablet Zoom-Button Clearance, Clipped Roof Hint & Studio E2E Alignment
+
+- [x] **S155.1** Raised coarse-pointer `rightY` and `roomY` to `184px` in `src/card/overview/panel.ts` so right-column floating cards clear the 3 stacked 44px zoom buttons on tablets.
+- [x] **S155.2** Removed the clipped inline roof-floor hint in `src/editor/panels.ts` (tooltip already covers it) and aligned `tests/editor/editor.spec.ts` with `hedge` wall kind, 37 device types, S139 off-light disc, and floor-panel help text.
