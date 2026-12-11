@@ -2,6 +2,11 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-11: Card i18n (`Resize`), `.fp-room-name` class & 3D sun E2E alignment (S152)
+
+1. Added `"Resize"` to all 9 card i18n catalogues (`src/card/i18n/*.ts`) and updated `tests/card/s115-ui.test.ts` to verify `fp-win-prefs-v1` visibility persistence.
+2. Restored `.fp-room-name` on the room summary card title (`src/card/overview/panel.ts`) and aligned `tests/card/card-3d-sun.spec.ts` with `DAY`/`NIGHT` light intensities in `src/card/three/view3d.ts`.
+
 ## 2026-12-10: Card floating window resize, hierarchical memory, snapping & push-below (S151)
 
 1. Added `src/card/window-prefs.ts` storing floating window `x`, `y`, `w`, `h`, `z`, and `hidden` in `fp-win-prefs-v1` along the hierarchy `house -> floor -> area -> room -> device`, merging per property so uncustomized rooms/areas/floors inherit from their parent (and "All floors" edits the house default). Legacy `fp-ov-pos-v1` / `fp-ov-hidden-v1` remain read fallbacks.

@@ -235,6 +235,7 @@ export function make(d: OverviewDeps) {
     extra?: unknown;
     cls?: string;
     hdCls?: string;
+    titleCls?: string;
     btnCls?: string;
     foldKey?: string;
     invertFold?: boolean;
@@ -463,7 +464,7 @@ export function make(d: OverviewDeps) {
           <span class="fp-ov-grip" aria-hidden="true">⋮⋮</span>
           <button type="button" class=${["fp-ov-card-toggle", k.btnCls ?? ""].filter(Boolean).join(" ")} aria-expanded=${folded ? "false" : "true"} @click=${onToggleFold}>
             <span class="fp-cat-chev" aria-hidden="true">${folded ? "▸" : "▾"}</span>
-            <span class="fp-cat-name">${k.title}</span>
+            <span class=${["fp-cat-name", k.titleCls ?? ""].filter(Boolean).join(" ")}>${k.title}</span>
             ${k.count !== undefined ? html`<span class="fp-active-count">${k.count}</span>` : nothing}
           </button>
           ${k.extra ?? nothing}
@@ -840,6 +841,7 @@ export function make(d: OverviewDeps) {
       id: "summary",
       title: s.name || scope.unnamed,
       hdCls: "fp-room-head",
+      titleCls: "fp-room-name",
       extra: c._frame === "side" ? nothing : html`<button type="button" class="fp-room-clear" aria-label=${scope.clear} @click=${() => pickRoom(c, null)}>×</button>`,
       body: () => html`
         <dl class="fp-room-facts">${facts.filter(([, v]) => v).map(([k, v]) => html`<div class=${v.length > 16 ? "fp-rf-wide" : ""}><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>

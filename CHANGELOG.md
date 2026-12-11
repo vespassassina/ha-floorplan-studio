@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.83.0 - 2026-12-11
+
+Card i18n completion (`Resize`), room-name header class recovery, and 3D sun E2E alignment (Sprint 152):
+
+- **Card i18n completeness:** Added `"Resize"` translations to all 9 card language catalogues (`de`, `es`, `fr`, `it`, `nl`, `pl`, `pt`, `pt-BR`, `zh-Hans`) and updated `tests/card/s115-ui.test.ts` to assert hierarchical `fp-win-prefs-v1` visibility persistence, turning the `web` CI job 100% green.
+- **Room summary header class & 3D sun E2E:** Restored `.fp-room-name` on the room summary card title in `src/card/overview/panel.ts` (fixing `card-floor-select`, `card-room-select`, and `card-temp-attention` E2E selectors) and aligned `tests/card/card-3d-sun.spec.ts` with the tuned `DAY`/`NIGHT` light intensities in `src/card/three/view3d.ts`.
+
 ## 0.82.0 - 2026-12-10
 
 Resizable card windows, hierarchical layout memory, border snapping, push-below, and WCAG icon contrast fix (Sprint 151):

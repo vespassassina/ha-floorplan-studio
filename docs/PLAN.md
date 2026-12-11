@@ -5416,3 +5416,10 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 - [x] **S151.1** Added hierarchical window preferences (`src/card/window-prefs.ts`) storing position (`x`, `y`), size (`w`, `h`), z-order, and visibility (`hidden`) per `house -> floor -> area -> room -> device` with per-property inheritance and legacy fallback.
 - [x] **S151.2** Made floating overlay cards (`overview/panel.ts`, `overview/css.ts`) and floating device popups (`card-popup.ts`, `popup-ui.ts`) resizable with a corner grip (double-click to reset size), unified default overlay card width to 320 px, added border snapping on drag/resize with visual snap feedback, and added cascading push-below when expanding or resizing a card taller over cards snapped underneath (`tests/card/s151-window-prefs.test.ts`).
 - [x] **S151.3** Fixed `pairs()` regex (`[a-z0-9_-]`) and `--fp-warn-ink` generation in `src/core/ink.ts` (plus default `--fp-warn-ink:#000` in `src/core/render.ts`) so `access_point` and `air_quality` active discs meet WCAG 4.5:1 contrast across all 15 themes.
+
+---
+
+## Sprint 152 — Web CI Green Recovery (`Resize` i18n) & Card E2E Fixes
+
+- [x] **S152.1** Added `"Resize"` to all 9 card language catalogues (`src/card/i18n/*.ts`) and updated `tests/card/s115-ui.test.ts` for `fp-win-prefs-v1` so the `web` CI suite passes 100%.
+- [x] **S152.2** Restored `.fp-room-name` on the room summary card title (`src/card/overview/panel.ts`) and aligned `tests/card/card-3d-sun.spec.ts` with `DAY`/`NIGHT` light constants in `src/card/three/view3d.ts`.
