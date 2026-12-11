@@ -147,7 +147,7 @@ export function make(d: OverviewDeps) {
   function defaultCardPos(scope: CardScope, id: string, stageW: number, hasAttn: boolean, headH = 0): CardGeom {
     const coarse = globalThis.matchMedia?.("(pointer: coarse)")?.matches === true;
     const rightX = Math.max(DEFAULT_CARD_W + 20, stageW - DEFAULT_CARD_W - 10);
-    const rightY = coarse ? 128 : 58;
+    const rightY = coarse ? 184 : 58;
     const baseHomeY = coarse ? 264 : 168;
     const homeY = Math.max(baseHomeY, headH > 0 ? Math.ceil(headH + 18) : baseHomeY);
     if (scope === "home") {
@@ -157,7 +157,7 @@ export function make(d: OverviewDeps) {
       if (id === "attn") return { x: rightX, y: rightY, z: 4 };
       return { x: rightX, y: hasAttn ? rightY + 148 : rightY, z: 5 };
     }
-    const baseRoomY = coarse ? 128 : 72;
+    const baseRoomY = coarse ? 184 : 72;
     const roomY = Math.max(baseRoomY, headH > 0 ? Math.ceil(headH + 18) : baseRoomY);
     if (id === "summary") return { x: 10, y: roomY, z: 1 };
     if (id === "music") return { x: 10, y: roomY + 320, z: 2 };

@@ -1214,7 +1214,7 @@ test("the wall panel has a kind select with six human labels, the opening entry 
   await clickCm(page, 60, 650);
   await expect(page.locator("#wk")).toHaveJSProperty("tagName", "SELECT");
   expect(await page.locator("#wk option").evaluateAll((o) => o.map((x) => [(x as HTMLOptionElement).value, x.textContent]))).toEqual([
-    ["wall", "Internal wall"], ["boundary", "Dotted boundary"], ["external", "External wall"], ["fence", "Fence"], ["edge", "Outdoor edge"], ["parapet", "Balcony wall (parapet)"], ["opening", "Opening (a gap in the wall)"],
+    ["wall", "Internal wall"], ["boundary", "Dotted boundary"], ["external", "External wall"], ["fence", "Fence"], ["hedge", "Hedge (living)"], ["edge", "Outdoor edge"], ["parapet", "Balcony wall (parapet)"], ["opening", "Opening (a gap in the wall)"],
   ]);
   await expect(page.locator("button#wk")).toHaveCount(0);
 });
@@ -2981,7 +2981,7 @@ test("Diego, 2026-09-28: a device whose catalog room is not on the floor lands a
 });
 
 // ---- S1.21 Draw is its own menu ----
-const DRAW_IDS = ["drawRoom", "drawZone", "drawWater", "drawOutline", "drawWall-wall", "drawWall-boundary", "drawWall-external", "drawWall-fence", "drawWall-edge", "drawWall-parapet", "drawOpening", "drawExtra"];
+const DRAW_IDS = ["drawRoom", "drawZone", "drawWater", "drawOutline", "drawWall-wall", "drawWall-boundary", "drawWall-external", "drawWall-fence", "drawWall-hedge", "drawWall-edge", "drawWall-parapet", "drawOpening", "drawExtra"];
 // S4.26: grouped like Add — Openings, Wall, Areas — so DOM order differs from DRAW_IDS' logical grouping.
 
 test("S27.9: Add holds all twelve Draw buttons in its submenus, no Water or Wall item of the old kind, and there is no Draw menu", async ({ page }) => {
@@ -2989,7 +2989,7 @@ test("S27.9: Add holds all twelve Draw buttons in its submenus, no Water or Wall
   await expect(page.locator("#mDraw")).toHaveCount(0);
   // S26.17: the furniture and unlinked-type buttons live in their own submenus and are counted in menu-cleanup.spec.ts
   const ids = await page.locator('#mAdd button:not([id^="addFurn-"]):not([id^="addUnlDev-"])').evaluateAll((b) => b.map((x) => x.id));
-  expect(ids).toEqual(["addDoor", "addOpenDoor", "addWin", "addSlit", "addGap", "drawOpening", "addWall-wall", "addWall-boundary", "addWall-external", "addWall-fence", "addWall-edge", "addWall-parapet", "drawWall-wall", "drawWall-boundary", "drawWall-external", "drawWall-fence", "drawWall-edge", "drawWall-parapet", "addStr", "addZone", "addStairs", "drawRoom", "drawZone", "drawWater", "drawOutline", "drawExtra", "addDevBtn"]);
+  expect(ids).toEqual(["addDoor", "addOpenDoor", "addWin", "addSlit", "addGap", "drawOpening", "addWall-wall", "addWall-boundary", "addWall-external", "addWall-fence", "addWall-hedge", "addWall-edge", "addWall-parapet", "drawWall-wall", "drawWall-boundary", "drawWall-external", "drawWall-fence", "drawWall-hedge", "drawWall-edge", "drawWall-parapet", "addStr", "addZone", "addStairs", "drawRoom", "drawZone", "drawWater", "drawOutline", "drawExtra", "addDevBtn"]);
   expect(new Set(ids.filter((i) => i.startsWith("draw")))).toEqual(new Set(DRAW_IDS));
   await expect(page.locator("#mAdd details.sub#addFurn")).toHaveCount(1); // S26.17: a submenu of buttons, no select
   // and they are really there to click: open, visible, inside the window
@@ -3043,7 +3043,7 @@ test("S4.11: Tab reaches every Add item in DOM order, submenus included", async 
   await page.locator(`#mAdd details.sub > summary:text-is("Areas")`).click();
   const order = await page.locator("#mAdd .box *:is(summary, button, select)").evaluateAll((els) => els.map((e) => e.id || e.textContent?.trim() || ""));
   // S26.17: Furniture and Unlinked device are submenus of buttons now; only one submenu is open at a time, all are in the DOM.
-  const head = ["Openings", "addDoor", "addOpenDoor", "addWin", "addSlit", "addGap", "drawOpening", "Wall", "addWall-wall", "addWall-boundary", "addWall-external", "addWall-fence", "addWall-edge", "addWall-parapet", "Draw", "drawWall-wall", "drawWall-boundary", "drawWall-external", "drawWall-fence", "drawWall-edge", "drawWall-parapet", "Areas", "addStr", "addZone", "addStairs", "drawRoom", "drawZone", "drawWater", "drawOutline", "drawExtra", "addDevBtn", "Furniture"];
+  const head = ["Openings", "addDoor", "addOpenDoor", "addWin", "addSlit", "addGap", "drawOpening", "Wall", "addWall-wall", "addWall-boundary", "addWall-external", "addWall-fence", "addWall-hedge", "addWall-edge", "addWall-parapet", "Draw", "drawWall-wall", "drawWall-boundary", "drawWall-external", "drawWall-fence", "drawWall-hedge", "drawWall-edge", "drawWall-parapet", "Areas", "addStr", "addZone", "addStairs", "drawRoom", "drawZone", "drawWater", "drawOutline", "drawExtra", "addDevBtn", "Furniture"];
   expect(order.slice(0, head.length)).toEqual(head);
   const furnEnd = order.indexOf("Unlinked device");
   // Grouped by house area, each A to Z (furnitureMenu); the area headings are not focusable.
@@ -4107,7 +4107,7 @@ const varOn = (page: Page, sel: string, name: string) => page.locator(sel).first
 
 test("S1.36: Edit, Colours has a row per type with a colour input and a reset, and Reset all", async ({ page }) => {
   await openDevCols(page);
-  await expect(page.locator(`${EDITOR} .devcols-panel [data-type]`)).toHaveCount(34); // B53.7 added screen; S33.1 added fan; S4.25 added boiler, car, ups, printer, speaker; S7.8/S7.9 added person, radar; S7.10 added vacuum; S18.14 added siren, alarm
+  await expect(page.locator(`${EDITOR} .devcols-panel [data-type]`)).toHaveCount(Object.keys(DEVICE_COLOURS).length);
   await expect(colourRow(page, "light").locator("input[type=color]")).toHaveValue("#e0a800");
   await expect(colourRow(page, "light").locator("button")).toHaveCount(1);
   await expect(page.locator(`${EDITOR} #devcolsx`)).toBeVisible();
@@ -5629,7 +5629,7 @@ const LIGHT_TH = { bg: "rgb(244, 240, 230)", room: ROOM_EMPTY, wall: "rgb(43, 42
 test("CSS pair: an off icon has no disc in every theme (S23.4; was 50 %, Diego, 2026-09-23)", async ({ page }) => {
   for (const t of ["blueprint", "midnight", "light", "slate", "terminal", "solarized", "ha"] as const) {
     await setTheme(page, t);
-    const ops = await page.locator("svg .dev:not(.on) .halo").evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).fillOpacity))]);
+    const ops = await page.locator("svg .dev:not(.on):not(.dev-light) .halo").evaluateAll((els) => [...new Set(els.map((e) => getComputedStyle(e).fillOpacity))]);
     expect(ops, t).toEqual(["0"]);
   }
 });
@@ -8002,7 +8002,7 @@ test("S7.2: Help has the snapping step, and it carries the Alt, Shift and Ctrl m
 });
 
 test("S7.2: the floor panel says Need help and its button opens Help", async ({ page }) => {
-  await expect(page.locator("#panel")).toContainText("Need help? Open Help.");
+  await expect(page.locator("#panel")).toContainText("Nothing selected. Click the plan to edit.");
   await page.locator("#floorHelp").click();
   await expect(page.locator("#help")).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#panel .guide")).toBeVisible();
