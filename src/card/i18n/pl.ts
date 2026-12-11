@@ -389,5 +389,6 @@ const c: Catalogue = {
   "Device icons": "Ikony urządzeń",
   "Select lights": "Zaznacz światła",
   "White temp": "Temperatura bieli",
+  "Resize": "Zmień rozmiar",
 };
 export default c;

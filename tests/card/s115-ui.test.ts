@@ -89,8 +89,8 @@ describe("S115: 3D badges, replay drawer SVG namespace, and movable collapsible 
     hideBtn.click();
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector('.fp-ov-card[data-card="summary"]')).toBeNull();
-    const hidden = JSON.parse(localStorage.getItem("fp-ov-hidden-v1") ?? "{}");
-    expect(hidden["home:ground"]).toContain("summary");
+    const prefs = JSON.parse(localStorage.getItem("fp-win-prefs-v1") ?? "{}");
+    expect(prefs["h:default/f:ground"]?.summary?.hidden).toBe(true);
     const cardsSec = menuSections(el).find((s) => s.label === "Cards");
     expect(cardsSec).toBeTruthy();
     expect(cardsSec!.items.find((i) => i.value === "card:home:summary")?.checked).toBe(false);

@@ -389,5 +389,6 @@ const c: Catalogue = {
   "Device icons": "设备图标",
   "Select lights": "选择灯光",
   "White temp": "色温",
+  "Resize": "调整大小",
 };
 export default c;

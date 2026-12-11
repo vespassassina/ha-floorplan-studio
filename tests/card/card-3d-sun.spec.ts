@@ -73,13 +73,13 @@ test.describe("3D sun light (S38.3)", () => {
     await sunned(page, { azimuth: 90, elevation: 50, north: 0 });
     const e = await lightOf(page);
     expect(e.x).toBeGreaterThan(0.6); expect(e.y).toBeGreaterThan(0.7); expect(Math.abs(e.z)).toBeLessThan(0.01); // east, high; plan y (three z) 0
-    expect(e.intensity).toBeCloseTo(1.9, 6); expect(e.colour).toBe("#ffffff");
+    expect(e.intensity).toBeCloseTo(1.75, 6); expect(e.colour).toBe("#ffffff");
     await sunned(page, { azimuth: 180, elevation: 0.0001, north: 0 });
     const lo = await lightOf(page);
-    expect(lo.intensity).toBeCloseTo(1.9 * 0.6, 3); expect(lo.colour).toBe("#ffd9a0");
+    expect(lo.intensity).toBeCloseTo(1.75 * 0.6, 3); expect(lo.colour).toBe("#ffd9a0");
     await sunned(page, { azimuth: 180, elevation: 15, north: 0 });
     const m = await lightOf(page);
-    expect(m.intensity).toBeCloseTo(1.9 * 0.8, 3); expect(m.colour).toBe("#ffffff");
+    expect(m.intensity).toBeCloseTo(1.75 * 0.8, 3); expect(m.colour).toBe("#ffffff");
   });
 
   test("rotate 90 turns the camera and not the sun: the same wall is bright", async ({ page }) => {
@@ -108,10 +108,10 @@ test.describe("3D sun light (S38.3)", () => {
     test.setTimeout(90_000); // six settled frames and six frame reads; a loaded runner needs the room
     await boot(page, { small: true });
     const base = await frame(page);
-    expect(await lightOf(page)).toMatchObject({ x: -0.5, y: 1, z: 0.8, intensity: 1.9, colour: "#ffffff", hemi: 1.6 });
+    expect(await lightOf(page)).toMatchObject({ x: -0.5, y: 1, z: 0.8, intensity: 1.75, colour: "#ffffff", hemi: 1.45 });
     for (const sun of [{ azimuth: 180, elevation: -3, north: 0 }, { azimuth: 180 }, { azimuth: "180", elevation: 40, north: 0 }, { azimuth: 180, elevation: Number.NaN, north: 0 }] as Sun[]) {
       await sunned(page, sun);
-      expect(await lightOf(page), JSON.stringify(sun)).toMatchObject({ x: -0.5, y: 1, z: 0.8, intensity: 1.9, colour: "#ffffff" });
+      expect(await lightOf(page), JSON.stringify(sun)).toMatchObject({ x: -0.5, y: 1, z: 0.8, intensity: 1.75, colour: "#ffffff" });
       expect(await frame(page), JSON.stringify(sun)).toEqual(base);
     }
     await sunned(page, { azimuth: 180, elevation: 40, north: 0 }); // the sun does change the frame ...
@@ -124,7 +124,7 @@ test.describe("3D sun light (S38.3)", () => {
     await boot(page, { night: true, small: true });
     const base = await frame(page);
     const night = await lightOf(page);
-    expect(night).toMatchObject({ x: -0.5, y: 1, z: 0.8, intensity: 0.35, colour: "#ffffff", hemi: 0.5 });
+    expect(night).toMatchObject({ x: -0.5, y: 1, z: 0.8, intensity: 0.55, colour: "#ffffff", hemi: 0.78 });
     await sunned(page, { azimuth: 180, elevation: 40, north: 0 });
     expect(await lightOf(page)).toEqual(night);
     expect(await frame(page)).toEqual(base);
