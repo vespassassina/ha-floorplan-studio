@@ -5445,3 +5445,10 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 
 - [x] **S155.1** Raised coarse-pointer `rightY` and `roomY` to `184px` in `src/card/overview/panel.ts` so right-column floating cards clear the 3 stacked 44px zoom buttons on tablets.
 - [x] **S155.2** Removed the clipped inline roof-floor hint in `src/editor/panels.ts` (tooltip already covers it) and aligned `tests/editor/editor.spec.ts` with `hedge` wall kind, 37 device types, S139 off-light disc, and floor-panel help text.
+
+---
+
+## Sprint 156 — Docked Card Border-Following (Expand, Collapse & Resize)
+
+- [x] **S156.1** Added transitive border-attachment helpers (`findAttachedBelow`, `findAttachedRight`, `followAttachedBorders`) in `src/card/window-prefs.ts` so docked cards follow the border they are attached to in both directions (down on expand/grow, up on collapse/shrink, right/left on width resize).
+- [x] **S156.2** Wired bidirectional border-following into `onToggleFold` and `onResizeDown` in `src/card/overview/panel.ts` with `.fp-card-following` live tracking and smooth `left`/`top` transitions in `src/card/overview/css.ts`, covered by `tests/card/s151-window-prefs.test.ts`.

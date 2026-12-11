@@ -13,7 +13,7 @@ import { callService, closePopup, deviceSubject, openPopup, openSubject, popupMa
 import { back, popupInSheet, sheetTo, toggleActiveCollapsed } from "./card-sheet";
 import { scheduleSave } from "./card-view-state";
 import { lazy } from "./lazy";
-import { DEFAULT_CARD_W, MIN_CARD_H, MIN_CARD_W, SNAP_GAP, type WindowCtx, maxWindowZ, patchWindowPref, pushSnappedBelow, resetWindowPrefs, resetWindowSize, resolveWindowPref, snapMove, snapResize } from "./window-prefs";
+import { DEFAULT_CARD_W, MIN_CARD_H, MIN_CARD_W, SNAP_GAP, type WindowCtx, findAttachedBelow, findAttachedRight, followAttachedBorders, maxWindowZ, patchWindowPref, pushSnappedBelow, resetWindowPrefs, resetWindowSize, resolveWindowPref, snapMove, snapResize } from "./window-prefs";
 import type { FloorplanStudioCard, PickMemo } from "./floorplan-studio-card";
 
 // B52.2: the Overview's rows, sheets, scenes, favourites and search are a chunk of their own (overview/panel.ts), with their stylesheet. The picks,
@@ -109,7 +109,7 @@ export function activePanel(c: FloorplanStudioCard) {
     return html`<p class="fp-3d-note" role="status">${t(UNAVAILABLE)}</p>${pop}`;
   }
   if (c.shadowRoot) adoptSheet(c.shadowRoot, p.OVERVIEW_CSS);
-  made ??= p.make({ ALL_OFF_TITLE, DEFAULT_CARD_W, DEVICE_ICONS, MIN_CARD_H, MIN_CARD_W, SNAP_GAP, TOGGLE_AT_ONCE, activeDevices, allOffTitle, attentionOf, back, callService, colorVarFor, customCalls, customScene, deviceSubject, favouriteRefs, filterToRoom, fireEvent, floorOffButton, floorSummary, floorTitle, formatAge, formatChanged, groupByCategory, html, isCardHidden, keptHere, layerWord, layoutEntries, locate, maxWindowZ, nothing, openHistory, openLegend, openPopup, openSceneEditor, openVacuumDialog, openView, overviewStates, patchWindowPref, pickRoom, picked, pickedFloorKey, pieceDevice, plugThreshold, popupInSheet, popupMarkup, presetCalls, pushSnappedBelow, resetWindowPrefs, resetWindowSize, resolveWindowPref, roomHeat, roomScenes, roomSummary, runOp, sceneNeedsConfirm, scenesTemplate, snapMove, snapResize, stateText, subjectOp, subjectText, t, tn, toggleActiveCollapsed, toggleCardVisible, windowCtxOf });
+  made ??= p.make({ ALL_OFF_TITLE, DEFAULT_CARD_W, DEVICE_ICONS, MIN_CARD_H, MIN_CARD_W, SNAP_GAP, TOGGLE_AT_ONCE, activeDevices, allOffTitle, attentionOf, back, callService, colorVarFor, customCalls, customScene, deviceSubject, favouriteRefs, filterToRoom, findAttachedBelow, findAttachedRight, fireEvent, floorOffButton, floorSummary, floorTitle, followAttachedBorders, formatAge, formatChanged, groupByCategory, html, isCardHidden, keptHere, layerWord, layoutEntries, locate, maxWindowZ, nothing, openHistory, openLegend, openPopup, openSceneEditor, openVacuumDialog, openView, overviewStates, patchWindowPref, pickRoom, picked, pickedFloorKey, pieceDevice, plugThreshold, popupInSheet, popupMarkup, presetCalls, pushSnappedBelow, resetWindowPrefs, resetWindowSize, resolveWindowPref, roomHeat, roomScenes, roomSummary, runOp, sceneNeedsConfirm, scenesTemplate, snapMove, snapResize, stateText, subjectOp, subjectText, t, tn, toggleActiveCollapsed, toggleCardVisible, windowCtxOf });
   return made.activePanel(c);
 }
 

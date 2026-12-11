@@ -12,7 +12,7 @@ import type { favouriteRefs } from "../favourites";
 import type { scenesTemplate } from "../room-scenes-ui";
 import type { html, nothing } from "lit";
 import type { TOGGLE_AT_ONCE, attentionOf, floorTitle, isCardHidden, keptHere, locate, pickRoom, picked, pickedFloorKey, toggleCardVisible, windowCtxOf } from "../card-overview";
-import type { DEFAULT_CARD_W, MIN_CARD_H, MIN_CARD_W, Rect, SNAP_GAP, maxWindowZ, patchWindowPref, pushSnappedBelow, resetWindowPrefs, resetWindowSize, resolveWindowPref, snapMove, snapResize } from "../window-prefs";
+import type { DEFAULT_CARD_W, MIN_CARD_H, MIN_CARD_W, Rect, SNAP_GAP, findAttachedBelow, findAttachedRight, followAttachedBorders, maxWindowZ, patchWindowPref, pushSnappedBelow, resetWindowPrefs, resetWindowSize, resolveWindowPref, snapMove, snapResize } from "../window-prefs";
 import type { floorOffButton, openVacuumDialog } from "../card-dialogs";
 import type { openHistory, openLegend, openSceneEditor } from "../card-extras";
 import type { overviewStates } from "../card-replay";
@@ -45,10 +45,13 @@ export interface OverviewDeps {
   deviceSubject: typeof deviceSubject;
   favouriteRefs: typeof favouriteRefs;
   filterToRoom: typeof filterToRoom;
+  findAttachedBelow: typeof findAttachedBelow;
+  findAttachedRight: typeof findAttachedRight;
   fireEvent: typeof fireEvent;
   floorOffButton: typeof floorOffButton;
   floorSummary: typeof floorSummary;
   floorTitle: typeof floorTitle;
+  followAttachedBorders: typeof followAttachedBorders;
   formatAge: typeof formatAge;
   formatChanged: typeof formatChanged;
   groupByCategory: typeof groupByCategory;
@@ -105,7 +108,7 @@ interface Scope { unnamed: string; clear: string; noDevices: string; nothingOn: 
 interface OverviewRow { entity: string; name: string; floor: string; at: ThingRef | { what: "room"; index: number }; room?: string; state: string; age?: string; type?: DeviceType; colorVar: string; attn: boolean }
 
 export function make(d: OverviewDeps) {
-  const { ALL_OFF_TITLE, DEFAULT_CARD_W, DEVICE_ICONS, MIN_CARD_H, MIN_CARD_W, TOGGLE_AT_ONCE, activeDevices, allOffTitle, attentionOf, back, callService, colorVarFor, customCalls, customScene, deviceSubject, favouriteRefs, filterToRoom, fireEvent, floorOffButton, floorSummary, floorTitle, formatAge, formatChanged, groupByCategory, html, isCardHidden, keptHere, layerWord, layoutEntries, locate, maxWindowZ, nothing, openHistory, openLegend, openPopup, openSceneEditor, openVacuumDialog, openView, overviewStates, patchWindowPref, pickRoom, picked, pickedFloorKey, pieceDevice, plugThreshold, popupInSheet, popupMarkup, presetCalls, pushSnappedBelow, resetWindowPrefs, resetWindowSize, resolveWindowPref, roomHeat, roomScenes, roomSummary, runOp, sceneNeedsConfirm, scenesTemplate, snapMove, snapResize, stateText, subjectOp, subjectText, t, tn, toggleActiveCollapsed, toggleCardVisible, windowCtxOf } = d;
+  const { ALL_OFF_TITLE, DEFAULT_CARD_W, DEVICE_ICONS, MIN_CARD_H, MIN_CARD_W, TOGGLE_AT_ONCE, activeDevices, allOffTitle, attentionOf, back, callService, colorVarFor, customCalls, customScene, deviceSubject, favouriteRefs, filterToRoom, findAttachedBelow, findAttachedRight, fireEvent, floorOffButton, floorSummary, floorTitle, followAttachedBorders, formatAge, formatChanged, groupByCategory, html, isCardHidden, keptHere, layerWord, layoutEntries, locate, maxWindowZ, nothing, openHistory, openLegend, openPopup, openSceneEditor, openVacuumDialog, openView, overviewStates, patchWindowPref, pickRoom, picked, pickedFloorKey, pieceDevice, plugThreshold, popupInSheet, popupMarkup, presetCalls, resetWindowPrefs, resetWindowSize, resolveWindowPref, roomHeat, roomScenes, roomSummary, runOp, sceneNeedsConfirm, scenesTemplate, snapMove, snapResize, stateText, subjectOp, subjectText, t, tn, toggleActiveCollapsed, toggleCardVisible, windowCtxOf } = d;
 
 
   const ROOM_SCOPE: Scope = {
@@ -337,14 +340,18 @@ export function make(d: OverviewDeps) {
         if (!sec || !stage) return;
         const sRect = stage.getBoundingClientRect();
         const cRect = sec.getBoundingClientRect();
-        const origX = cRect.left - sRect.left, origY = cRect.top - sRect.top;
-        const origW = cRect.width, origH = cRect.height;
+        const origRect: Rect = { x: cRect.left - sRect.left, y: cRect.top - sRect.top, w: cRect.width, h: cRect.height };
         const startX = e.clientX, startY = e.clientY;
         const sibs = siblingRects(stage, k.id);
-        const others = sibs.map((s) => s.rect);
-        const origSibY = new Map(sibs.map((s) => [s.id, s.rect.y]));
-        const pushed = new Map<string, number>();
-        let curW = origW, curH = origH, prevBottom = origY + origH;
+        const origSibs = sibs.map((s) => ({ id: s.id, rect: { ...s.rect } }));
+        const belowLinks = findAttachedBelow(k.id, origRect, origSibs);
+        const rightLinks = findAttachedRight(k.id, origRect, origSibs);
+        const followerIds = new Set([...belowLinks.map((l) => l.id), ...rightLinks.map((l) => l.id)]);
+        // Exclude attached followers from snap targets so resizing moves them smoothly without snagging.
+        const snapOthers = origSibs.filter((s) => !followerIds.has(s.id)).map((s) => s.rect);
+        for (const s of sibs) if (followerIds.has(s.id)) s.el.classList.add("fp-card-following");
+        let movedSibs: { id: string; x?: number; y?: number }[] = [];
+        let curW = origRect.w, curH = origRect.h;
         const z = ++topZ;
         sec.style.zIndex = String(z);
         sec.classList.add("fp-card-resizing");
@@ -352,8 +359,8 @@ export function make(d: OverviewDeps) {
 
         const onMove = (ev: PointerEvent) => {
           const snapped = snapResize(
-            { x: origX, y: origY, w: origW + (ev.clientX - startX), h: origH + (ev.clientY - startY) },
-            others,
+            { x: origRect.x, y: origRect.y, w: origRect.w + (ev.clientX - startX), h: origRect.h + (ev.clientY - startY) },
+            snapOthers,
             { w: sRect.width, h: sRect.height },
             MIN_CARD_W,
             MIN_CARD_H,
@@ -366,17 +373,23 @@ export function make(d: OverviewDeps) {
           sec.style.height = `${curH}px`;
           sec.style.maxHeight = "none";
 
-          // Push any card(s) snapped below this card as it grows taller.
-          const curSibs = sibs.map((s) => ({
-            id: s.id,
-            rect: { ...s.rect, y: pushed.get(s.id) ?? origSibY.get(s.id) ?? s.rect.y },
-          }));
-          const updates = pushSnappedBelow(k.id, { x: origX, y: origY, w: curW, h: curH }, prevBottom, curSibs, sRect.height);
-          prevBottom = origY + curH;
-          for (const u of updates) {
-            pushed.set(u.id, u.y);
-            const target = sibs.find((s) => s.id === u.id);
-            if (target) target.el.style.top = `${u.y}px`;
+          // S156: move cards attached to this card's bottom or right border along with the border (both grow & shrink).
+          movedSibs = followAttachedBorders(
+            k.id,
+            origRect,
+            { x: origRect.x, y: origRect.y, w: curW, h: curH },
+            origSibs,
+            { w: sRect.width, h: sRect.height },
+            belowLinks,
+            rightLinks,
+          );
+          const movedMap = new Map(movedSibs.map((u) => [u.id, u]));
+          for (const s of sibs) {
+            const u = movedMap.get(s.id);
+            if (u?.x !== undefined) s.el.style.left = `${u.x}px`;
+            else if (followerIds.has(s.id)) s.el.style.left = `${Math.round(s.rect.x)}px`;
+            if (u?.y !== undefined) s.el.style.top = `${u.y}px`;
+            else if (followerIds.has(s.id)) s.el.style.top = `${Math.round(s.rect.y)}px`;
           }
         };
 
@@ -385,8 +398,9 @@ export function make(d: OverviewDeps) {
           window.removeEventListener("pointerup", onUp);
           window.removeEventListener("pointercancel", onUp);
           sec.classList.remove("fp-card-resizing", "fp-card-snapped");
+          for (const s of sibs) s.el.classList.remove("fp-card-following");
           patchWindowPref(ctx, k.id, { w: curW, h: curH, z });
-          for (const [sid, sy] of pushed) patchWindowPref(ctx, sid, { y: sy });
+          for (const u of movedSibs) patchWindowPref(ctx, u.id, { ...(u.x !== undefined ? { x: u.x } : {}), ...(u.y !== undefined ? { y: u.y } : {}) });
           c.requestUpdate();
         };
 
@@ -403,36 +417,42 @@ export function make(d: OverviewDeps) {
 
       const onToggleFold = (e: MouseEvent) => {
         if (suppressToggle) return;
-        const willExpand = folded && floating;
         const btn = e.currentTarget as HTMLElement | null;
         const sec = btn?.closest(".fp-ov-card") as HTMLElement | null;
         const stage = sec?.closest(".fp-ov-cards") as HTMLElement | null;
-        const before = willExpand && sec && stage ? (() => {
+        // S156: capture attached cards below BEFORE toggling so both expand (push down) and collapse (pull up) keep docked cards attached to the border.
+        const before = floating && sec && stage ? (() => {
           const sRect = stage.getBoundingClientRect();
           const cRect = sec.getBoundingClientRect();
+          const prevRect: Rect = { x: cRect.left - sRect.left, y: cRect.top - sRect.top, w: cRect.width, h: cRect.height };
+          const sibs = siblingRects(stage, k.id).map((s) => ({ id: s.id, rect: s.rect }));
           return {
-            prevBottom: cRect.bottom - sRect.top,
-            stageH: sRect.height,
-            sibs: siblingRects(stage, k.id),
+            prevRect,
+            stage: { w: sRect.width, h: sRect.height },
+            sibs,
+            belowLinks: findAttachedBelow(k.id, prevRect, sibs),
           };
         })() : null;
         toggleCat(c, fKey);
         if (before) {
           void c.updateComplete.then(() => {
-            const expandedEl = c.shadowRoot?.querySelector<HTMLElement>(`.fp-ov-cards[data-scope="${scope}"] .fp-ov-card[data-card="${k.id}"]`);
-            const stageEl = expandedEl?.closest(".fp-ov-cards") as HTMLElement | null;
-            if (!expandedEl || !stageEl) return;
+            const toggledEl = c.shadowRoot?.querySelector<HTMLElement>(`.fp-ov-cards[data-scope="${scope}"] .fp-ov-card[data-card="${k.id}"]`);
+            const stageEl = toggledEl?.closest(".fp-ov-cards") as HTMLElement | null;
+            if (!toggledEl || !stageEl) return;
             const sRect = stageEl.getBoundingClientRect();
-            const r = expandedEl.getBoundingClientRect();
-            const updates = pushSnappedBelow(
+            const r = toggledEl.getBoundingClientRect();
+            const nextRect: Rect = { x: r.left - sRect.left, y: r.top - sRect.top, w: r.width, h: r.height };
+            const updates = followAttachedBorders(
               k.id,
-              { x: r.left - sRect.left, y: r.top - sRect.top, w: r.width, h: r.height },
-              before.prevBottom,
-              before.sibs.map((s) => ({ id: s.id, rect: s.rect })),
-              sRect.height || before.stageH,
+              before.prevRect,
+              nextRect,
+              before.sibs,
+              { w: sRect.width || before.stage.w, h: sRect.height || before.stage.h },
+              before.belowLinks,
+              [],
             );
             if (updates.length) {
-              for (const u of updates) patchWindowPref(ctx, u.id, { y: u.y });
+              for (const u of updates) patchWindowPref(ctx, u.id, { ...(u.x !== undefined ? { x: u.x } : {}), ...(u.y !== undefined ? { y: u.y } : {}) });
               c.requestUpdate();
             }
           });
