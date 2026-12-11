@@ -5431,3 +5431,10 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 - [x] **S153.1** Recorded `ev.target` on right-button `pointerdown` before `setPointerCapture` (`editor-kit.ts`, `editor-pointer.ts`, `editor-app.ts`) and applied `padFurniture` in `openCtxMenuAt`, fixing Studio right-click context menus across all object types.
 - [x] **S153.2** Enforced 44×44 coarse-pointer touch targets in `src/card/overview/css.ts` and offset default floating card `y` below `.fp-active-head` in `src/card/overview/panel.ts` to prevent header overlap on tablets.
 - [x] **S153.3** Reconciled off-light ring assertion in `tests/card/device-states-css.spec.ts` with the S139 idle light pill style.
+
+---
+
+## Sprint 154 — Coarse-Pointer Tablet Clearance & Rotated-Plan Studio E2E Selectors
+
+- [x] **S154.1** Offset default floating card `y` positions on coarse-pointer viewports (`src/card/overview/panel.ts`) so cards clear `.fp-active-head` and top-right zoom controls on first render.
+- [x] **S154.2** Replaced `:scope > g.plan-turn` with `g.plan-turn` across 25 `tests/editor/*.spec.ts` files and aligned `tests/editor/editor.spec.ts` with `theme: home` and `demo/home.json`'s `roof` floor.

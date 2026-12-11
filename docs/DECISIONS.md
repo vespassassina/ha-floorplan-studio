@@ -2,6 +2,11 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-11: Coarse-pointer card clearance & rotated-plan Studio E2E selectors (S154)
+
+1. Added `matchMedia("(pointer: coarse)")` vertical clearance in `defaultCardPos` (`src/card/overview/panel.ts`) so floating cards never overlap the 44px-target header bar or zoom controls on tablets on first render.
+2. Updated `:scope > g.plan-turn` to `g.plan-turn` across all 25 `tests/editor/*.spec.ts` files (matching `<g class="fp-plan">` wrapping) and aligned `tests/editor/editor.spec.ts` with `theme: home` and `demo/home.json`'s `roof` floor.
+
 ## 2026-12-11: Studio right-click hit target, coarse-pointer touch targets & off-light E2E (S153)
 
 1. Preserved `ev.target` from right-button `pointerdown` before `setPointerCapture` (`editor-kit.ts`, `editor-pointer.ts`, `editor-app.ts`) and applied `padFurniture` in `openCtxMenuAt` so right-clicking rooms, devices, furniture, stairs, openings, and extras resolves to the clicked object rather than falling back to the canvas menu.

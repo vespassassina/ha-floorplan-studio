@@ -145,21 +145,25 @@ export function make(d: OverviewDeps) {
   const sKey = (scope: CardScope, floor?: string | null) => (floor ? `${scope}:${floor}` : scope);
 
   function defaultCardPos(scope: CardScope, id: string, stageW: number, hasAttn: boolean, headH = 0): CardGeom {
+    const coarse = globalThis.matchMedia?.("(pointer: coarse)")?.matches === true;
     const rightX = Math.max(DEFAULT_CARD_W + 20, stageW - DEFAULT_CARD_W - 10);
-    const homeY = Math.max(168, headH > 0 ? Math.ceil(headH + 18) : 168);
+    const rightY = coarse ? 128 : 58;
+    const baseHomeY = coarse ? 264 : 168;
+    const homeY = Math.max(baseHomeY, headH > 0 ? Math.ceil(headH + 18) : baseHomeY);
     if (scope === "home") {
       if (id === "summary") return { x: 10, y: homeY, z: 1 };
       if (id === "scenes") return { x: 10, y: homeY + 200, z: 2 };
       if (id === "favs") return { x: 10, y: homeY + 340, z: 3 };
-      if (id === "attn") return { x: rightX, y: 58, z: 4 };
-      return { x: rightX, y: hasAttn ? 206 : 58, z: 5 };
+      if (id === "attn") return { x: rightX, y: rightY, z: 4 };
+      return { x: rightX, y: hasAttn ? rightY + 148 : rightY, z: 5 };
     }
-    const roomY = Math.max(72, headH > 0 ? Math.ceil(headH + 18) : 72);
+    const baseRoomY = coarse ? 128 : 72;
+    const roomY = Math.max(baseRoomY, headH > 0 ? Math.ceil(headH + 18) : baseRoomY);
     if (id === "summary") return { x: 10, y: roomY, z: 1 };
     if (id === "music") return { x: 10, y: roomY + 320, z: 2 };
     if (id === "scenes") return { x: 10, y: roomY + 500, z: 3 };
-    if (id === "active") return { x: rightX, y: 58, z: 4 };
-    return { x: rightX, y: 320, z: 5 };
+    if (id === "active") return { x: rightX, y: rightY, z: 4 };
+    return { x: rightX, y: rightY + 262, z: 5 };
   }
 
   function cardGeom(c: FloorplanStudioCard, scope: CardScope, id: string, stageW: number, hasAttn: boolean): CardGeom {

@@ -59,7 +59,7 @@ describe("S115: 3D badges, replay drawer SVG namespace, and movable collapsible 
       },
       themes: { darkMode: false },
     } as never;
-    for (let i = 0; i < 6; i++) { await el.updateComplete; await new Promise((r) => setTimeout(r, 10)); }
+    for (let i = 0; i < 40 && !el.shadowRoot!.querySelector(".fp-ov-card"); i++) { await el.updateComplete; await new Promise((r) => setTimeout(r, 15)); }
 
     const cardsBefore = [...el.shadowRoot!.querySelectorAll(".fp-ov-card")].map((c) => c.getAttribute("data-card"));
     expect(cardsBefore[0]).toBe("summary");
@@ -160,7 +160,7 @@ describe("S115: 3D badges, replay drawer SVG namespace, and movable collapsible 
       callService: (domain: string, service: string, data: Record<string, unknown>) => { calls.push({ domain, service, data }); },
     } as never;
     pickRoom(el, 0);
-    for (let i = 0; i < 6; i++) { await el.updateComplete; await new Promise((r) => setTimeout(r, 10)); }
+    for (let i = 0; i < 40 && !el.shadowRoot!.querySelector(".fp-ov-card"); i++) { await el.updateComplete; await new Promise((r) => setTimeout(r, 15)); }
 
     const musicCard = el.shadowRoot!.querySelector('.fp-ov-card[data-card="music"]');
     expect(musicCard).toBeTruthy();

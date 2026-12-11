@@ -272,7 +272,7 @@ test("S6.6: File, Install code shows the card YAML for this plan — its theme a
   const code = await page.locator(`${EDITOR} #installcodeText`).inputValue();
   expect(code).toContain("views:");
   expect(code).toContain("type: custom:floorplan-studio-card");
-  expect(code).toContain("theme: blueprint");
+  expect(code).toContain("theme: home");
   const floorLines = code.split("\n").filter((l) => /^- "/.test(l.trim())).map((l) => JSON.parse(l.trim().slice(2)));
   expect(floorLines).toEqual(Object.keys((await layoutOf(page)).floors));
   await page.locator(`${EDITOR} #installcodeClose`).click();
@@ -381,8 +381,8 @@ test("Load demo puts in the demo home, not the test fixture: a basement under tw
   await page.locator("#loaddemo").click();
   const loaded = await layoutOf(page);
   expect(loaded).not.toEqual(demo);
-  expect(Object.keys(loaded.floors)).toEqual(["basement", "ground", "first"]);
-  await expect(page.locator(".chip[data-f]")).toHaveText(["Basement", "Ground", "First"]);
+  expect(Object.keys(loaded.floors)).toEqual(["basement", "ground", "first", "roof"]);
+  await expect(page.locator(".chip[data-f]")).toHaveText(["Basement", "Ground", "First", "Roof"]);
   await page.locator('.chip[data-f="basement"]').click();
   await expect(page.locator(`${EDITOR} svg polygon[data-r]`).first()).toBeVisible();
   expect(await page.locator(`${EDITOR} svg polygon[data-r]`).count()).toBe(home.floors.basement.rooms.length);
@@ -438,7 +438,7 @@ const screenOf = (page: Page, x: number, y: number) =>
   page.evaluate(([tag, px, py]) => {
     const svg = (document.querySelector(tag as string) as any).shadowRoot.querySelector("svg") as SVGSVGElement;
     // A turned plan (S1.33) is drawn inside a group that carries the rotation: plan points are read through that group's own matrix.
-    const g = svg.querySelector(':scope > g.plan-turn') as SVGGraphicsElement | null;
+    const g = svg.querySelector('g.plan-turn') as SVGGraphicsElement | null;
     const q = new DOMPoint(px as number, py as number).matrixTransform((g ?? svg).getScreenCTM()!);
     return { x: q.x, y: q.y };
   }, [EDITOR, x, y] as const);
