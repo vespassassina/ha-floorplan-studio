@@ -103,9 +103,10 @@ for (const theme of THEMES_ALL) {
       expect(d.glyph, `${type} glyph`).toEqual(g.idle); // the camera's own tint too: dead is dead
       expect(d.glyphOp, `${type} glyph opacity`).toBeCloseTo(0.7, 5);
       expect(d.mark, `${type} badge`).toEqual({ fill: g.bg, stroke: g.warn, line: g.warn, display: "inline", pe: "none" });
-      // and it differs from off, in the DOM and in computed style
+      // and it differs from off, in the DOM and in computed style (S139: off lights wear a faint solid idle ring, never dashed)
       expect(o.devs[i].mark, `${type} off has no badge`).toBeNull();
-      expect(o.devs[i].ring, `${type} off has no ring`).toBeNull();
+      if (type === "light") expect(o.devs[i].dash, "light off has no dashed ring").toBe("none");
+      else expect(o.devs[i].ring, `${type} off has no ring`).toBeNull();
     }
   });
 }

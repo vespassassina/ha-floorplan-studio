@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.84.0 - 2026-12-11
+
+Studio right-click hit-target fix, tablet coarse-pointer 44x44 touch targets, and off-light E2E alignment (Sprint 153):
+
+- **Studio right-click context menu fix:** Recorded the hit `ev.target` on right-button `pointerdown` before `setPointerCapture` (`editor-kit.ts`, `editor-pointer.ts`, `editor-app.ts`) and applied `padFurniture` in `openCtxMenuAt`, fixing right-click menus on rooms, devices, furniture, stairs, openings, and extras instead of falling back to the canvas menu.
+- **Tablet & phone touch targets:** Enforced `44x44` minimum touch targets on `.fp-ov-reset`, `.fp-ov-card-toggle`, `.fp-ov-hide`, `.fp-ov-mv-b`, and `.fp-head-bar` action buttons under `@media (pointer:coarse)` (`overview/css.ts`), and dynamically offset default floating card `y` below `.fp-active-head` (`overview/panel.ts`) so cards never overlap the header on touch screens.
+- **Off-light E2E alignment:** Updated `tests/card/device-states-css.spec.ts` to verify off lights have a non-dashed ring (matching the S139 idle pill style) while all other device types keep no ring when off.
+
 ## 0.83.0 - 2026-12-11
 
 Card i18n completion (`Resize`), room-name header class recovery, and 3D sun E2E alignment (Sprint 152):

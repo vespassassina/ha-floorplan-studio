@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-11: Studio right-click hit target, coarse-pointer touch targets & off-light E2E (S153)
+
+1. Preserved `ev.target` from right-button `pointerdown` before `setPointerCapture` (`editor-kit.ts`, `editor-pointer.ts`, `editor-app.ts`) and applied `padFurniture` in `openCtxMenuAt` so right-clicking rooms, devices, furniture, stairs, openings, and extras resolves to the clicked object rather than falling back to the canvas menu.
+2. Enforced `44x44` touch targets on overview card controls under `@media (pointer:coarse)` (`overview/css.ts`) and dynamically offset default floating card `y` below `.fp-active-head` (`overview/panel.ts`).
+3. Updated `tests/card/device-states-css.spec.ts` to assert non-dashed ring for off lights (S139 pill style).
+
 ## 2026-12-11: Card i18n (`Resize`), `.fp-room-name` class & 3D sun E2E alignment (S152)
 
 1. Added `"Resize"` to all 9 card i18n catalogues (`src/card/i18n/*.ts`) and updated `tests/card/s115-ui.test.ts` to verify `fp-win-prefs-v1` visibility persistence.

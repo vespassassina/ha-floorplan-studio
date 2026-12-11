@@ -5423,3 +5423,11 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 
 - [x] **S152.1** Added `"Resize"` to all 9 card language catalogues (`src/card/i18n/*.ts`) and updated `tests/card/s115-ui.test.ts` for `fp-win-prefs-v1` so the `web` CI suite passes 100%.
 - [x] **S152.2** Restored `.fp-room-name` on the room summary card title (`src/card/overview/panel.ts`) and aligned `tests/card/card-3d-sun.spec.ts` with `DAY`/`NIGHT` light constants in `src/card/three/view3d.ts`.
+
+---
+
+## Sprint 153 — Studio Right-Click Hit Target, Coarse-Pointer Touch Targets & Off-Light E2E
+
+- [x] **S153.1** Recorded `ev.target` on right-button `pointerdown` before `setPointerCapture` (`editor-kit.ts`, `editor-pointer.ts`, `editor-app.ts`) and applied `padFurniture` in `openCtxMenuAt`, fixing Studio right-click context menus across all object types.
+- [x] **S153.2** Enforced 44×44 coarse-pointer touch targets in `src/card/overview/css.ts` and offset default floating card `y` below `.fp-active-head` in `src/card/overview/panel.ts` to prevent header overlap on tablets.
+- [x] **S153.3** Reconciled off-light ring assertion in `tests/card/device-states-css.spec.ts` with the S139 idle light pill style.
