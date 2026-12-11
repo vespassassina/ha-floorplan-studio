@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.87.0 - 2026-12-11
+
+Bidirectional docked-card border following on expand, collapse, and resize (Sprint 156):
+
+- **Docked cards move with their attached border:** Added transitive border-attachment helpers (`findAttachedBelow`, `findAttachedRight`, `followAttachedBorders`) in `src/card/window-prefs.ts` and wired them into `src/card/overview/panel.ts` and `src/card/overview/css.ts`.
+- **Expand & collapse:** Expanding a top card pushes docked cards below it down; collapsing the top card pulls attached cards below back up with its bottom border while leaving unattached cards in place.
+- **Live resize:** Resizing a card taller/shorter or wider/narrower moves cards attached to its bottom or right border along with the border in real time and persists all updated positions.
+
 ## 0.86.0 - 2026-12-11
 
 Tablet zoom-button clearance, clipped roof hint cleanup, and Studio E2E alignment (Sprint 155):

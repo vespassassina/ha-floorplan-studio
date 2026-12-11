@@ -9,6 +9,9 @@ import {
   WIN_PREFS_KEY,
   _resetWindowPrefsCache,
   contextChain,
+  findAttachedBelow,
+  findAttachedRight,
+  followAttachedBorders,
   patchWindowPref,
   pushSnappedBelow,
   resetWindowPrefs,
@@ -148,5 +151,64 @@ describe("S151: overlay card border snapping and push-below cascade", () => {
     const out = themeExtras("--fp-dev-access_point:#2c7fb8;--fp-warn:#f28c28;--fp-on-dark:#fff;--fp-on-light:#2b2a27", false);
     expect(out).toContain("--fp-dev-access_point-ink:#000");
     expect(out).toContain("--fp-warn-ink:#2b2a27");
+  });
+
+  it("S156: moves attached bottom cards down on expand and back up on collapse while ignoring unattached cards", () => {
+    const stage = { w: 1200, h: 900 };
+    const topOpen = { x: 10, y: 100, w: 320, h: 200 };
+    const topCollapsed = { x: 10, y: 100, w: 320, h: 40 };
+    const siblings = [
+      { id: "mid", rect: { x: 10, y: 308, w: 320, h: 120 } },   // attached below top (300 + 8)
+      { id: "bot", rect: { x: 10, y: 436, w: 320, h: 100 } },   // attached below mid (428 + 8)
+      { id: "far", rect: { x: 10, y: 700, w: 320, h: 100 } },   // unattached (gap = 164px)
+      { id: "side", rect: { x: 400, y: 308, w: 320, h: 120 } }, // different column
+    ];
+
+    // Collapse top -> mid & bot move UP with top's bottom border; far & side stay put
+    const links = findAttachedBelow("top", topOpen, siblings);
+    expect(links.map((l) => l.id)).toEqual(["mid", "bot"]);
+    const onCollapse = followAttachedBorders("top", topOpen, topCollapsed, siblings, stage, links, []);
+    expect(onCollapse).toEqual([
+      { id: "mid", y: 140 + SNAP_GAP },             // 148
+      { id: "bot", y: 148 + 120 + SNAP_GAP },       // 276
+    ]);
+
+    // Expand top back -> mid & bot move back DOWN with top's bottom border
+    const collapsedSibs = [
+      { id: "mid", rect: { x: 10, y: 148, w: 320, h: 120 } },
+      { id: "bot", rect: { x: 10, y: 276, w: 320, h: 100 } },
+      { id: "far", rect: { x: 10, y: 700, w: 320, h: 100 } },
+      { id: "side", rect: { x: 400, y: 308, w: 320, h: 120 } },
+    ];
+    const onExpand = followAttachedBorders("top", topCollapsed, topOpen, collapsedSibs, stage);
+    expect(onExpand).toEqual([
+      { id: "mid", y: 300 + SNAP_GAP },             // 308
+      { id: "bot", y: 308 + 120 + SNAP_GAP },       // 436
+    ]);
+  });
+
+  it("S156: moves cards attached to the right border left and right when resizing width", () => {
+    const stage = { w: 1400, h: 900 };
+    const leftOrig = { x: 10, y: 100, w: 320, h: 200 };
+    const sibs = [
+      { id: "r1", rect: { x: 338, y: 100, w: 320, h: 200 } }, // attached right of left (330 + 8)
+      { id: "r2", rect: { x: 666, y: 100, w: 320, h: 200 } }, // attached right of r1 (658 + 8)
+    ];
+    const rightLinks = findAttachedRight("left", leftOrig, sibs);
+    expect(rightLinks.map((l) => l.id)).toEqual(["r1", "r2"]);
+
+    // Grow wider (+60px)
+    const wider = followAttachedBorders("left", leftOrig, { x: 10, y: 100, w: 380, h: 200 }, sibs, stage, [], rightLinks);
+    expect(wider).toEqual([
+      { id: "r1", x: 398 },
+      { id: "r2", x: 726 },
+    ]);
+
+    // Shrink narrower (-40px)
+    const narrower = followAttachedBorders("left", leftOrig, { x: 10, y: 100, w: 280, h: 200 }, sibs, stage, [], rightLinks);
+    expect(narrower).toEqual([
+      { id: "r1", x: 298 },
+      { id: "r2", x: 626 },
+    ]);
   });
 });

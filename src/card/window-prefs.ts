@@ -380,3 +380,122 @@ export function pushSnappedBelow(
 
   return [...moved.entries()].map(([id, y]) => ({ id, y }));
 }
+
+export interface AttachedLink {
+  id: string;
+  parentId: string;
+  gap: number;
+}
+
+const overlap = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0);
+
+/** Find the transitive chain of cards docked below `rootId`'s bottom border (top-to-bottom). */
+export function findAttachedBelow(rootId: string, rootRect: Rect, siblings: readonly { id: string; rect: Rect }[]): AttachedLink[] {
+  const sorted = siblings.filter((s) => s.id !== rootId).sort((a, b) => a.rect.y - b.rect.y);
+  const parents = new Map<string, Rect>([[rootId, rootRect]]);
+  const out: AttachedLink[] = [];
+  for (const s of sorted) {
+    let best: { parentId: string; gap: number; dist: number } | null = null;
+    for (const [pid, pr] of parents) {
+      if (overlap(pr.x, pr.x + pr.w, s.rect.x, s.rect.x + s.rect.w) <= 24) continue;
+      const gap = s.rect.y - (pr.y + pr.h);
+      const d = Math.abs(gap - SNAP_GAP);
+      if (gap >= -4 && gap <= SNAP_GAP + SNAP_DIST && (!best || d < best.dist)) {
+        best = { parentId: pid, gap: Math.max(0, Math.round(gap)), dist: d };
+      }
+    }
+    if (best) {
+      out.push({ id: s.id, parentId: best.parentId, gap: best.gap });
+      parents.set(s.id, s.rect);
+    }
+  }
+  return out;
+}
+
+/** Find the transitive chain of cards docked to the right of `rootId`'s right border (left-to-right). */
+export function findAttachedRight(rootId: string, rootRect: Rect, siblings: readonly { id: string; rect: Rect }[]): AttachedLink[] {
+  const sorted = siblings.filter((s) => s.id !== rootId).sort((a, b) => a.rect.x - b.rect.x);
+  const parents = new Map<string, Rect>([[rootId, rootRect]]);
+  const out: AttachedLink[] = [];
+  for (const s of sorted) {
+    let best: { parentId: string; gap: number; dist: number } | null = null;
+    for (const [pid, pr] of parents) {
+      if (overlap(pr.y, pr.y + pr.h, s.rect.y, s.rect.y + s.rect.h) <= 24) continue;
+      const gap = s.rect.x - (pr.x + pr.w);
+      const d = Math.abs(gap - SNAP_GAP);
+      if (gap >= -4 && gap <= SNAP_GAP + SNAP_DIST && (!best || d < best.dist)) {
+        best = { parentId: pid, gap: Math.max(0, Math.round(gap)), dist: d };
+      }
+    }
+    if (best) {
+      out.push({ id: s.id, parentId: best.parentId, gap: best.gap });
+      parents.set(s.id, s.rect);
+    }
+  }
+  return out;
+}
+
+/**
+ * S156: Move cards attached to `rootId`'s bottom or right border along with that border
+ * (down on expand/grow, up on collapse/shrink, right/left on width resize),
+ * cascading transitively through docked chains.
+ */
+export function followAttachedBorders(
+  rootId: string,
+  prevRect: Rect,
+  nextRect: Rect,
+  siblings: readonly { id: string; rect: Rect }[],
+  stage: { w: number; h: number },
+  belowLinks?: readonly AttachedLink[],
+  rightLinks?: readonly AttachedLink[],
+): { id: string; x?: number; y?: number }[] {
+  const rects = new Map<string, Rect>([[rootId, { ...nextRect }]]);
+  for (const s of siblings) if (s.id !== rootId) rects.set(s.id, { ...s.rect });
+  const updates = new Map<string, { x?: number; y?: number }>();
+
+  const prevBottom = prevRect.y + prevRect.h;
+  const nextBottom = nextRect.y + nextRect.h;
+  const dy = nextBottom - prevBottom;
+  if (Math.abs(dy) >= 1) {
+    const chain = belowLinks ?? findAttachedBelow(rootId, prevRect, siblings);
+    const maxY = Math.max(8, stage.h - 44);
+    for (const link of chain) {
+      const parent = rects.get(link.parentId), cur = rects.get(link.id);
+      if (!parent || !cur) continue;
+      const ny = Math.round(Math.max(8, Math.min(maxY, parent.y + parent.h + link.gap)));
+      if (ny !== Math.round(cur.y)) {
+        cur.y = ny;
+        updates.set(link.id, { ...(updates.get(link.id) ?? {}), y: ny });
+      }
+    }
+    // If growing downward, also push any non-attached sibling that is now collided with.
+    if (dy > 0) {
+      const curSibs = siblings.filter((s) => s.id !== rootId).map((s) => ({ id: s.id, rect: rects.get(s.id)! }));
+      for (const u of pushSnappedBelow(rootId, nextRect, prevBottom, curSibs, stage.h)) {
+        const cur = rects.get(u.id);
+        if (cur && u.y > cur.y) {
+          cur.y = u.y;
+          updates.set(u.id, { ...(updates.get(u.id) ?? {}), y: u.y });
+        }
+      }
+    }
+  }
+
+  const prevRight = prevRect.x + prevRect.w;
+  const nextRight = nextRect.x + nextRect.w;
+  if (Math.abs(nextRight - prevRight) >= 1) {
+    const chain = rightLinks ?? findAttachedRight(rootId, prevRect, siblings);
+    for (const link of chain) {
+      const parent = rects.get(link.parentId), cur = rects.get(link.id);
+      if (!parent || !cur) continue;
+      const maxX = Math.max(8, stage.w - Math.min(cur.w, stage.w - 16) - 8);
+      const nx = Math.round(Math.max(8, Math.min(maxX, parent.x + parent.w + link.gap)));
+      if (nx !== Math.round(cur.x)) {
+        cur.x = nx;
+        updates.set(link.id, { ...(updates.get(link.id) ?? {}), x: nx });
+      }
+    }
+  }
+
+  return [...updates.entries()].map(([id, p]) => ({ id, ...p }));
+}

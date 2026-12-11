@@ -2,6 +2,11 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-11: Bidirectional docked-card border following (S156)
+
+1. Added `findAttachedBelow`, `findAttachedRight`, and `followAttachedBorders` in `src/card/window-prefs.ts` to track transitive chains of cards docked to a card's bottom or right border.
+2. Wired `onToggleFold` (both expand and collapse) and `onResizeDown` (both grow and shrink in width/height) in `src/card/overview/panel.ts` so attached cards slide down on expand, pull back up on collapse, and track live width/height resizes with zero lag (`.fp-card-following`) while persisting their updated positions.
+
 ## 2026-12-11: Tablet zoom-button clearance, roof hint cleanup & Studio E2E alignment (S155)
 
 1. Raised coarse-pointer `rightY` and `roomY` to `184px` in `src/card/overview/panel.ts` so right-column floating cards never overlap the 3 stacked 44px zoom buttons (`+`, `-`, `Fit`) on tablets.
