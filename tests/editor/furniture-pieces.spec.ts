@@ -45,7 +45,7 @@ test("a click at the centre of a sofa with a rug under it (listed after it) sele
   });
   const at = await page.evaluate(() => {
     const svg = (document.querySelector("floorplan-studio-editor") as any).shadowRoot.querySelector("svg") as SVGSVGElement;
-    const g = svg.querySelector(":scope > g.plan-turn") as SVGGraphicsElement | null;
+    const g = svg.querySelector("g.plan-turn") as SVGGraphicsElement | null;
     const q = new DOMPoint(500, 450).matrixTransform((g ?? svg).getScreenCTM()!);
     return { x: q.x, y: q.y };
   });

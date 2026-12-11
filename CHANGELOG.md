@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.85.0 - 2026-12-11
+
+Coarse-pointer tablet card clearance and Studio rotated-plan E2E selector recovery (Sprint 154):
+
+- **Tablet coarse-pointer floating card clearance:** Offset default floating card positions on coarse-pointer devices (`matchMedia("(pointer: coarse)")`) in `src/card/overview/panel.ts` (`homeY >= 264`, `rightY = 128`, `roomY >= 128`) so cards never overlap the 44px-button header bar or top-right zoom controls on first render.
+- **Studio rotated-plan E2E alignment:** Updated `:scope > g.plan-turn` to `g.plan-turn` across all 25 Studio E2E specs (matching the `<g class="fp-plan">` wrapper in `editor-app.ts`), and updated `tests/editor/editor.spec.ts` for the default `home` theme and `roof` floor in `demo/home.json`.
+
 ## 0.84.0 - 2026-12-11
 
 Studio right-click hit-target fix, tablet coarse-pointer 44x44 touch targets, and off-light E2E alignment (Sprint 153):

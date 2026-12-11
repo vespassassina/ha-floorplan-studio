@@ -7,7 +7,7 @@ const EDITOR = "floorplan-studio-editor";
 const screenOf = (page: Page, x: number, y: number) =>
   page.evaluate(([tag, px, py]) => {
     const svg = (document.querySelector(tag as string) as any).shadowRoot.querySelector("svg") as SVGSVGElement;
-    const g = svg.querySelector(":scope > g.plan-turn") as SVGGraphicsElement | null;
+    const g = svg.querySelector("g.plan-turn") as SVGGraphicsElement | null;
     const q = new DOMPoint(px as number, py as number).matrixTransform((g ?? svg).getScreenCTM()!);
     return { x: q.x, y: q.y };
   }, [EDITOR, x, y] as const);
