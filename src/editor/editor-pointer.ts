@@ -157,7 +157,7 @@ export const onDown = (ed: FloorplanStudioEditor, ev: PointerEvent) => {
         }
       }
     }
-    ed.drag = { type: "pan", sx: ev.clientX, sy: ev.clientY, v: { ...st.view }, button: ev.button, moved: false, ctrl: ev.ctrlKey };
+    ed.drag = { type: "pan", sx: ev.clientX, sy: ev.clientY, v: { ...st.view }, button: ev.button, moved: false, ctrl: ev.ctrlKey, target: ev.target as Element | null };
     capture();
     return;
   }
@@ -706,7 +706,7 @@ export const onUp = (ed: FloorplanStudioEditor, ev: PointerEvent) => {
   if (!d) return;
   if (d.type === "pan") {
     // A right button or macOS Ctrl+click pressed and released without a drag opens the context menu on whatever is under it.
-    if ((d.button === 2 || d.ctrl) && !d.moved && ev.type === "pointerup") openCtxMenuAt(ed, ev.clientX, ev.clientY);
+    if ((d.button === 2 || d.ctrl) && !d.moved && ev.type === "pointerup") openCtxMenuAt(ed, ev.clientX, ev.clientY, undefined, undefined, d.target);
     return;
   }
   if (d.type === "marquee") { endMarquee(ed, d, ev); return; }
@@ -833,15 +833,17 @@ export function edgeKind(ed: FloorplanStudioEditor, poly: string, i: number): Wa
  * suppresses the browser's own `contextmenu` event along with it. A stationary right-button press and release is
  * the signal instead, exactly how a left-button "room" drag already tells a click from a drag (`onUp`'s `d.moved`).
  */
-export function openCtxMenuAt(ed: FloorplanStudioEditor, clientX: number, clientY: number, forcedHit?: { k: string; i?: number; poly?: string }, pt?: Pt) {
+export function openCtxMenuAt(ed: FloorplanStudioEditor, clientX: number, clientY: number, forcedHit?: { k: string; i?: number; poly?: string }, pt?: Pt, hitEl?: Element | null) {
   if (ed.aligning) return; // Review 29: the menu selects and deletes; Align is read-only
-  let hit: { k: string; i?: number; poly?: string };
+  let hit: Hit | { k: string; i?: number; poly?: string };
   if (forcedHit) {
     hit = forcedHit;
   } else {
-    const el = (ed.renderRoot as unknown as DocumentOrShadowRoot).elementFromPoint(clientX, clientY);
-    hit = hitOf(el);
-    if (hit.k === "bg" || hit.k === "room" || hit.k === "stairs") hit = edgeNear(ed, ed.toSvg({ clientX, clientY })) ?? hit;
+    const el = hitEl ?? (ed.renderRoot as unknown as DocumentOrShadowRoot).elementFromPoint(clientX, clientY);
+    const p = ed.toSvg({ clientX, clientY });
+    let h = hitOf(el);
+    if (h.k === "bg" || h.k === "room" || h.k === "stairs") h = edgeNear(ed, p) ?? h;
+    hit = padFurniture(ed, h, p);
   }
   const target = ctxTargetFor(ed, hit);
   if (!target) { closeCtxMenu(ed); return; }
