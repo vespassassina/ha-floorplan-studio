@@ -2,6 +2,11 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-17: Landing site polish & Energy/Solar dashboard spec (S158)
+
+1. Updated `site/index.html` to showcase `v0.88.0` capabilities, adaptive light/dark styling, and full OpenGraph/Twitter metadata; all local asset references verified.
+2. Authored `docs/specs/energy-solar-dashboard.md` for Sprint 159 (pure `src/core/solar-metrics.ts` calculator + bi-directional net-export/import gauge, self-consumption bar, and battery SoC/ETA bar in the lazy Overview chunk).
+
 ## 2026-12-17: Snap guides, dock presets, master lit-lights dimmer & touch/scenes fixes (S157)
 
 1. Added `guideX`/`guideY` alignment guide coordinates to `snapMove`/`snapResize` (`window-prefs.ts`) rendered as dashed `--fp-primary` lines (`.fp-snap-gx`/`.fp-snap-gy`) while dragging or resizing floating cards.
