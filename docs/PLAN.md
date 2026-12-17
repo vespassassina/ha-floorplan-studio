@@ -5460,3 +5460,10 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 - [x] **S157.1** Added live snap guide coordinates (`guideX`/`guideY`) to `snapMove`/`snapResize`, `dockStackPositions` (Left/Right/Split cycle button `.fp-ov-dock`), and `hasLevelCustomPrefs` (custom-override dot on `↺`) in `src/card/window-prefs.ts`, `overview/panel.ts`, and `overview/css.ts`.
 - [x] **S157.2** Added floor/house master lit-lights brightness slider (`.fp-lit-dim`) in `glanceSection` (`overview/panel.ts`) sending one batched `light.turn_on` on release.
 - [x] **S157.3** Enforced 44×44 coarse-pointer touch targets on Music card controls (`overview/css.ts`), moved default room `scenes` card higher to stay inside 700–800 px viewports, added `"Dock"` across all 9 card i18n catalogues, and cleaned up `docs/ideas/BACKLOG.md`.
+
+---
+
+## Sprint 158 — Landing Site Polish (`site/index.html`) & Energy/Solar Dashboard Spec
+
+- [x] **S158.1** Updated `site/index.html` to reflect `v0.88.0` features (Light Scene Designer, dockable/resizable cards, hierarchical layout memory, Dreame vacuum trails, Music Assistant, master lit-lights dimmer, 9-language Studio), added light/dark adaptive theme, canonical/OG/Twitter metadata, and verified all local assets.
+- [x] **S158.2** Authored Sprint 159 Energy & Solar dashboard spec and plan in `docs/specs/energy-solar-dashboard.md` (awaiting approval before implementation).
