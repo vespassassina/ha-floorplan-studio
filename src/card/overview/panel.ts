@@ -12,7 +12,7 @@ import type { favouriteRefs } from "../favourites";
 import type { scenesTemplate } from "../room-scenes-ui";
 import type { html, nothing } from "lit";
 import type { TOGGLE_AT_ONCE, attentionOf, floorTitle, isCardHidden, keptHere, locate, pickRoom, picked, pickedFloorKey, toggleCardVisible, windowCtxOf } from "../card-overview";
-import type { DEFAULT_CARD_W, MIN_CARD_H, MIN_CARD_W, Rect, SNAP_GAP, findAttachedBelow, findAttachedRight, followAttachedBorders, maxWindowZ, patchWindowPref, pushSnappedBelow, resetWindowPrefs, resetWindowSize, resolveWindowPref, snapMove, snapResize } from "../window-prefs";
+import type { DEFAULT_CARD_W, MIN_CARD_H, MIN_CARD_W, Rect, SNAP_GAP, dockStackPositions, findAttachedBelow, findAttachedRight, followAttachedBorders, hasLevelCustomPrefs, maxWindowZ, patchWindowPref, pushSnappedBelow, resetWindowPrefs, resetWindowSize, resolveWindowPref, snapMove, snapResize } from "../window-prefs";
 import type { floorOffButton, openVacuumDialog } from "../card-dialogs";
 import type { openHistory, openLegend, openSceneEditor } from "../card-extras";
 import type { overviewStates } from "../card-replay";
@@ -43,6 +43,7 @@ export interface OverviewDeps {
   customCalls: typeof customCalls;
   customScene: typeof customScene;
   deviceSubject: typeof deviceSubject;
+  dockStackPositions: typeof dockStackPositions;
   favouriteRefs: typeof favouriteRefs;
   filterToRoom: typeof filterToRoom;
   findAttachedBelow: typeof findAttachedBelow;
@@ -55,6 +56,7 @@ export interface OverviewDeps {
   formatAge: typeof formatAge;
   formatChanged: typeof formatChanged;
   groupByCategory: typeof groupByCategory;
+  hasLevelCustomPrefs: typeof hasLevelCustomPrefs;
   html: typeof html;
   isCardHidden: typeof isCardHidden;
   keptHere: typeof keptHere;
@@ -108,7 +110,7 @@ interface Scope { unnamed: string; clear: string; noDevices: string; nothingOn: 
 interface OverviewRow { entity: string; name: string; floor: string; at: ThingRef | { what: "room"; index: number }; room?: string; state: string; age?: string; type?: DeviceType; colorVar: string; attn: boolean }
 
 export function make(d: OverviewDeps) {
-  const { ALL_OFF_TITLE, DEFAULT_CARD_W, DEVICE_ICONS, MIN_CARD_H, MIN_CARD_W, TOGGLE_AT_ONCE, activeDevices, allOffTitle, attentionOf, back, callService, colorVarFor, customCalls, customScene, deviceSubject, favouriteRefs, filterToRoom, findAttachedBelow, findAttachedRight, fireEvent, floorOffButton, floorSummary, floorTitle, followAttachedBorders, formatAge, formatChanged, groupByCategory, html, isCardHidden, keptHere, layerWord, layoutEntries, locate, maxWindowZ, nothing, openHistory, openLegend, openPopup, openSceneEditor, openVacuumDialog, openView, overviewStates, patchWindowPref, pickRoom, picked, pickedFloorKey, pieceDevice, plugThreshold, popupInSheet, popupMarkup, presetCalls, resetWindowPrefs, resetWindowSize, resolveWindowPref, roomHeat, roomScenes, roomSummary, runOp, sceneNeedsConfirm, scenesTemplate, snapMove, snapResize, stateText, subjectOp, subjectText, t, tn, toggleActiveCollapsed, toggleCardVisible, windowCtxOf } = d;
+  const { ALL_OFF_TITLE, DEFAULT_CARD_W, DEVICE_ICONS, MIN_CARD_H, MIN_CARD_W, TOGGLE_AT_ONCE, activeDevices, allOffTitle, attentionOf, back, callService, colorVarFor, customCalls, customScene, deviceSubject, dockStackPositions, favouriteRefs, filterToRoom, findAttachedBelow, findAttachedRight, fireEvent, floorOffButton, floorSummary, floorTitle, followAttachedBorders, formatAge, formatChanged, groupByCategory, hasLevelCustomPrefs, html, isCardHidden, keptHere, layerWord, layoutEntries, locate, maxWindowZ, nothing, openHistory, openLegend, openPopup, openSceneEditor, openVacuumDialog, openView, overviewStates, patchWindowPref, pickRoom, picked, pickedFloorKey, pieceDevice, plugThreshold, popupInSheet, popupMarkup, presetCalls, resetWindowPrefs, resetWindowSize, resolveWindowPref, roomHeat, roomScenes, roomSummary, runOp, sceneNeedsConfirm, scenesTemplate, snapMove, snapResize, stateText, subjectOp, subjectText, t, tn, toggleActiveCollapsed, toggleCardVisible, windowCtxOf } = d;
 
 
   const ROOM_SCOPE: Scope = {
@@ -145,9 +147,39 @@ export function make(d: OverviewDeps) {
   let musicQuery = "";
   let musicType: "track" | "album" | "artist" | "playlist" | "radio" = "track";
 
+  let dockMode: "split" | "left" | "right" = "split";
+  let litDimDraft: number | null = null;
   const sKey = (scope: CardScope, floor?: string | null) => (floor ? `${scope}:${floor}` : scope);
 
-  function defaultCardPos(scope: CardScope, id: string, stageW: number, hasAttn: boolean, headH = 0): CardGeom {
+  function showGuides(stage: HTMLElement, gx?: number, gy?: number): void {
+    const elX = stage.querySelector<HTMLElement>(".fp-snap-gx");
+    const elY = stage.querySelector<HTMLElement>(".fp-snap-gy");
+    if (elX) { elX.hidden = gx === undefined; if (gx !== undefined) elX.style.left = `${gx}px`; }
+    if (elY) { elY.hidden = gy === undefined; if (gy !== undefined) elY.style.top = `${gy}px`; }
+  }
+
+  function cycleDock(c: FloorplanStudioCard, scope: CardScope): void {
+    dockMode = dockMode === "split" ? "left" : dockMode === "left" ? "right" : "split";
+    const ctx = windowCtxOf(c);
+    if (dockMode === "split") {
+      resetWindowPrefs(ctx, scope);
+      c.requestUpdate();
+      return;
+    }
+    const stage = c.shadowRoot?.querySelector<HTMLElement>(`.fp-ov-cards[data-scope="${scope}"]`);
+    if (!stage) return;
+    const sRect = stage.getBoundingClientRect();
+    const headH = c.shadowRoot?.querySelector(".fp-active-head")?.getBoundingClientRect().height ?? 0;
+    const topY = dockMode === "left" ? Math.max(scope === "home" ? 168 : 72, Math.ceil(headH + 18)) : (globalThis.matchMedia?.("(pointer: coarse)")?.matches ? 184 : 58);
+    const els = Array.from(stage.querySelectorAll<HTMLElement>(".fp-ov-card[data-card]"));
+    const list = els.map((el) => ({ id: el.dataset.card!, h: el.getBoundingClientRect().height || 140 }));
+    for (const p of dockStackPositions(list, dockMode, sRect.width || 1000, topY)) {
+      patchWindowPref(ctx, p.id, { x: p.x, y: p.y, w: p.w });
+    }
+    c.requestUpdate();
+  }
+
+  function defaultCardPos(scope: CardScope, id: string, stageW: number, hasAttn: boolean, headH = 0, hasMusic = false): CardGeom {
     const coarse = globalThis.matchMedia?.("(pointer: coarse)")?.matches === true;
     const rightX = Math.max(DEFAULT_CARD_W + 20, stageW - DEFAULT_CARD_W - 10);
     const rightY = coarse ? 184 : 58;
@@ -163,15 +195,15 @@ export function make(d: OverviewDeps) {
     const baseRoomY = coarse ? 184 : 72;
     const roomY = Math.max(baseRoomY, headH > 0 ? Math.ceil(headH + 18) : baseRoomY);
     if (id === "summary") return { x: 10, y: roomY, z: 1 };
-    if (id === "music") return { x: 10, y: roomY + 320, z: 2 };
-    if (id === "scenes") return { x: 10, y: roomY + 500, z: 3 };
+    if (id === "music") return { x: 10, y: roomY + 250, z: 2 };
+    if (id === "scenes") return { x: 10, y: roomY + (hasMusic ? 380 : 250), z: 3 };
     if (id === "active") return { x: rightX, y: rightY, z: 4 };
     return { x: rightX, y: rightY + 262, z: 5 };
   }
 
-  function cardGeom(c: FloorplanStudioCard, scope: CardScope, id: string, stageW: number, hasAttn: boolean): CardGeom {
+  function cardGeom(c: FloorplanStudioCard, scope: CardScope, id: string, stageW: number, hasAttn: boolean, hasMusic = false): CardGeom {
     const headH = c.shadowRoot?.querySelector(".fp-active-head")?.getBoundingClientRect().height ?? 0;
-    const def = defaultCardPos(scope, id, stageW, hasAttn, headH);
+    const def = defaultCardPos(scope, id, stageW, hasAttn, headH, hasMusic);
     const saved = resolveWindowPref(windowCtxOf(c), id, scope);
     return {
       x: saved.x ?? def.x,
@@ -261,13 +293,13 @@ export function make(d: OverviewDeps) {
     const visIds = ordered.map((k) => k.id);
     const floating = c._frame === "side";
     const stageW = Math.max(640, c.getBoundingClientRect().width || 1000);
-    const hasAttn = byId.has("attn");
-    return html`<div class="fp-ov-cards" data-scope=${scope}>${ordered.map((k, idx) => {
+    const hasAttn = byId.has("attn"), hasMusic = byId.has("music");
+    return html`<div class="fp-ov-cards" data-scope=${scope}><div class="fp-snap-gx" hidden></div><div class="fp-snap-gy" hidden></div>${ordered.map((k, idx) => {
       const fKey = k.foldKey ?? `card:${sKey(scope, fl)}:${k.id}`;
       const folded = k.invertFold ? !c._foldedCats.has(fKey) : c._foldedCats.has(fKey);
       const isDrag = dragState?.scope === scope && dragState.id === k.id;
       const isOver = dragState?.scope === scope && dragOverId === k.id && dragState.id !== k.id;
-      const pos = floating ? cardGeom(c, scope, k.id, stageW, hasAttn) : null;
+      const pos = floating ? cardGeom(c, scope, k.id, stageW, hasAttn, hasMusic) : null;
       const narrow = Boolean(pos?.w && pos.w < 300);
       const secCls = ["fp-ov-card", k.cls ?? "", folded ? "fp-card-folded" : "", narrow ? "fp-card-narrow" : "", isDrag ? "fp-card-dragging" : "", isOver ? "fp-card-over" : ""].filter(Boolean).join(" ");
       const posStyle = pos
@@ -308,6 +340,7 @@ export function make(d: OverviewDeps) {
           curX = snapped.x;
           curY = snapped.y;
           sec.classList.toggle("fp-card-snapped", snapped.snapped);
+          showGuides(stage, snapped.guideX, snapped.guideY);
           sec.style.left = `${curX}px`;
           sec.style.top = `${curY}px`;
         };
@@ -316,6 +349,7 @@ export function make(d: OverviewDeps) {
           window.removeEventListener("pointerup", onUp);
           window.removeEventListener("pointercancel", onUp);
           sec.classList.remove("fp-card-dragging", "fp-card-snapped");
+          showGuides(stage);
           if (moved) {
             suppressToggle = true;
             setTimeout(() => { suppressToggle = false; }, 0);
@@ -368,6 +402,7 @@ export function make(d: OverviewDeps) {
           curW = snapped.w;
           curH = snapped.h;
           sec.classList.toggle("fp-card-snapped", snapped.snapped);
+          showGuides(stage, snapped.guideX, snapped.guideY);
           sec.classList.toggle("fp-card-narrow", curW < 300);
           sec.style.width = `${curW}px`;
           sec.style.height = `${curH}px`;
@@ -398,6 +433,7 @@ export function make(d: OverviewDeps) {
           window.removeEventListener("pointerup", onUp);
           window.removeEventListener("pointercancel", onUp);
           sec.classList.remove("fp-card-resizing", "fp-card-snapped");
+          showGuides(stage);
           for (const s of sibs) s.el.classList.remove("fp-card-following");
           patchWindowPref(ctx, k.id, { w: curW, h: curH, z });
           for (const u of movedSibs) patchWindowPref(ctx, u.id, { ...(u.x !== undefined ? { x: u.x } : {}), ...(u.y !== undefined ? { y: u.y } : {}) });
@@ -1166,8 +1202,24 @@ export function make(d: OverviewDeps) {
       if (dc === "gas" && !hasGas) { gas = n; hasGas = true; gasUnit = String(s.attributes.unit_of_measurement ?? "m³"); }
       else if (dc === "monetary" && /(energy|electric|gas|water|cost)/i.test(id)) { cost += n; hasCost = true; costUnit = String(s.attributes.unit_of_measurement ?? ""); }
     }
+    const litLightItems = items.filter((it) => it.type === "light" && it.entity?.startsWith("light."));
     const litLights = items.filter((it) => it.type === "light").length;
     const openN = attn.items.filter((it) => it.kind === "open" || it.kind === "unlocked").length;
+    const litBrs = litLightItems.map((it) => Number(state[it.entity]?.attributes?.brightness)).filter((n) => Number.isFinite(n) && n > 0);
+    const avgBr = litBrs.length ? Math.round((litBrs.reduce((a, b) => a + b, 0) / litBrs.length / 255) * 100) : 100;
+    const dimVal = litDimDraft ?? avgBr;
+    const litDimBar = litLightItems.length > 0 && !c._kiosk() ? html`<div class="fp-lit-dim">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d=${DEVICE_ICONS.light}></path></svg>
+      <input type="range" min="1" max="100" aria-label=${t("Brightness")} .value=${String(dimVal)}
+        @input=${(e: Event) => { litDimDraft = Number((e.target as HTMLInputElement).value); c.requestUpdate(); }}
+        @change=${(e: Event) => {
+          const pct = Math.max(1, Math.min(100, Number((e.target as HTMLInputElement).value) || 50));
+          litDimDraft = null;
+          callService(c, "light", "turn_on", { entity_id: litLightItems.map((it) => it.entity), brightness_pct: pct });
+          c.requestUpdate();
+        }} />
+      <span class="fp-lit-dim-v">${dimVal}%</span>
+    </div>` : nothing;
     const tile = (icon: string, label: string, val: string, colorVar: string, pct?: number, sub?: string) => html`<div class="fp-gl-tile" style="--fp-gl-c:var(${colorVar})">
       <div class="fp-gl-top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d=${icon}></path></svg><span class="fp-gl-lbl">${label}</span></div>
       <div class="fp-gl-val">${val}${sub ? html`<span class="fp-gl-sub">${sub}</span>` : nothing}</div>
@@ -1182,7 +1234,7 @@ export function make(d: OverviewDeps) {
       hasGas ? tile(DEVICE_ICONS.boiler, t("Gas"), `${Math.round(gas * 100) / 100}${gasUnit ? ` ${gasUnit}` : ""}`, "--fp-dev-heater") : nothing,
       airIds.length ? airGaugeTile(airIds, state) : nothing,
     ];
-    return html`<div class="fp-glance" role="group" aria-label=${t("Overview")}>${tiles}</div>`;
+    return html`${litDimBar}<div class="fp-glance" role="group" aria-label=${t("Overview")}>${tiles}</div>`;
   }
 
   function activePanel(c: FloorplanStudioCard) {
@@ -1252,7 +1304,8 @@ export function make(d: OverviewDeps) {
           ${summary ? html`<button type="button" class="fp-back" aria-label=${t("Back")} title=${t("Back")} @click=${() => back(c)}>←</button>` : nothing}
           <span class="fp-active-title">${t("Home")}${crumb ? html`<span class="fp-crumb"> › ${crumb}</span>` : nothing}</span>
           ${summary ? nothing : allFloorsBtn}
-          <button type="button" class="fp-ov-reset" aria-label=${t("Reset view")} title=${t("Reset view")} @click=${() => resetPositions(c, summary ? "room" : "home")}>↺</button>
+          <button type="button" class="fp-ov-dock" aria-label=${t("Dock")} title=${t("Dock")} @click=${() => cycleDock(c, summary ? "room" : "home")}>${dockMode === "left" ? "◧" : dockMode === "right" ? "◨" : "◫"}</button>
+          <button type="button" class=${`fp-ov-reset${hasLevelCustomPrefs(windowCtxOf(c)) ? " fp-ov-custom" : ""}`} aria-label=${t("Reset view")} title=${t("Reset view")} @click=${() => { dockMode = "split"; resetPositions(c, summary ? "room" : "home"); }}>↺</button>
           ${summary
           ? nothing
           : html`<button

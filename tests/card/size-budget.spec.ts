@@ -200,7 +200,7 @@ test("no shipped file carries optional chaining printed out as `==null?void 0`",
 // B52.2 (docs/specs/batch-s52.md items 13 and 14, criterion 1; docs/DECISIONS.md, 2026-11-02): the Overview (the side sheet, the phone's
 // bottom sheet, their rows, scenes, favourites and search, with the stylesheet that draws them) is a lazy chunk. The card file fell from
 // 124,096 to 118,059 gzip, 6,037 freed. The chunk was 8,443 when written; the limit leaves about 550 for the rows that follow.
-const OVERVIEW_CHUNK_LIMIT = 19500; // S151 (2026-12-10): raised from 18500 for resizable overlay cards, border snapping, uniform 320px width, and push-below cascade (measured 18,595 gz; lazy chunk, 0 B in card; DECISIONS). Was 18500 (S141), 17000 (S121), 15000 (S116), 13500 (S115), 12000 (S111), 11000 (S74), 9000 (B52.2)
+const OVERVIEW_CHUNK_LIMIT = 20500; // S157 (2026-12-17): raised from 19500 for snap guide lines, dock presets, hierarchy custom dot, and master lit-lights dimmer bar (measured 19,738 gz; lazy chunk, 0 B in card; DECISIONS). Was 19500 (S151), 18500 (S141), 17000 (S121), 15000 (S116), 13500 (S115), 12000 (S111), 11000 (S74), 9000 (B52.2)
 const overviewChunks = () => readdirSync("dist").filter((f) => /^floorplan-studio-overview-.+\.js$/.test(f));
 
 test(`there is exactly one overview chunk, at most ${OVERVIEW_CHUNK_LIMIT} bytes gzipped, importing nothing from the card, and the card names it by import()`, () => {

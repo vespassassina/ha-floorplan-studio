@@ -5452,3 +5452,11 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 
 - [x] **S156.1** Added transitive border-attachment helpers (`findAttachedBelow`, `findAttachedRight`, `followAttachedBorders`) in `src/card/window-prefs.ts` so docked cards follow the border they are attached to in both directions (down on expand/grow, up on collapse/shrink, right/left on width resize).
 - [x] **S156.2** Wired bidirectional border-following into `onToggleFold` and `onResizeDown` in `src/card/overview/panel.ts` with `.fp-card-following` live tracking and smooth `left`/`top` transitions in `src/card/overview/css.ts`, covered by `tests/card/s151-window-prefs.test.ts`.
+
+---
+
+## Sprint 157 — Snap Guide Lines, Dock Presets, Master Lit-Lights Dimmer & Card Touch/Scene Fixes
+
+- [x] **S157.1** Added live snap guide coordinates (`guideX`/`guideY`) to `snapMove`/`snapResize`, `dockStackPositions` (Left/Right/Split cycle button `.fp-ov-dock`), and `hasLevelCustomPrefs` (custom-override dot on `↺`) in `src/card/window-prefs.ts`, `overview/panel.ts`, and `overview/css.ts`.
+- [x] **S157.2** Added floor/house master lit-lights brightness slider (`.fp-lit-dim`) in `glanceSection` (`overview/panel.ts`) sending one batched `light.turn_on` on release.
+- [x] **S157.3** Enforced 44×44 coarse-pointer touch targets on Music card controls (`overview/css.ts`), moved default room `scenes` card higher to stay inside 700–800 px viewports, added `"Dock"` across all 9 card i18n catalogues, and cleaned up `docs/ideas/BACKLOG.md`.

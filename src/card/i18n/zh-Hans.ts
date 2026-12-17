@@ -390,5 +390,6 @@ const c: Catalogue = {
   "Select lights": "选择灯光",
   "White temp": "色温",
   "Resize": "调整大小",
+  "Dock": "停靠",
 };
 export default c;

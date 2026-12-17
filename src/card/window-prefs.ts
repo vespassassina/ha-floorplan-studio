@@ -257,78 +257,105 @@ export function maxWindowZ(): number {
   return maxZ;
 }
 
-/** Snap a dragged window's `(x, y)` to sibling borders/edges and stage edges. */
-export function snapMove(moving: Rect, others: readonly Rect[], stage: { w: number; h: number }): { x: number; y: number; snapped: boolean } {
+/** S157: whether the exact current level of `ctx` has custom window overrides (vs inheriting from parent/default). */
+export function hasLevelCustomPrefs(ctx: WindowCtx): boolean {
+  const rec = loadStore()[contextKey(ctx)];
+  return Boolean(rec && Object.keys(rec).length > 0);
+}
+
+/** S157: compute docked column positions (Left or Right) for a list of cards with exact SNAP_GAP spacing. */
+export function dockStackPositions(
+  cards: readonly { id: string; h: number }[],
+  side: "left" | "right",
+  stageW: number,
+  topY: number,
+  cardW = DEFAULT_CARD_W,
+): { id: string; x: number; y: number; w: number }[] {
+  const x = side === "left" ? 10 : Math.max(10, Math.round(stageW - cardW - 10));
+  let y = Math.round(topY);
+  return cards.map((k) => {
+    const pos = { id: k.id, x, y, w: cardW };
+    y += Math.round(Math.max(40, k.h)) + SNAP_GAP;
+    return pos;
+  });
+}
+
+/** Snap a dragged window's `(x, y)` to sibling borders/edges and stage edges, returning optional visual snap guide coordinates. */
+export function snapMove(moving: Rect, others: readonly Rect[], stage: { w: number; h: number }): { x: number; y: number; snapped: boolean; guideX?: number; guideY?: number } {
   const maxX = Math.max(8, stage.w - Math.min(moving.w, stage.w - 16) - 8);
   const maxY = Math.max(8, stage.h - 44);
-  let bestX = moving.x, dxBest = SNAP_DIST + 1;
-  let bestY = moving.y, dyBest = SNAP_DIST + 1;
+  let bestX = moving.x, dxBest = SNAP_DIST + 1, guideX: number | undefined;
+  let bestY = moving.y, dyBest = SNAP_DIST + 1, guideY: number | undefined;
 
-  const tryX = (cand: number) => {
+  const tryX = (cand: number, guide: number) => {
     const d = Math.abs(cand - moving.x);
-    if (d < dxBest) { dxBest = d; bestX = cand; }
+    if (d < dxBest) { dxBest = d; bestX = cand; guideX = guide; }
   };
-  const tryY = (cand: number) => {
+  const tryY = (cand: number, guide: number) => {
     const d = Math.abs(cand - moving.y);
-    if (d < dyBest) { dyBest = d; bestY = cand; }
+    if (d < dyBest) { dyBest = d; bestY = cand; guideY = guide; }
   };
 
   // Stage outer margins
-  tryX(8);
-  tryX(stage.w - 8 - moving.w);
-  tryY(8);
+  tryX(8, 8);
+  tryX(stage.w - 8 - moving.w, stage.w - 8);
+  tryY(8, 8);
 
   for (const o of others) {
     // Align left / right edges, or dock right / left with SNAP_GAP
-    tryX(o.x);
-    tryX(o.x + o.w - moving.w);
-    tryX(o.x + o.w + SNAP_GAP);
-    tryX(o.x - SNAP_GAP - moving.w);
+    tryX(o.x, o.x);
+    tryX(o.x + o.w - moving.w, o.x + o.w);
+    tryX(o.x + o.w + SNAP_GAP, o.x + o.w + SNAP_GAP / 2);
+    tryX(o.x - SNAP_GAP - moving.w, o.x - SNAP_GAP / 2);
     // Align top / bottom edges, or dock below / above with SNAP_GAP
-    tryY(o.y);
-    tryY(o.y + o.h - moving.h);
-    tryY(o.y + o.h + SNAP_GAP);
-    tryY(o.y - SNAP_GAP - moving.h);
+    tryY(o.y, o.y);
+    tryY(o.y + o.h - moving.h, o.y + o.h);
+    tryY(o.y + o.h + SNAP_GAP, o.y + o.h + SNAP_GAP / 2);
+    tryY(o.y - SNAP_GAP - moving.h, o.y - SNAP_GAP / 2);
   }
 
   return {
     x: Math.round(Math.max(8, Math.min(maxX, bestX))),
     y: Math.round(Math.max(8, Math.min(maxY, bestY))),
     snapped: dxBest <= SNAP_DIST || dyBest <= SNAP_DIST,
+    ...(dxBest <= SNAP_DIST && guideX !== undefined ? { guideX: Math.round(guideX) } : {}),
+    ...(dyBest <= SNAP_DIST && guideY !== undefined ? { guideY: Math.round(guideY) } : {}),
   };
 }
 
-/** Snap a resized window's `(w, h)` to sibling widths and borders. */
-export function snapResize(resizing: Rect, others: readonly Rect[], stage: { w: number; h: number }, minW = MIN_CARD_W, minH = MIN_CARD_H): { w: number; h: number; snapped: boolean } {
+/** Snap a resized window's `(w, h)` to sibling widths and borders, returning optional visual snap guide coordinates. */
+export function snapResize(resizing: Rect, others: readonly Rect[], stage: { w: number; h: number }, minW = MIN_CARD_W, minH = MIN_CARD_H): { w: number; h: number; snapped: boolean; guideX?: number; guideY?: number } {
   const maxW = Math.max(minW, stage.w - resizing.x - 8);
   const maxH = Math.max(minH, stage.h - resizing.y - 8);
-  let bestW = resizing.w, dwBest = SNAP_DIST + 1;
-  let bestH = resizing.h, dhBest = SNAP_DIST + 1;
+  let bestW = resizing.w, dwBest = SNAP_DIST + 1, guideX: number | undefined;
+  let bestH = resizing.h, dhBest = SNAP_DIST + 1, guideY: number | undefined;
 
-  const tryW = (cand: number) => {
+  const tryW = (cand: number, guide: number) => {
     const d = Math.abs(cand - resizing.w);
-    if (d < dwBest) { dwBest = d; bestW = cand; }
+    if (d < dwBest) { dwBest = d; bestW = cand; guideX = guide; }
   };
-  const tryH = (cand: number) => {
+  const tryH = (cand: number, guide: number) => {
     const d = Math.abs(cand - resizing.h);
-    if (d < dhBest) { dhBest = d; bestH = cand; }
+    if (d < dhBest) { dhBest = d; bestH = cand; guideY = guide; }
   };
 
-  tryW(DEFAULT_CARD_W);
+  tryW(DEFAULT_CARD_W, resizing.x + DEFAULT_CARD_W);
   for (const o of others) {
     // Match sibling width, flush right edge, or stop SNAP_GAP before sibling left edge
-    tryW(o.w);
-    tryW(o.x + o.w - resizing.x);
-    tryW(o.x - SNAP_GAP - resizing.x);
+    tryW(o.w, resizing.x + o.w);
+    tryW(o.x + o.w - resizing.x, o.x + o.w);
+    tryW(o.x - SNAP_GAP - resizing.x, o.x - SNAP_GAP / 2);
     // Flush bottom edge, or stop SNAP_GAP above sibling top edge
-    tryH(o.y + o.h - resizing.y);
-    tryH(o.y - SNAP_GAP - resizing.y);
+    tryH(o.y + o.h - resizing.y, o.y + o.h);
+    tryH(o.y - SNAP_GAP - resizing.y, o.y - SNAP_GAP / 2);
   }
 
   return {
     w: Math.round(Math.max(minW, Math.min(maxW, bestW))),
     h: Math.round(Math.max(minH, Math.min(maxH, bestH))),
     snapped: dwBest <= SNAP_DIST || dhBest <= SNAP_DIST,
+    ...(dwBest <= SNAP_DIST && guideX !== undefined ? { guideX: Math.round(guideX) } : {}),
+    ...(dhBest <= SNAP_DIST && guideY !== undefined ? { guideY: Math.round(guideY) } : {}),
   };
 }
 
