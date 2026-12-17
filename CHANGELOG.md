@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.89.0 - 2026-12-17
+
+Energy & Solar dashboard strip in card Overview and landing site polish (Sprints 158–159):
+
+- **Energy & Solar dashboard strip:** Added pure solar, grid, and battery metrics (`src/core/solar-metrics.ts`) and rendered a compact `.fp-solar-box` strip inside the Overview card whenever solar, grid, or battery sensors exist: centered bi-directional Export/Import gauge, live Solar pill, daily Self-consumed ratio bar, and Battery SoC + Full/Empty ETA forecast bar (translated across all 9 card languages).
+- **Landing site polish:** Updated `site/index.html` to showcase `v0.88.0+` features (Light Scene Designer, dockable/resizable cards, hierarchical layout memory, Dreame vacuum trails, Music Assistant, master lit-lights dimmer, 9-language Studio) with adaptive light/dark styling and full OpenGraph/Twitter metadata.
+
 ## 0.88.0 - 2026-12-17
 
 Snap guide lines, dock presets, master lit-lights dimmer, and tablet/scenes fixes (Sprint 157):

@@ -7,7 +7,7 @@ import ts from "typescript";
 
 /** gzip -9 of dist/floorplan-studio-card.js built from the commit before the 3D work (36b22c4, the 0.13.x card), 2026-10-05. */
 const PRE_3D_CARD = 90780;
-const CARD_GROWTH_LIMIT = 66720; // card file ≤ 157,500 gz (S151, 2026-12-10: +3,500 B headroom for hierarchical window-prefs, border snapping, push-below, and draggable/resizable device popups; measured 156,409 gz). Before: 63220 / ≤ 154,000 gz (S139).
+const CARD_GROWTH_LIMIT = 68720; // card file ≤ 159,500 gz (S159, 2026-12-17: +2,000 B headroom for pure solar-metrics calculator and S156/S157 window-prefs helpers; measured 158,278 gz). Before: 66720 / ≤ 157,500 gz (S151).
 const CHUNK_LIMIT = 233000; // Diego, 2026-10-06
 const LANG_CHUNK_LIMIT = 5500; // S98 (2026-11-28): +500 B headroom for S94/S98 air quality & smoke badge strings (pl reached 5047 B gz; DECISIONS). Before: 5000 (S37.5).
 /** The size `gzip -9` gives, the figure this budget is written in (node's zlib at level 9 differs by about 0.3 percent). */
