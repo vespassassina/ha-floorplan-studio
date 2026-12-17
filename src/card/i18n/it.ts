@@ -390,5 +390,6 @@ const c: Catalogue = {
   "Select lights": "Seleziona luci",
   "White temp": "Temperatura bianco",
   "Resize": "Ridimensiona",
+  "Dock": "Aggancia",
 };
 export default c;

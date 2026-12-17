@@ -9,9 +9,11 @@ import {
   WIN_PREFS_KEY,
   _resetWindowPrefsCache,
   contextChain,
+  dockStackPositions,
   findAttachedBelow,
   findAttachedRight,
   followAttachedBorders,
+  hasLevelCustomPrefs,
   patchWindowPref,
   pushSnappedBelow,
   resetWindowPrefs,
@@ -210,5 +212,25 @@ describe("S151: overlay card border snapping and push-below cascade", () => {
       { id: "r1", x: 298 },
       { id: "r2", x: 626 },
     ]);
+  });
+
+  it("S157: returns snap guide coordinates, stacks docked columns, and reports per-level custom overrides", () => {
+    const sibling = { x: 10, y: 100, w: DEFAULT_CARD_W, h: 180 };
+    const m = snapMove({ x: 14, y: 292, w: DEFAULT_CARD_W, h: 140 }, [sibling], { w: 1200, h: 800 });
+    expect(m.guideX).toBe(10);
+    expect(m.guideY).toBe(284); // midpoint of the 8px gap between 280 and 288
+
+    const stacked = dockStackPositions([{ id: "a", h: 120 }, { id: "b", h: 160 }], "right", 1200, 58);
+    expect(stacked).toEqual([
+      { id: "a", x: 1200 - DEFAULT_CARD_W - 10, y: 58, w: DEFAULT_CARD_W },
+      { id: "b", x: 1200 - DEFAULT_CARD_W - 10, y: 58 + 120 + SNAP_GAP, w: DEFAULT_CARD_W },
+    ]);
+
+    localStorage.clear();
+    _resetWindowPrefsCache();
+    expect(hasLevelCustomPrefs({ house: "main", floor: "ground" })).toBe(false);
+    patchWindowPref({ house: "main" }, "summary", { x: 10, y: 80 });
+    expect(hasLevelCustomPrefs({ house: "main" })).toBe(true);
+    expect(hasLevelCustomPrefs({ house: "main", floor: "ground" })).toBe(false);
   });
 });

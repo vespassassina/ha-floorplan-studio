@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.88.0 - 2026-12-17
+
+Snap guide lines, dock presets, master lit-lights dimmer, and tablet/scenes fixes (Sprint 157):
+
+- **Visual snap guide lines & dock presets:** Added live dashed `--fp-primary` alignment guide lines while dragging or resizing floating cards, a Dock preset button (`◫` Split / `◧` Left / `◨` Right) that stacks all visible cards along one edge with `8px` attached gaps, and a custom-override indicator dot on `↺` when the current hierarchy level has overrides.
+- **Master lit-lights brightness dimmer:** Added a compact brightness slider in the Overview card whenever lights are on, dimming or brightening every lit light on the floor/house in one batched `light.turn_on` call on release.
+- **Tablet touch targets & room scenes placement:** Enforced `44x44` coarse-pointer touch targets on Music card controls and Dock button, moved default room `scenes` card higher to stay inside 700–800 px viewports, added `"Dock"` across all 9 card language catalogues, and archived shipped items in `docs/ideas/BACKLOG.md`.
+
 ## 0.87.0 - 2026-12-11
 
 Bidirectional docked-card border following on expand, collapse, and resize (Sprint 156):

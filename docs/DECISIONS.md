@@ -2,6 +2,13 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-17: Snap guides, dock presets, master lit-lights dimmer & touch/scenes fixes (S157)
+
+1. Added `guideX`/`guideY` alignment guide coordinates to `snapMove`/`snapResize` (`window-prefs.ts`) rendered as dashed `--fp-primary` lines (`.fp-snap-gx`/`.fp-snap-gy`) while dragging or resizing floating cards.
+2. Added `dockStackPositions` + `.fp-ov-dock` preset cycle button (`Split` / `Left` / `Right`) and `hasLevelCustomPrefs` indicator dot on `↺` in `overview/panel.ts`.
+3. Added a master lit-lights brightness slider (`.fp-lit-dim`) in `glanceSection` for dimming all lit lights on the floor/house in one batched `light.turn_on` call, enforced 44×44 touch targets on Music card controls, adjusted room `scenes` default `y`, added `"Dock"` to all 9 card i18n catalogues, and archived shipped items in `docs/ideas/BACKLOG.md`.
+4. Raised `OVERVIEW_CHUNK_LIMIT` to `20500` (measured `19,738` gz; lazy chunk, 0 B in main card) in `tests/card/size-budget.spec.ts`.
+
 ## 2026-12-11: Bidirectional docked-card border following (S156)
 
 1. Added `findAttachedBelow`, `findAttachedRight`, and `followAttachedBorders` in `src/card/window-prefs.ts` to track transitive chains of cards docked to a card's bottom or right border.
