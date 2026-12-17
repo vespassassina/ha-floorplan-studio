@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-17: Energy & Solar dashboard strip in card Overview (S159)
+
+1. Added `src/core/solar-metrics.ts` (`computeSolarSummary`, `formatEta`) to compute live solar generation, bi-directional net grid export/import, daily self-consumption %, and battery SoC/ETA forecast (capped at 24h, returning `null` cleanly when absent).
+2. Rendered the compact `.fp-solar-box` strip in `src/card/overview/panel.ts` (`glanceSection`) & `css.ts` and added the 5 new keys (`Export`, `Import`, `Self-consumed`, `Full in {time}`, `Empty in {time}`) to all 9 card i18n catalogues.
+3. Raised `CARD_GROWTH_LIMIT` to `68720` (`<= 159,500` gz, measured `158,278` gz) in `tests/card/size-budget.spec.ts`.
+
 ## 2026-12-17: Landing site polish & Energy/Solar dashboard spec (S158)
 
 1. Updated `site/index.html` to showcase `v0.88.0` capabilities, adaptive light/dark styling, and full OpenGraph/Twitter metadata; all local asset references verified.

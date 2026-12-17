@@ -391,5 +391,10 @@ const c: Catalogue = {
   "White temp": "Temperatura bianco",
   "Resize": "Ridimensiona",
   "Dock": "Aggancia",
+  "Export": "Esportazione",
+  "Import": "Importazione",
+  "Self-consumed": "Autoconsumo",
+  "Full in {time}": "Piena in {time}",
+  "Empty in {time}": "Scarica in {time}",
 };
 export default c;

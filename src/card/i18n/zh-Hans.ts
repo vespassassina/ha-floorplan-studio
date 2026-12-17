@@ -391,5 +391,10 @@ const c: Catalogue = {
   "White temp": "色温",
   "Resize": "调整大小",
   "Dock": "停靠",
+  "Export": "并网输出",
+  "Import": "电网购电",
+  "Self-consumed": "自用率",
+  "Full in {time}": "{time}后充满",
+  "Empty in {time}": "{time}后耗尽",
 };
 export default c;

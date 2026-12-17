@@ -4,7 +4,7 @@
 // a value import from the card, or from a module the card also uses, would make the bundler hoist that module into the card and have the
 // chunk import the card's file, a second copy of it under another URL (the 3D and replay chunks hold to the same rule; tests/card/size-budget.spec.ts
 // checks it). What it needs of the card's helpers arrives as `deps`. The imports below are types, erased by the build.
-import type { ALL_OFF_TITLE, DEVICE_ICONS, activeDevices, allOffTitle, customCalls, customScene, filterToRoom, floorSummary, formatAge, formatChanged, groupByCategory, layerWord, layoutEntries, pieceDevice, plugThreshold, presetCalls, roomHeat, roomScenes, roomSummary, sceneNeedsConfirm, stateText } from "../../core";
+import type { ALL_OFF_TITLE, DEVICE_ICONS, activeDevices, allOffTitle, computeSolarSummary, customCalls, customScene, filterToRoom, floorSummary, formatAge, formatChanged, formatEta, groupByCategory, layerWord, layoutEntries, pieceDevice, plugThreshold, presetCalls, roomHeat, roomScenes, roomSummary, sceneNeedsConfirm, stateText } from "../../core";
 import type { colorVarFor } from "../../core/active";
 import type { t, tn } from "../../core/i18n";
 import type { fireEvent, openView } from "../actions";
@@ -40,6 +40,7 @@ export interface OverviewDeps {
   back: typeof back;
   callService: typeof callService;
   colorVarFor: typeof colorVarFor;
+  computeSolarSummary: typeof computeSolarSummary;
   customCalls: typeof customCalls;
   customScene: typeof customScene;
   deviceSubject: typeof deviceSubject;
@@ -55,6 +56,7 @@ export interface OverviewDeps {
   followAttachedBorders: typeof followAttachedBorders;
   formatAge: typeof formatAge;
   formatChanged: typeof formatChanged;
+  formatEta: typeof formatEta;
   groupByCategory: typeof groupByCategory;
   hasLevelCustomPrefs: typeof hasLevelCustomPrefs;
   html: typeof html;
@@ -110,7 +112,7 @@ interface Scope { unnamed: string; clear: string; noDevices: string; nothingOn: 
 interface OverviewRow { entity: string; name: string; floor: string; at: ThingRef | { what: "room"; index: number }; room?: string; state: string; age?: string; type?: DeviceType; colorVar: string; attn: boolean }
 
 export function make(d: OverviewDeps) {
-  const { ALL_OFF_TITLE, DEFAULT_CARD_W, DEVICE_ICONS, MIN_CARD_H, MIN_CARD_W, TOGGLE_AT_ONCE, activeDevices, allOffTitle, attentionOf, back, callService, colorVarFor, customCalls, customScene, deviceSubject, dockStackPositions, favouriteRefs, filterToRoom, findAttachedBelow, findAttachedRight, fireEvent, floorOffButton, floorSummary, floorTitle, followAttachedBorders, formatAge, formatChanged, groupByCategory, hasLevelCustomPrefs, html, isCardHidden, keptHere, layerWord, layoutEntries, locate, maxWindowZ, nothing, openHistory, openLegend, openPopup, openSceneEditor, openVacuumDialog, openView, overviewStates, patchWindowPref, pickRoom, picked, pickedFloorKey, pieceDevice, plugThreshold, popupInSheet, popupMarkup, presetCalls, resetWindowPrefs, resetWindowSize, resolveWindowPref, roomHeat, roomScenes, roomSummary, runOp, sceneNeedsConfirm, scenesTemplate, snapMove, snapResize, stateText, subjectOp, subjectText, t, tn, toggleActiveCollapsed, toggleCardVisible, windowCtxOf } = d;
+  const { ALL_OFF_TITLE, DEFAULT_CARD_W, DEVICE_ICONS, MIN_CARD_H, MIN_CARD_W, TOGGLE_AT_ONCE, activeDevices, allOffTitle, attentionOf, back, callService, colorVarFor, computeSolarSummary, customCalls, customScene, deviceSubject, dockStackPositions, favouriteRefs, filterToRoom, findAttachedBelow, findAttachedRight, fireEvent, floorOffButton, floorSummary, floorTitle, followAttachedBorders, formatAge, formatChanged, formatEta, groupByCategory, hasLevelCustomPrefs, html, isCardHidden, keptHere, layerWord, layoutEntries, locate, maxWindowZ, nothing, openHistory, openLegend, openPopup, openSceneEditor, openVacuumDialog, openView, overviewStates, patchWindowPref, pickRoom, picked, pickedFloorKey, pieceDevice, plugThreshold, popupInSheet, popupMarkup, presetCalls, resetWindowPrefs, resetWindowSize, resolveWindowPref, roomHeat, roomScenes, roomSummary, runOp, sceneNeedsConfirm, scenesTemplate, snapMove, snapResize, stateText, subjectOp, subjectText, t, tn, toggleActiveCollapsed, toggleCardVisible, windowCtxOf } = d;
 
 
   const ROOM_SCOPE: Scope = {
@@ -1234,7 +1236,22 @@ export function make(d: OverviewDeps) {
       hasGas ? tile(DEVICE_ICONS.boiler, t("Gas"), `${Math.round(gas * 100) / 100}${gasUnit ? ` ${gasUnit}` : ""}`, "--fp-dev-heater") : nothing,
       airIds.length ? airGaugeTile(airIds, state) : nothing,
     ];
-    return html`${litDimBar}<div class="fp-glance" role="group" aria-label=${t("Overview")}>${tiles}</div>`;
+    const fmtW = (w: number) => (Math.abs(w) >= 1000 ? `${(Math.abs(w) / 1000).toFixed(1)} kW` : `${Math.round(Math.abs(w))} W`);
+    const solar = computeSolarSummary(c._layout, state, shown, all);
+    const solarStrip = solar ? html`<div class="fp-solar-box">
+      ${solar.gridW !== null || solar.solarW !== null ? html`<div class="fp-sol-row">
+        <span class="fp-sol-lbl">${solar.gridW !== null ? (solar.gridW < 0 ? `${t("Export")} · ${fmtW(solar.gridW)}` : `${t("Import")} · ${fmtW(solar.gridW)}`) : t("Solar")}</span>
+        ${solar.solarW !== null ? html`<span class="fp-sol-pill">${t("Solar")} ${fmtW(solar.solarW)}</span>` : nothing}
+      </div>` : nothing}
+      ${solar.gridW !== null ? (() => {
+        const pct = Math.min(50, Math.round((Math.abs(solar.gridW) / 5000) * 50));
+        const exp = solar.gridW < 0;
+        return html`<div class="fp-sol-gauge" aria-hidden="true"><span class=${exp ? "fp-sol-exp" : "fp-sol-imp"} style=${exp ? `right:50%;width:${pct}%` : `left:50%;width:${pct}%`}></span><i class="fp-sol-mid"></i></div>`;
+      })() : nothing}
+      ${solar.selfConsumptionPct !== null ? html`<div class="fp-sol-sub"><span>${t("Self-consumed")}</span><span>${solar.selfConsumptionPct}%</span></div><div class="fp-gl-bar"><span style="width:${solar.selfConsumptionPct}%;background:var(--fp-dev-garden)"></span></div>` : nothing}
+      ${solar.battery ? html`<div class="fp-sol-sub"><span>${t("Battery")} · ${solar.battery.socPct}%</span><span>${solar.battery.etaMin ? (solar.battery.state === "charging" ? t("Full in {time}", { time: formatEta(solar.battery.etaMin) }) : t("Empty in {time}", { time: formatEta(solar.battery.etaMin) })) : solar.battery.powerW !== null ? fmtW(solar.battery.powerW) : ""}</span></div><div class="fp-gl-bar"><span style="width:${solar.battery.socPct}%;background:${solar.battery.state === "charging" ? "var(--fp-dev-garden)" : solar.battery.state === "discharging" ? "var(--fp-warn)" : "var(--fp-idle)"}"></span></div>` : nothing}
+    </div>` : nothing;
+    return html`${litDimBar}${solarStrip}<div class="fp-glance" role="group" aria-label=${t("Overview")}>${tiles}</div>`;
   }
 
   function activePanel(c: FloorplanStudioCard) {

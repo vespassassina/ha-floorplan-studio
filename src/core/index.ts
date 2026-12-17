@@ -1,6 +1,8 @@
 export * from "./schema";
 export { isAirQualityBad, isSmokeDetected, roomHazards } from "./air-quality";
 export type { RoomHazard } from "./air-quality";
+export { computeSolarSummary, formatEta } from "./solar-metrics";
+export type { BatterySummary, SolarStateEntry, SolarSummary } from "./solar-metrics";
 export { defaultRoofTop, ridgeHandlesOf, wingRoofGeometry, roofElevationAt } from "./roof-wing";
 export type { RidgeHandle, WingRoofGeom } from "./roof-wing";
 export { buildRoofFaces, nearestRidgeIndex, snapToOutline, seedDefaultRoofGraph, addRidgePoint, addHipPoint, removeRidgePoint, removeHipPoint, toggleRidgeEdge, offsetOutline, resolvedRoofLines } from "./roof-graph";

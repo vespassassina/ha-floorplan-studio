@@ -5467,3 +5467,11 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 
 - [x] **S158.1** Updated `site/index.html` to reflect `v0.88.0` features (Light Scene Designer, dockable/resizable cards, hierarchical layout memory, Dreame vacuum trails, Music Assistant, master lit-lights dimmer, 9-language Studio), added light/dark adaptive theme, canonical/OG/Twitter metadata, and verified all local assets.
 - [x] **S158.2** Authored Sprint 159 Energy & Solar dashboard spec and plan in `docs/specs/energy-solar-dashboard.md` (awaiting approval before implementation).
+
+---
+
+## Sprint 159 — Energy & Solar Dashboard Polish
+
+- [x] **S159.1** Implemented pure `computeSolarSummary` & `formatEta` (`src/core/solar-metrics.ts`) computing live solar generation, bi-directional net grid export/import, daily self-consumption ratio, and battery SoC/ETA forecast (`tests/core/solar-metrics.test.ts`).
+- [x] **S159.2** Rendered compact `.fp-solar-box` (bi-directional net-export/import gauge, self-consumption bar, and battery SoC/ETA bar) inside the Overview card (`overview/panel.ts`, `overview/css.ts`, wired via `card-overview.ts`).
+- [x] **S159.3** Added `"Export"`, `"Import"`, `"Self-consumed"`, `"Full in {time}"`, and `"Empty in {time}"` translations across all 9 `src/card/i18n/*.ts` catalogues and verified lint, Vitest, build, and size budgets.
