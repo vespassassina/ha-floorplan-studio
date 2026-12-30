@@ -4,7 +4,7 @@
 // are the card's `--fp-*` theme tokens, read from the card itself once per theme change. No network. S13: a room's or tread's top face wears its floor texture (tex.ts), and a lit lamp lights the walls of its room (glow.ts).
 // S12.5: `setLive` brings the live state in (core/live.ts, plain JSON): lit rooms and lamp pools, doors, bodies, balls, the
 // motion edge, and the HTML overlay. Every part changes in place; the scene is built again only for a new floor or theme.
-import { CylinderGeometry, DirectionalLight, type Material, BufferAttribute, BufferGeometry, Color, HemisphereLight, InstancedMesh, LineDashedMaterial, LineLoop, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Raycaster, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer, DoubleSide, LessEqualDepth, MultiplyBlending, PlaneGeometry, SRGBColorSpace } from "three";
+import { CylinderGeometry, DirectionalLight, type Material, BufferAttribute, BufferGeometry, Color, HemisphereLight, InstancedMesh, LineBasicMaterial, LineDashedMaterial, LineLoop, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, PCFSoftShadowMap, PerspectiveCamera, Raycaster, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer, DoubleSide, LessEqualDepth, MultiplyBlending, PlaneGeometry, SRGBColorSpace } from "three";
 // Types only: this module imports nothing from the card at run time, so the bundler keeps it a chunk of its own (see palette.ts).
 import { CUT_WALL_HEIGHT, ICON_MARGIN, makeBuildScene, type Scene as Plan3D, type Solid, type SceneDeps } from "../../core/scene-build";
 import { makeLiveOf, type Live3D, type LiveDeps } from "../../core/live-build";
@@ -205,7 +205,7 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
   let liveNow: Live3D | null = null, liveSig = "", builds = 0, pulsing = false, breathing = false, pulseStart = 0, liftKey = "";
   let lifts = new Map<number, Rgb>(), heatTint = new Map<number, Rgb>(), roomShapes: RoomShape[] = [];
   const roomSolid = new Map<number, { base: Poly; z: number; kind: string }>();
-  let parts: { index: number; tag: string; mesh: Mesh; mat: MeshLambertMaterial; rest: Color; shut?: boolean }[] = [];
+  let parts: { index: number; tag: string; mesh: Mesh; mat: MeshLambertMaterial | MeshPhongMaterial; rest: Color; shut?: boolean; glass?: boolean }[] = [];
   /** A linked tv, speaker or computer piece: a mesh of its own (so its colour can follow the state), at rest in the linked colour, on in the plan's on colour. */
   let pieceBodies: PieceBody[] = [];
   let devBodies: { index: number; type: string; body: string; emits: boolean; mesh: Mesh; mat: MeshLambertMaterial; rest: Color; lit: Mesh[]; on: boolean }[] = [];
@@ -478,7 +478,7 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
   };
   /** A restored context starts a new program cache, and the view's end ends it: the kept materials go. */
   function freeKeepers() { for (const m of keepers.values()) m.dispose(); keepers.clear(); }
-  const dropMat = (m: MeshLambertMaterial) => { m.map?.dispose(); retire(m); };
+  const dropMat = (m: MeshLambertMaterial | MeshPhongMaterial) => { m.map?.dispose(); retire(m); };
   const dispose = (list: Mesh[]) => { for (const m of list) { scene.remove(m); m.geometry.dispose(); dropMat(m.material as MeshLambertMaterial); if ((m as InstancedMesh).isInstancedMesh) (m as InstancedMesh).dispose(); } };
   /** S28.7: the crowns of the trees in `solids`, one InstancedMesh, in the tree role's colour; null when there is none. */
   const crownsOf = (solids: Plan3D["solids"]): InstancedMesh | null => {
@@ -545,7 +545,14 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
   const isWall = (s: Solid) => s.kind === "wall" || s.kind === "opening";
   /** A door's leaf, a window's pane and an open doorway's alert band are parts of their own (they swing, vanish or appear with the state); a sealed panel stays in the wall. */
   const isPart = (s: Solid) => s.kind === "opening" && (s.tag === "door-leaf" || s.tag === "glass" || s.tag === "band");
-  const drop = (m: Mesh) => { scene.remove(m); m.geometry.dispose(); dropMat(m.material as MeshLambertMaterial); };
+  const drop = (m: Mesh) => {
+    for (const ch of m.children) {
+      if ((ch as LineSegments).geometry) (ch as LineSegments).geometry.dispose();
+      const cm = (ch as LineSegments).material;
+      if (cm && !Array.isArray(cm)) cm.dispose();
+    }
+    scene.remove(m); m.geometry.dispose(); dropMat(m.material as MeshLambertMaterial | MeshPhongMaterial);
+  };
   /**
    * S28.8: one mesh of a floor's contact shadows, or null when the floor casts none. The shade MULTIPLIES what lies under it by
    * 1 - strength * vertexAlpha * (1 - shade colour), so it darkens on every theme, a dark one included (a plain alpha blend of
@@ -710,15 +717,35 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
       geo.setAttribute("position", new BufferAttribute(new Float32Array(tris.position), 3));
       geo.setAttribute("normal", new BufferAttribute(new Float32Array(tris.normal), 3));
       const p = paintOf(s.paint.role, s.paint.color), glass = p.opacity < 1;
-      const mat = new MeshLambertMaterial({ color: p.colour, transparent: glass, opacity: p.opacity, depthWrite: !glass, side: DoubleSide });
+      const mat = glass
+        ? new MeshPhongMaterial({ color: p.colour, transparent: true, opacity: p.opacity, depthWrite: false, side: DoubleSide, shininess: 95, specular: 0xcbe4ff })
+        : new MeshLambertMaterial({ color: p.colour, side: DoubleSide });
       const mesh = new Mesh(geo, mat);
       mesh.castShadow = !glass;
       mesh.receiveShadow = !glass;
       mesh.position.set(hx, 0, hy);
       mesh.renderOrder = glass ? 1 : 0;
       mesh.frustumCulled = false;
+      // S161: thin architectural window mullions on wide glass panes (>= 100 cm)
+      if (glass && s.tag === "glass") {
+        const ax = b[0][0] - hx, ay = b[0][1] - hy, bx = b[1][0] - hx, by = b[1][1] - hy;
+        const span = Math.hypot(bx - ax, by - ay);
+        if (span >= 100 && z[1] - z[0] >= 50) {
+          const divs = span >= 210 ? 3 : 2;
+          const segs: number[] = [];
+          for (let d = 1; d < divs; d++) {
+            const t = d / divs, mx = ax + (bx - ax) * t, my = ay + (by - ay) * t;
+            segs.push(mx, z[0], my, mx, z[1], my);
+          }
+          const mg = new BufferGeometry();
+          mg.setAttribute("position", new BufferAttribute(new Float32Array(segs), 3));
+          const ml = new LineSegments(mg, new LineBasicMaterial({ color: paintOf("wall", undefined).colour, transparent: true, opacity: 0.45 }));
+          ml.raycast = () => undefined;
+          mesh.add(ml);
+        }
+      }
       scene.add(mesh);
-      parts.push({ index: s.ref.index, tag: s.tag, mesh, mat, rest: p.colour, shut: s.paint.role === "glass-glass" });
+      parts.push({ index: s.ref.index, tag: s.tag, mesh, mat, rest: p.colour, shut: s.paint.role === "glass-glass", glass });
     }
     applyDoors();
   }
@@ -824,12 +851,17 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
   }
   function applyDoors() {
     const L = liveNow ?? EMPTY, open = paintOf("open-door", undefined).colour, cover = paintOf("door-cover", undefined).colour;
+    const warmWindow = L.night && lifts.size > 0;
     for (const x of parts) {
       const d = L.doors[x.index] ?? null, swing = !!d && (d.open || d.cover), alert = !!d && (d.open || d.alarm || d.cover);
       if (x.tag === "door-leaf") x.mesh.rotation.y = swing ? -SWING : 0;
       // S25.D1: a door and a glass door (not a window) are there only while a sensor says closed; an alert (open, alarmed, cover open) keeps a door's leaf, in red.
       x.mesh.visible = x.tag === "door-leaf" ? !!d && (d.closed || alert) : x.tag === "band" ? alert : x.shut ? !!d && d.closed : !(d && d.open);
       x.mat.color.copy(d && (d.alarm || d.open) ? open : d && d.cover && x.tag === "door-leaf" ? cover : x.rest);
+      if (x.glass) {
+        if (warmWindow && !alert) x.mat.emissive.setHex(0xffbe6b).multiplyScalar(0.32);
+        else x.mat.emissive.setRGB(0, 0, 0);
+      }
     }
   }
   function applyBodies() {
@@ -972,7 +1004,7 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
     const mood = weatherMood(L.weather);
     if (mood.sunScale < 1) sun.intensity *= mood.sunScale;
     if (!L.night && mood.hemiSky !== null) hemi.color.setHex(mood.hemiSky);
-    precipitating = weatherFx.set(mood, plan?.bounds ?? null, paintOf("backdrop", undefined).colour.getHex());
+    precipitating = weatherFx.set(mood, plan?.bounds ?? null, paintOf("backdrop", undefined).colour.getHex(), L.night);
     const lit = L.lights.map((l) => ({ room: l.room, at: l.at, rgb: rgbOf(l.rgb), level: l.level, device: l.device, scale: l.scale ?? 1, lamp: l.lamp }));
     lifts = roomLifts(lit, mode.boost);
     heatTint = floorHeat(L.heated);
@@ -1131,7 +1163,18 @@ export function createView3D(container: HTMLElement, opts: View3DOptions): View3
       const bounds = plan?.focusBounds ?? plan?.bounds ?? { min: [0, 0, 0] as [number, number, number], max: [0, 0, 0] as [number, number, number] };
       if (!keep || !framed) {
         focused = null; // the focus is the old floor's
-        if (framed) { stopGlide(false); orbit.reframe(bounds); } // the same way of looking, at the new floor
+        if (framed) {
+          stopGlide(false);
+          const from = pose();
+          orbit.reframe(bounds);
+          const to = pose();
+          const moved = Math.abs(from.distance - to.distance) > 1 || Math.hypot(from.target[0] - to.target[0], from.target[1] - to.target[1], from.target[2] - to.target[2]) > 1;
+          if (moved && !reduced()) {
+            setPose(from);
+            easing = { from, to, t0: performance.now() };
+            container.dataset.easing = "1";
+          }
+        }
         else {
           const { w, h } = size();
           orbit = new Orbit(bounds, w / h, FOV, opts.turnDeg);

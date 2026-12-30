@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-30: Full 2D, 3D & Card UI visual polish (S161)
+
+1. Upgraded 2D architectural polish in `src/core/textures.ts` (plank tone variation, bevel highlights, stone speckle) and `src/core/render.ts` (soft furniture drop shadows, 5-stop inverse-square `#fp-lamp-grad`, reduced-motion-safe state transitions).
+2. Upgraded 3D realism in `src/card/three/view3d.ts` and `src/card/three/weather.ts` (specular `MeshPhongMaterial` glass with mullions on wide windows, warm night-time interior window glow when rooms are lit, procedural night starfield dome, and smooth 400 ms ease-out floor-switch camera glide).
+3. Upgraded Kiosk clock/screensaver glassmorphism (`src/card/card-kiosk.ts`) and floating card tactile button feedback (`src/card/overview/css.ts`), and logged remaining roadmap ideas in `docs/ideas/BACKLOG.md`.
+
 ## 2026-12-30: External plan exporters, Home Graph & live Graph overlay (S160)
 
 1. Added `src/core/export-formats.ts` (AutoCAD ASCII DXF, standalone Architectural SVG with scale bar & north compass, RFC 7946 GeoJSON, and Wavefront 3D OBJ) and `src/core/home-graph.ts` (spatial & semantic room/device/passage/stair/control/power graph with JSON, Mermaid, GraphML, and Graphviz DOT export).

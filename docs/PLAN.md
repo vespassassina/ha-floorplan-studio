@@ -5483,3 +5483,12 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 - [x] **S160.1** Implemented pure exporters (`src/core/export-formats.ts`) for AutoCAD ASCII DXF, standalone Architectural SVG (with CSS, scale bar, and true-north compass), RFC 7946 GeoJSON, and 3D Wavefront OBJ (`tests/core/export-formats.test.ts`).
 - [x] **S160.2** Implemented Spatial & Semantic Home Graph engine (`src/core/home-graph.ts`) inferring room/device nodes, door/opening passages, multi-floor stair links, containment, and relay/power edges, with JSON, Mermaid, GraphML, and DOT export (`tests/core/home-graph.test.ts`).
 - [x] **S160.3** Wired `File → Export as…` submenu and live interactive `View → Graph overlay` in Studio (`editor-file.ts`, `editor-overlay.ts`, `editor-app.ts`, `toolbar.ts`, `i18n.ts` across all 9 languages) with 0 B added to the card bundle.
+
+---
+
+## Sprint 161 — Full 2D, 3D & Card UI Visual Polish + Backlog Update
+
+- [x] **S161.1** Updated `docs/ideas/BACKLOG.md` with archived S157–S160 deliveries and new product roadmap candidates (Home Graph automations, RF heatmap, HA Assist export, energy flow overlay, 2D sun shadows, perimeter mode, RoomPlan/SweetHome3D import, multi-select align toolbar).
+- [x] **S161.2** Upgraded 2D visual rendering (`src/core/textures.ts`, `src/core/render.ts`): richer procedural wood/stone/herringbone/parquet SVG patterns, soft furniture drop shadows, 5-stop inverse-square lamp falloff, and reduced-motion-safe state transitions.
+- [x] **S161.3** Upgraded 3D realism (`src/card/three/view3d.ts`, `src/card/three/weather.ts`): specular glass panes with architectural window mullions (`>= 100 cm`), warm interior night window glow, procedural night starfield dome, and smooth floor-switch camera fly-to glide.
+- [x] **S161.4** Polished Kiosk clock/screensaver glassmorphism (`src/card/card-kiosk.ts`) and tactile press micro-interactions on floating card controls (`src/card/overview/css.ts`).
