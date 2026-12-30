@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.91.0 - 2026-12-30
+
+Full 2D, 3D, and Card UI visual polish (Sprint 161):
+
+- **2D architectural polish:** Refined procedural wood, herringbone, parquet, and stone SVG floor textures (`src/core/textures.ts`) with plank tone variation, subtle bevel highlights, and stone speckle; added soft furniture drop shadows, smoother 5-stop inverse-square lamp light falloff (`#fp-lamp-grad`), and smooth state transitions in `FLOORPLAN_CSS` (respecting `prefers-reduced-motion`).
+- **3D mode realism:** Upgraded exterior glass panes (`src/card/three/view3d.ts`) to specular `MeshPhongMaterial` with thin architectural mullions on wide windows (`>= 100 cm`), added warm interior window glow when viewing lit rooms at night, added a procedural night-time starfield dome (`src/card/three/weather.ts`), and smoothed floor switching with a 400 ms cubic ease-out camera glide.
+- **Kiosk & card micro-interactions:** Upgraded Kiosk clock/weather pills and screensaver (`src/card/card-kiosk.ts`) with frosted glassmorphism and tabular numerals, and added crisp tactile press feedback on floating card controls (`src/card/overview/css.ts`).
+
 ## 0.90.0 - 2026-12-30
 
 Plan export suite, Spatial & Semantic Home Graph, live Graph overlay, and `View → North` compass (PR #36, Sprint 160):

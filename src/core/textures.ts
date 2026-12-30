@@ -2,25 +2,25 @@
  * `w`/`h` are the tile's own natural size — the size `tile`'s coordinates are drawn in, before any scale (S4.19). */
 export interface Texture { id: string; name: string; tile: string; preview: string; w: number; h: number }
 
-/** Boards 20 cm wide, 80 cm long, joints staggered by half a board, a faint grain line in each. */
+/** Boards 20 cm wide, 80 cm long, joints staggered by half a board, subtle plank tone variation and fine grain. */
 const wood = (id: string, name: string, base: string, line: string): Texture => ({
   id, name, preview: base, w: 80, h: 40,
-  tile: `<rect width="80" height="40" fill="${base}"/><g stroke="${line}" fill="none"><path d="M0 .5H80M0 20.5H80" stroke-width="1.5"/><path d="M.5 0V20M40.5 20V40" stroke-width="1.5"/><path d="M8 7H34M46 12H72M14 27H30M52 33H76" stroke-width=".6" opacity=".5"/></g>`,
+  tile: `<rect width="80" height="40" fill="${base}"/><rect x="0" y="0" width="80" height="20" fill="#000" fill-opacity=".035"/><rect x="40" y="20" width="40" height="20" fill="#fff" fill-opacity=".045"/><g stroke="${line}" fill="none"><path d="M0 .5H80M0 20.5H80" stroke-width="1.4"/><path d="M.5 0V20M40.5 20V40" stroke-width="1.4"/><path d="M6 6.5Q20 5.5 34 7M46 13Q60 14 74 12M10 27.5Q22 26.5 32 28M50 33.5Q64 32.5 76 34" stroke-width=".65" opacity=".45"/></g>`,
 });
-/** Square tiles 50 cm wide with a 3 cm grout line. */
+/** Square tiles 50 cm wide with a 3 cm grout line, soft bevel highlight, and subtle stone speckle. */
 const stone = (id: string, name: string, base: string, grout: string): Texture => ({
   id, name, preview: base, w: 50, h: 50,
-  tile: `<rect width="50" height="50" fill="${grout}"/><rect x="1.5" y="1.5" width="47" height="47" fill="${base}"/>`,
+  tile: `<rect width="50" height="50" fill="${grout}"/><rect x="1.5" y="1.5" width="47" height="47" fill="${base}"/><path d="M2 48V2H48" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="1"/><path d="M48 2V48H2" fill="none" stroke="#000" stroke-opacity=".08" stroke-width="1"/><circle cx="14" cy="18" r=".9" fill="${grout}" opacity=".28"/><circle cx="35" cy="34" r=".7" fill="${grout}" opacity=".22"/>`,
 });
-/** 40x40 cm cell, planks laid in a zig-zag V, the classic herringbone weave. */
+/** 40x40 cm cell, planks laid in a zig-zag V with subtle alternating plank shading. */
 const herringbone = (id: string, name: string, base: string, line: string): Texture => ({
   id, name, preview: base, w: 40, h: 40,
-  tile: `<rect width="40" height="40" fill="${base}"/><g stroke="${line}" fill="none"><path d="M0 0L20 20L40 0M0 20L20 40L40 20" stroke-width="1"/><path d="M0 10L20 30M20 10L40 30M-20 10L0 30M40 10L60 30" stroke-width=".6" opacity=".5"/></g>`,
+  tile: `<rect width="40" height="40" fill="${base}"/><path d="M0 0L20 20L20 40L0 20Z" fill="#000" fill-opacity=".04"/><g stroke="${line}" fill="none"><path d="M0 0L20 20L40 0M0 20L20 40L40 20" stroke-width="1"/><path d="M0 10L20 30M20 10L40 30M-20 10L0 30M40 10L60 30" stroke-width=".6" opacity=".48"/></g>`,
 });
-/** 40x40 cm cell, four quadrants of short parallel planks turned 90° from their neighbours, a basket weave. */
+/** 40x40 cm cell, four quadrants of short parallel planks turned 90° from their neighbours, with alternating weave shade. */
 const parquet = (id: string, name: string, base: string, line: string): Texture => ({
   id, name, preview: base, w: 40, h: 40,
-  tile: `<rect width="40" height="40" fill="${base}"/><g stroke="${line}" fill="none"><path d="M0 .5H40M0 20.5H40M.5 0V40M20.5 0V40" stroke-width="1.5"/><path d="M0 7H20M0 14H20M27 20V40M34 20V40" stroke-width=".6" opacity=".5"/><path d="M27 0V20M34 0V20M0 27H20M0 34H20" stroke-width=".6" opacity=".5" transform="translate(20,0)"/><path d="M0 27H20M0 34H20" stroke-width=".6" opacity=".5" transform="translate(0,0)"/></g>`,
+  tile: `<rect width="40" height="40" fill="${base}"/><rect x="0" y="0" width="20" height="20" fill="#000" fill-opacity=".04"/><rect x="20" y="20" width="20" height="20" fill="#000" fill-opacity=".04"/><g stroke="${line}" fill="none"><path d="M0 .5H40M0 20.5H40M.5 0V40M20.5 0V40" stroke-width="1.4"/><path d="M0 7H20M0 14H20M27 20V40M34 20V40" stroke-width=".6" opacity=".48"/><path d="M27 0V20M34 0V20M0 27H20M0 34H20" stroke-width=".6" opacity=".48" transform="translate(20,0)"/><path d="M0 27H20M0 34H20" stroke-width=".6" opacity=".48" transform="translate(0,0)"/></g>`,
 });
 /** Two-tone 50 cm squares, the classic checkerboard. S23.6: softened to two greys about 2:1 apart (was cream on near-black,
  * about 12:1), so a checkered floor no longer shouts over the plan's walls and labels. */

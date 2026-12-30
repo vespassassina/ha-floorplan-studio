@@ -44,16 +44,18 @@ const hash = (n: number) => {
 };
 
 export interface WeatherFx {
-  set(mood: WeatherMood, bounds: { min: readonly number[]; max: readonly number[] } | null, bgHex: number): boolean;
+  set(mood: WeatherMood, bounds: { min: readonly number[]; max: readonly number[] } | null, bgHex: number, night?: boolean): boolean;
   step(dtSec: number): void;
   kind(): WeatherKind;
   count(): number;
   dispose(): void;
 }
 
-/** Manages optional 3D rain streaks, drifting snowflakes, and atmospheric fog on a Three.js `Scene`. */
+/** Manages optional 3D rain streaks, drifting snowflakes, night starfield dome, and atmospheric fog on a Three.js `Scene`. */
 export function createWeatherFx(scene: Scene): WeatherFx {
   let obj: LineSegments | Points | null = null;
+  let stars: Points | null = null;
+  let starKey = "";
   let curKind: WeatherKind = "clear";
   let curKey = "";
   let curRate = 0;
@@ -70,11 +72,52 @@ export function createWeatherFx(scene: Scene): WeatherFx {
     curRate = 0;
   };
 
+  const clearStars = () => {
+    if (!stars) return;
+    scene.remove(stars);
+    stars.geometry.dispose();
+    (stars.material as PointsMaterial).dispose();
+    stars = null;
+    starKey = "";
+  };
+
+  const syncStars = (show: boolean, bounds: { min: readonly number[]; max: readonly number[] } | null) => {
+    if (!show || !bounds) { clearStars(); return; }
+    const cx = ((bounds.min[0] ?? 0) + (bounds.max[0] ?? 800)) / 2;
+    const cz = ((bounds.min[1] ?? 0) + (bounds.max[1] ?? 600)) / 2;
+    const span = Math.max(800, Math.hypot((bounds.max[0] ?? 800) - (bounds.min[0] ?? 0), (bounds.max[1] ?? 600) - (bounds.min[1] ?? 0)));
+    const key = `${Math.round(cx)}|${Math.round(cz)}|${Math.round(span)}`;
+    if (key === starKey && stars) return;
+    clearStars();
+    starKey = key;
+    const count = 180;
+    const radius = Math.max(2600, span * 3.2);
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const theta = hash(i * 5 + 1) * Math.PI * 2;
+      const elev = 0.14 + hash(i * 5 + 2) * (Math.PI * 0.34);
+      const r = radius * (0.85 + hash(i * 5 + 3) * 0.3);
+      pos[i * 3] = cx + Math.cos(theta) * Math.cos(elev) * r;
+      pos[i * 3 + 1] = Math.sin(elev) * r;
+      pos[i * 3 + 2] = cz + Math.sin(theta) * Math.cos(elev) * r;
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute("position", new BufferAttribute(pos, 3));
+    const mat = new PointsMaterial({ color: 0xe6f0ff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0.72, depthWrite: false });
+    stars = new Points(geo, mat);
+    stars.name = "night-stars";
+    stars.raycast = () => undefined;
+    stars.frustumCulled = false;
+    stars.renderOrder = -1;
+    scene.add(stars);
+  };
+
   return {
-    set(mood, bounds, bgHex) {
+    set(mood, bounds, bgHex, night = false) {
       curKind = mood.kind;
       curSpeed = mood.speed;
       scene.fog = mood.fogDensity > 0 ? new FogExp2(bgHex, mood.fogDensity) : null;
+      syncStars(night && (mood.kind === "clear" || mood.kind === "cloudy"), bounds);
       if ((mood.kind !== "rain" && mood.kind !== "snow") || !bounds || mood.rate <= 0) {
         clearObj();
         curKey = "";
@@ -152,6 +195,6 @@ export function createWeatherFx(scene: Scene): WeatherFx {
     },
     kind: () => curKind,
     count: () => curRate,
-    dispose() { clearObj(); scene.fog = null; },
+    dispose() { clearObj(); clearStars(); scene.fog = null; },
   };
 }
