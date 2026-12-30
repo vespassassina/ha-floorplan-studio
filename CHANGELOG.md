@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.90.0 - 2026-12-30
+
+Plan export suite, Spatial & Semantic Home Graph, live Graph overlay, and `View → North` compass (PR #36, Sprint 160):
+
+- **Export to external tools (`File → Export as…`):** Added pure exporters in `src/core/export-formats.ts` for **AutoCAD ASCII DXF** (metric cm, standard architectural layers), **Architectural SVG** (standalone with CSS, `1 m` scale bar, and true-north compass), **3D Wavefront OBJ** (extruded walls, floor slabs, roof faces, and furniture boxes), and **GeoJSON** (`FeatureCollection` of rooms, doors, windows, and devices).
+- **Spatial & Semantic Home Graph (`src/core/home-graph.ts`):** Derives a typed graph of rooms, devices, door/opening passages, multi-floor stair links, room-to-device containment, and relay/power control edges, exportable as **JSON**, **Mermaid (`.mmd`)**, **GraphML (`.graphml`)**, and **Graphviz DOT (`.dot`)**.
+- **Interactive Graph overlay (`View → Graph overlay`):** Renders the live Home Graph directly over the 2D floorplan in Studio (cyan passage edges, purple stair links, amber control links, green power links, room degree badges, and selection focus dimming), translated across all 9 Studio languages.
+- **Interactive North compass (`View → North`, PR #36):** Added a draggable compass dial and degree input in Studio's View menu to set the plan's true north orientation directly.
+
 ## 0.89.0 - 2026-12-17
 
 Energy & Solar dashboard strip in card Overview and landing site polish (Sprints 158–159):
