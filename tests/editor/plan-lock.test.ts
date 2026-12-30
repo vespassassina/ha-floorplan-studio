@@ -69,6 +69,7 @@ describe("EditorState: plan lock", () => {
   it("refuses floor order, rotation, adding and deleting floors", () => {
     const st = locked(), before = JSON.stringify(st.layout);
     expect(st.setRotate(90)).toBe(false);
+    expect(st.setNorth(90)).toBe(false);
     expect(st.moveFloor(Object.keys(st.layout.floors)[0], 1)).toBe(false);
     expect(st.deleteFloor(Object.keys(st.layout.floors)[1])).toBe(false);
     expect(st.addFloor("Attic")).toBe("");

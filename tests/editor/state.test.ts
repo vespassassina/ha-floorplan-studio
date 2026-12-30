@@ -544,6 +544,19 @@ describe("addFloor inherits the outline and the stairs of the first floor (S1.27
     expect(st.f.stairs).toEqual([]);
   });
 
+  it("sets true north in one undo step without rotating the plan", () => {
+    const st = new EditorState(fresh());
+    const { north, rotate } = st.layout;
+    for (const n of [north, NaN, -1, 360]) expect(st.setNorth(n)).toBe(false);
+    expect(st.canUndo).toBe(false);
+    expect(st.setNorth(135.5)).toBe(true);
+    expect(st.layout.rotate).toBe(rotate);
+    expect(st.undo()).toBe(true);
+    expect(st.layout.north).toBe(north);
+    expect(st.redo()).toBe(true);
+    expect(st.layout.north).toBe(135.5);
+  });
+
   describe("plan rotation (S1.33)", () => {
     it("setRotate steps in 45s, wraps, takes one undo step each and none when nothing changes", () => {
       const st = new EditorState(fresh());
