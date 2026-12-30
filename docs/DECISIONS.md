@@ -2,6 +2,12 @@
 
 Newest first. A change supersedes; nothing is edited.
 
+## 2026-12-30: External plan exporters, Home Graph & live Graph overlay (S160)
+
+1. Added `src/core/export-formats.ts` (AutoCAD ASCII DXF, standalone Architectural SVG with scale bar & north compass, RFC 7946 GeoJSON, and Wavefront 3D OBJ) and `src/core/home-graph.ts` (spatial & semantic room/device/passage/stair/control/power graph with JSON, Mermaid, GraphML, and Graphviz DOT export).
+2. Imported both modules exclusively from `src/editor/` (`editor-file.ts`, `editor-overlay.ts`) rather than `src/core/index.ts` or `src/card/`, guaranteeing 0 B impact on `floorplan-studio-card.js`.
+3. Added `View → Graph overlay` and `File → Export as…` in Studio (translated across all 9 Studio languages in `src/editor/i18n.ts`), keeping `#exp` intact for backwards compatibility with existing E2E tests.
+
 ## 2026-12-17: Energy & Solar dashboard strip in card Overview (S159)
 
 1. Added `src/core/solar-metrics.ts` (`computeSolarSummary`, `formatEta`) to compute live solar generation, bi-directional net grid export/import, daily self-consumption %, and battery SoC/ETA forecast (capped at 24h, returning `null` cleanly when absent).

@@ -1,4 +1,5 @@
 import { dist, floorPivot, type Pt, resolvedRoofLines, type RoofSpec, type Stairs, wallWidthAt, wingRoofGeometry, worktopIndex, worktopPts } from "../core";
+import { buildHomeGraph } from "../core/home-graph";
 import { num, planZero } from "./editor-kit";
 import { polyPts, ptOf } from "./state";
 import { type Corner, looseEnds } from "./ops";
@@ -180,5 +181,83 @@ export function planOverlay(ed: FloorplanStudioEditor, k: number): string {
   if (ed.ruler) o.push(rulerSvg(ed.ruler, k, st.turnDeg));
   const ldOv = lightDesignerOverlay(ed, k);
   if (ldOv) o.push(ldOv);
+  if (ed.showGraph) o.push(homeGraphOverlay(ed, k));
   return o.join("");
+}
+
+/** S160: render the spatial & semantic Home Graph (rooms, passages, stairs, devices, control/power links) over the 2D plan. */
+function homeGraphOverlay(ed: FloorplanStudioEditor, k: number): string {
+  const st = ed.st, fl = st.floor, turn = st.turnDeg;
+  const g = buildHomeGraph(st.layout);
+  const nodes = new Map(g.nodes.map((n) => [n.id, n]));
+  const floorNodes = g.nodes.filter((n) => n.floor === fl);
+  const deg = new Map<string, number>();
+  for (const e of g.edges) {
+    deg.set(e.from, (deg.get(e.from) ?? 0) + 1);
+    deg.set(e.to, (deg.get(e.to) ?? 0) + 1);
+  }
+
+  let selNodeId: string | null = null;
+  if (st.sel?.t === "room") {
+    const r = st.f.rooms[st.sel.i];
+    if (r) selNodeId = `room:${fl}:${r.id || st.sel.i}`;
+  } else if (st.sel?.t === "dev") {
+    const dv = st.f.devices[st.sel.i];
+    if (dv) selNodeId = `dev:${fl}:${dv.id || st.sel.i}`;
+  }
+  const connected = new Set<string>();
+  if (selNodeId) {
+    connected.add(selNodeId);
+    for (const e of g.edges) {
+      if (e.from === selNodeId) connected.add(e.to);
+      if (e.to === selNodeId) connected.add(e.from);
+    }
+  }
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const upright = (x: number, y: number) => (turn ? ` transform="rotate(${-turn} ${num(x)} ${num(y)})"` : "");
+  const out: string[] = ['<g class="fp-graph-ov" pointer-events="none">'];
+
+  // Edges on this floor
+  for (const e of g.edges) {
+    const u = nodes.get(e.from), v = nodes.get(e.to);
+    if (!u || !v) continue;
+    const isHit = !selNodeId || e.from === selNodeId || e.to === selNodeId;
+    const dim = selNodeId && !isHit ? " dim" : "";
+    if (e.kind === "stairs" && (u.floor === fl || v.floor === fl)) {
+      const anchor = u.floor === fl ? u : v;
+      const otherFloor = u.floor === fl ? v.floor : u.floor;
+      const vx = e.via?.[0] ?? anchor.x, vy = e.via?.[1] ?? anchor.y;
+      out.push(`<line class="g-edge g-stairs${dim}" x1="${num(anchor.x)}" y1="${num(anchor.y)}" x2="${num(vx)}" y2="${num(vy)}" stroke-width="${num(2.2 * k)}" stroke-dasharray="${num(5 * k)} ${num(4 * k)}"/>`);
+      out.push(`<circle class="g-via-stairs${dim}" cx="${num(vx)}" cy="${num(vy)}" r="${num(5 * k)}"/>`);
+      out.push(`<text class="g-lbl g-lbl-stairs${dim}" x="${num(vx)}" y="${num(vy - 8 * k)}"${upright(vx, vy - 8 * k)} text-anchor="middle" font-size="${num(10 * k)}">↕ ${esc(otherFloor)}</text>`);
+      continue;
+    }
+    if (u.floor !== fl || v.floor !== fl) continue;
+    if (e.kind === "passage" && e.via) {
+      out.push(`<path class="g-edge g-passage${dim}" d="M${num(u.x)} ${num(u.y)} Q${num(e.via[0])} ${num(e.via[1])} ${num(v.x)} ${num(v.y)}" fill="none" stroke-width="${num(2.5 * k)}"/>`);
+      out.push(`<circle class="g-via${dim}" cx="${num(e.via[0])}" cy="${num(e.via[1])}" r="${num(3.5 * k)}"/>`);
+    } else {
+      const sw = e.kind === "contains" ? 1.1 : 2.2;
+      const dash = e.kind === "contains" ? ` stroke-dasharray="${num(3 * k)} ${num(3 * k)}"` : "";
+      out.push(`<line class="g-edge g-${e.kind}${dim}" x1="${num(u.x)}" y1="${num(u.y)}" x2="${num(v.x)}" y2="${num(v.y)}" stroke-width="${num(sw * k)}"${dash}/>`);
+    }
+  }
+
+  // Nodes on this floor
+  for (const n of floorNodes) {
+    const dim = selNodeId && !connected.has(n.id) ? " dim" : "";
+    const focus = selNodeId === n.id ? " focus" : "";
+    if (n.kind === "room") {
+      const r = 10 * k;
+      const d = deg.get(n.id) ?? 0;
+      out.push(`<circle class="g-node g-room${focus}${dim}" cx="${num(n.x)}" cy="${num(n.y)}" r="${num(r)}" stroke-width="${num(2 * k)}"/>`);
+      out.push(`<text class="g-deg${dim}" x="${num(n.x)}" y="${num(n.y + 3.5 * k)}"${upright(n.x, n.y)} text-anchor="middle" font-size="${num(10 * k)}">${d}</text>`);
+      out.push(`<text class="g-lbl${dim}" x="${num(n.x)}" y="${num(n.y - 14 * k)}"${upright(n.x, n.y - 14 * k)} text-anchor="middle" font-size="${num(11 * k)}">${esc(n.label)}</text>`);
+    } else {
+      out.push(`<circle class="g-node g-dev${focus}${dim}" cx="${num(n.x)}" cy="${num(n.y)}" r="${num(7 * k)}" stroke-width="${num(1.6 * k)}"/>`);
+    }
+  }
+
+  out.push("</g>");
+  return out.join("");
 }

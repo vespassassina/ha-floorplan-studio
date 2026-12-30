@@ -5475,3 +5475,11 @@ Spec: `docs/specs/kiosk-polish-s65.md`. Card gzip `137,996` B (`<= 138,000` B).
 - [x] **S159.1** Implemented pure `computeSolarSummary` & `formatEta` (`src/core/solar-metrics.ts`) computing live solar generation, bi-directional net grid export/import, daily self-consumption ratio, and battery SoC/ETA forecast (`tests/core/solar-metrics.test.ts`).
 - [x] **S159.2** Rendered compact `.fp-solar-box` (bi-directional net-export/import gauge, self-consumption bar, and battery SoC/ETA bar) inside the Overview card (`overview/panel.ts`, `overview/css.ts`, wired via `card-overview.ts`).
 - [x] **S159.3** Added `"Export"`, `"Import"`, `"Self-consumed"`, `"Full in {time}"`, and `"Empty in {time}"` translations across all 9 `src/card/i18n/*.ts` catalogues and verified lint, Vitest, build, and size budgets.
+
+---
+
+## Sprint 160 — External Plan Exporters, Spatial/Semantic Home Graph & Live Graph Overlay
+
+- [x] **S160.1** Implemented pure exporters (`src/core/export-formats.ts`) for AutoCAD ASCII DXF, standalone Architectural SVG (with CSS, scale bar, and true-north compass), RFC 7946 GeoJSON, and 3D Wavefront OBJ (`tests/core/export-formats.test.ts`).
+- [x] **S160.2** Implemented Spatial & Semantic Home Graph engine (`src/core/home-graph.ts`) inferring room/device nodes, door/opening passages, multi-floor stair links, containment, and relay/power edges, with JSON, Mermaid, GraphML, and DOT export (`tests/core/home-graph.test.ts`).
+- [x] **S160.3** Wired `File → Export as…` submenu and live interactive `View → Graph overlay` in Studio (`editor-file.ts`, `editor-overlay.ts`, `editor-app.ts`, `toolbar.ts`, `i18n.ts` across all 9 languages) with 0 B added to the card bundle.

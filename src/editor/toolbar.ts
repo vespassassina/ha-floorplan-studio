@@ -291,6 +291,7 @@ export function toolbarView(h: FloorplanStudioEditor, entries: SearchEntry[]) {
           <div class="rotrow" id="snap" role="group" aria-label=${T("Snap")}><span>${T("Snap")}</span>
             ${GRID_VALUES.map((g) => html`<button class="chip keep" data-grid=${g} aria-pressed=${pressed(st.snapGrid === g)} @click=${() => { st.setGrid(g); h.requestUpdate(); }}>${g ? `${g} cm` : T("None")}</button>`)}</div>
           <button class="chip" id="mgrid" aria-pressed=${pressed(st.measure)} title="A faint 50 cm grid with metre markers, behind the plan" @click=${() => { st.setMeasure(!st.measure); h.requestUpdate(); }}>${T("Measure grid")}</button>
+          <button class="chip" id="mGraph" aria-pressed=${pressed(h.showGraph)} title="Show rooms, passages, stairs, and device links as a graph over the plan" @click=${() => { h.showGraph = !h.showGraph; h.requestUpdate(); }}>${T("Graph overlay")}</button>
           <button class="chip" id="lens" aria-pressed=${pressed(st.showLen)} @click=${() => { st.showLen = !st.showLen; h.requestUpdate(); }}>${T("Lengths")}</button>
           <button class="chip" id="ruler" aria-pressed=${pressed(!!h.ruler)} title="Click two points to measure distance (shortcut: M)" @click=${() => h.toggleRuler()}>${T("Ruler")}</button>
           ${sub("labelsSub", T("Labels"), html`
@@ -356,6 +357,17 @@ export function toolbarView(h: FloorplanStudioEditor, entries: SearchEntry[]) {
           <button class="btn" id="impSvg" title="Import rooms and Home Assistant entity IDs from an ha-floorplan SVG" @click=${() => h.renderRoot.querySelector<HTMLInputElement>("#svgFile")?.click()}>${T("Import SVG…")}</button>
           <button class="btn" id="impAerial" title="Import a Google Maps satellite screenshot or drone roof photo to trace and align" @click=${() => { h.closeMenus(); void h.importAerialPhoto(); }}>${T("Import aerial / drone photo…")}</button>
           <button class="btn" id="exp" title="Download the current layout as JSON" @click=${() => h.exportJson()}>${T("Export…")}</button>
+          <details class="sub" id="expSub" @toggle=${onSubToggle}><summary class="btn">${T("Export as…")}</summary>
+            <button class="btn" id="expDxf" title="Export current floor as AutoCAD ASCII DXF (walls, rooms, doors, windows, devices)" @click=${() => { h.exportPlanAs("dxf"); h.closeMenus(); }}>CAD DXF (.dxf)</button>
+            <button class="btn" id="expSvg" title="Export current floor as standalone architectural SVG with scale bar and north compass" @click=${() => { h.exportPlanAs("svg"); h.closeMenus(); }}>Architectural SVG (.svg)</button>
+            <button class="btn" id="expObj" title="Export full 3D house geometry as Wavefront OBJ for Blender / CAD / 3D print" @click=${() => { h.exportPlanAs("obj"); h.closeMenus(); }}>3D Model OBJ (.obj)</button>
+            <button class="btn" id="expGeoJson" title="Export rooms, doors, windows, and devices as GeoJSON FeatureCollection" @click=${() => { h.exportPlanAs("geojson"); h.closeMenus(); }}>GeoJSON (.geojson)</button>
+            <div class="sep"></div>
+            <button class="btn" id="expGraphJson" title="Export spatial and semantic Home Graph (rooms, passages, stairs, devices, links) as JSON" @click=${() => { h.exportPlanAs("graph-json"); h.closeMenus(); }}>Home Graph JSON (.json)</button>
+            <button class="btn" id="expGraphMmd" title="Export Home Graph as a Mermaid flowchart diagram" @click=${() => { h.exportPlanAs("graph-mermaid"); h.closeMenus(); }}>Home Graph Mermaid (.mmd)</button>
+            <button class="btn" id="expGraphMl" title="Export Home Graph as GraphML for yEd, Gephi, or Cytoscape" @click=${() => { h.exportPlanAs("graph-graphml"); h.closeMenus(); }}>Home Graph GraphML (.graphml)</button>
+            <button class="btn" id="expGraphDot" title="Export Home Graph as Graphviz DOT" @click=${() => { h.exportPlanAs("graph-dot"); h.closeMenus(); }}>Home Graph DOT (.dot)</button>
+          </details>
           <label class="grp"><input type="checkbox" id="expTrace" .checked=${live(h.exportTrace)} @change=${(e: Event) => { h.exportTrace = (e.target as HTMLInputElement).checked; }}> ${T("Include trace image")}</label>
           <button class="btn" id="installcode" aria-expanded=${pressed(h.installCodeOpen)} @click=${() => h.toggleInstallCode()}>${T("Install code…")}</button>
           ${h.demo ? html`<button class="btn" id="loaddemo" ?disabled=${!isBlank(st.layout)} title=${isBlank(st.layout) ? "Load the demo home" : "Reset first: loading the demo would overwrite your plan."} @click=${() => h.loadDemo()}>${T("Load demo")}</button>` : nothing}

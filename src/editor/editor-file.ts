@@ -1,5 +1,7 @@
 import { emptyLayout, isBlank, loadLayout } from "./state";
 import { availableEntities, type Floor, MAX_LAYOUT_BYTES, validate } from "../core";
+import { exportArchitecturalSvg, exportDxf, exportGeoJson, exportObj3d } from "../core/export-formats";
+import { buildHomeGraph, exportGraphDot, exportGraphJson, exportGraphMermaid, exportGraphMl } from "../core/home-graph";
 import { stopDraw } from "./editor-draw";
 import { layoutFromAreas } from "./from-areas";
 import { importHaFloorplanSvg } from "./svg-import";
@@ -56,6 +58,33 @@ export function exportJson(ed: FloorplanStudioEditor) {
   a.download = `floorplan-studio-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+export type ExportFormat = "dxf" | "svg" | "obj" | "geojson" | "graph-json" | "graph-mermaid" | "graph-dot" | "graph-graphml";
+
+/** S160: export the current floor or house plan into CAD/vector/3D/GIS or Home Graph formats. */
+export function exportPlanAs(ed: FloorplanStudioEditor, fmt: ExportFormat) {
+  const lay = ed.st.layout, fl = ed.st.floor, day = new Date().toISOString().slice(0, 10);
+  let text = "", mime = "text/plain;charset=utf-8", ext = "txt";
+  switch (fmt) {
+    case "dxf": text = exportDxf(lay, fl); mime = "application/dxf"; ext = `${fl}.dxf`; break;
+    case "svg": text = exportArchitecturalSvg(lay, fl, { theme: ed.st.theme, dark: ed.isDark() }); mime = "image/svg+xml"; ext = `${fl}.svg`; break;
+    case "obj": text = exportObj3d(lay); mime = "model/obj"; ext = "3d.obj"; break;
+    case "geojson": text = exportGeoJson(lay, fl); mime = "application/geo+json"; ext = `${fl}.geojson`; break;
+    case "graph-json": text = exportGraphJson(buildHomeGraph(lay)); mime = "application/json"; ext = "graph.json"; break;
+    case "graph-mermaid": text = exportGraphMermaid(buildHomeGraph(lay)); mime = "text/plain;charset=utf-8"; ext = "graph.mmd"; break;
+    case "graph-dot": text = exportGraphDot(buildHomeGraph(lay)); mime = "text/vnd.graphviz"; ext = "graph.dot"; break;
+    case "graph-graphml": text = exportGraphMl(buildHomeGraph(lay)); mime = "application/graphml+xml"; ext = "graph.graphml"; break;
+  }
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `floorplan-studio-${day}-${ext}`;
+  a.click();
+  URL.revokeObjectURL(url);
+  ed.status = `Exported ${a.download}`;
+  ed.requestUpdate();
 }
 
 /** The host calls this when it has written (or failed to write) the layout it got in `save-request`. */

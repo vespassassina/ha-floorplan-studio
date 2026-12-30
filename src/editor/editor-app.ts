@@ -29,7 +29,7 @@ import { viewKey, onSwitchEnd, startSwitch, flushView, onVisibility, stopTurn, z
 import { scrollRow, pulse, onSearchPick, toggleSide, onOutlineQuery, onOutlineToggle, onOutlineRow, onOutlineCtx, onOutlineKey, setLayers, openLayers, counted, placedNote, findData, sideView } from "./editor-search";
 import { renameFloor, moveFloor, deleteFloor, undo, setColour, openLink, closeLink, linkRows, applyLink, rotatePlan, centre, moveCurrentFloor, askDeleteFloor, startAddFloor, onNewFloorKey, addRoofFloor, applyRoofOverhang, spawnDevice } from "./editor-actions";
 import { closeAlign, openAlign, alignPreview, applyAlign, alignStairInfo, alignStairs, alignExternalWall, copyPerimeterFromBelow, copyStairsFromBelow, setAlignStep, moveAlign, turnAlign, setAlignOffset, setAlignRotation, resetAlignOffset, ghostOpts, ghostAboveOpts } from "./editor-align";
-import { save, exportJson, saveDone, reset, loadDemo, roomsFromAreas, adoptLayout, openFile, importSvgFile, firstRunDemo, firstRunBlank } from "./editor-file";
+import { save, exportJson, exportPlanAs, type ExportFormat, saveDone, reset, loadDemo, roomsFromAreas, adoptLayout, openFile, importSvgFile, firstRunDemo, firstRunBlank } from "./editor-file";
 import type { RulerState } from "./ruler";
 import { simplifyFloorWalls, straightenFloorWalls } from "./straighten";
 import { loadPaletteState, toolPaletteView, type PaletteState } from "./tool-palette";
@@ -125,6 +125,8 @@ export class FloorplanStudioEditor extends LitElement {
   declare roofAddMode: "ridge" | "hip" | "link" | null;
   declare vacCalPick: { devIndex: number; point: "p1" | "p2" } | null;
   declare roofLinkFrom: { ri: number; i: number } | null;
+  /** S160: interactive spatial & semantic Home Graph overlay on the 2D plan. */
+  showGraph = false;
   /** S139: Studio Light Designer mode (works in 2D and 3D; locks non-light items). */
   lightDesigner: LightDesignerState | null = null;
   get studioLang(): StudioLang { return resolveStudioLang(this.langPref, this.haLang); }
@@ -459,6 +461,21 @@ export class FloorplanStudioEditor extends LitElement {
     .ld-row.focused{border-color:#facc15;border-left:4px solid #facc15;background:color-mix(in srgb,#facc15 11%,transparent)}
     .ld-badge{font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:#facc15;color:#111827;text-transform:uppercase;letter-spacing:.03em}
     .ld-footer{position:sticky;bottom:0;display:flex;gap:6px;padding:8px 0 2px;background:var(--fp-bg);border-top:1px solid var(--fp-idle)}
+    /* S160: Spatial & semantic Home Graph overlay */
+    .fp-graph-ov .g-edge{stroke-linecap:round;opacity:.85}
+    .fp-graph-ov .g-passage{stroke:#00bcd4}
+    .fp-graph-ov .g-stairs{stroke:#a855f7}
+    .fp-graph-ov .g-contains{stroke:var(--fp-ink);opacity:.38}
+    .fp-graph-ov .g-control{stroke:#f59e0b}
+    .fp-graph-ov .g-power{stroke:#22c55e}
+    .fp-graph-ov .g-via{fill:#00bcd4;stroke:var(--fp-bg);stroke-width:1}
+    .fp-graph-ov .g-via-stairs{fill:#a855f7;stroke:var(--fp-bg);stroke-width:1}
+    .fp-graph-ov .g-node.g-room{fill:var(--fp-bg);stroke:#00bcd4}
+    .fp-graph-ov .g-node.g-dev{fill:none;stroke:#f59e0b}
+    .fp-graph-ov .g-node.focus{stroke:var(--fp-primary,#2563eb);stroke-width:3}
+    .fp-graph-ov .g-deg,.fp-graph-ov .g-lbl{fill:var(--fp-ink);font-family:var(--fp-font,system-ui,sans-serif);font-weight:700;paint-order:stroke;stroke:var(--fp-bg);stroke-width:3px;stroke-linejoin:round}
+    .fp-graph-ov .g-lbl-stairs{fill:#c084fc}
+    .fp-graph-ov .dim{opacity:.16}
     .btn.primary{background:var(--fp-primary);color:var(--fp-on-dark);border-color:var(--fp-primary)}
     .btn.danger{background:var(--fp-danger);color:var(--fp-on-dark);border-color:var(--fp-danger)}
     .btn.warn{background:var(--fp-warn);color:var(--fp-on-light);border-color:var(--fp-warn)}
@@ -1069,6 +1086,7 @@ export class FloorplanStudioEditor extends LitElement {
 
   save() { return save(this); } // editor-file.ts
   exportJson() { return exportJson(this); } // editor-file.ts
+  exportPlanAs(fmt: ExportFormat) { return exportPlanAs(this, fmt); } // editor-file.ts
   saveDone(ok: boolean, message?: string) { return saveDone(this, ok, message); } // editor-file.ts
   saveListeners = 0;
   // Counted so save() can tell whether a host is listening. A listener on an ancestor is not counted; it can preventDefault() instead.
