@@ -18,6 +18,9 @@ export const toolbarCss = css`
     .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0}
     .bico{width:16px;height:16px;display:inline-block;background:currentColor;-webkit-mask:var(--lk) center/contain no-repeat;mask:var(--lk) center/contain no-repeat}
     .bico-sm{width:14px;height:14px;vertical-align:-2px;margin-right:5px}
+    .north-dial{position:relative;width:44px;height:44px;display:block}
+    .north-dial>span{position:absolute;inset:0;background:currentColor;-webkit-mask:var(--lk) center/contain no-repeat;mask:var(--lk) center/contain no-repeat}
+    .north-dial>.north-red{background:var(--fp-danger,#e44848)}
     .btn-ico{display:inline-flex;align-items:center;justify-content:center;padding:4px 7px;min-width:28px;min-height:28px}
     /* S8.10: the floor chips stay left (in normal flow, no longer followed by a .grow spacer — that span's own
        zero flex-basis let the menu cluster after it wrap onto a line of its own with nothing to push it right,
@@ -172,15 +175,18 @@ function viewsSub(h: FloorplanStudioEditor) {
   </details>`;
 }
 
+const NORTH_BASE_MASK = `--lk:url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'><circle cx='22' cy='22' r='20' fill='none' stroke='black' stroke-width='1.5'/><path d='M22 39L28 26L22 23L16 26Z' fill='black'/></svg>")}")`;
+const NORTH_RED_MASK = `--lk:url("data:image/svg+xml,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'><path d='M22 4L29 24L22 21L15 24Z' fill='black'/></svg>")}")`;
+
 function northControl(h: FloorplanStudioEditor) {
   const st = h.st;
   function preview(input: HTMLInputElement, deg: number) {
-    const needle = input.parentElement!.querySelector("svg")!;
-    needle.style.transform = "rotate(" + deg + "deg)";
+    const needle = input.parentElement!.querySelector<HTMLElement>(".north-dial")!;
+    needle.style.transform = `rotate(${deg}deg)`;
   }
   function commit(input: HTMLInputElement) {
     if (st.setNorth(input.valueAsNumber)) h.changed();
-    else h.refused();
+    else if (st.planLocked) h.refused();
     input.value = String(st.layout.north);
     preview(input, st.layout.north);
   }
@@ -209,11 +215,10 @@ function northControl(h: FloorplanStudioEditor) {
       @change=${(e: Event) => commit(e.currentTarget as HTMLInputElement)}>
     <div aria-hidden="true" style="touch-action:none;cursor:grab;line-height:0"
       @pointerdown=${drag} @pointermove=${drag} @pointerup=${drag} @pointercancel=${drag}>
-      <svg width="44" height="44" viewBox="0 0 44 44" style="transform:rotate(${st.layout.north}deg)">
-        <circle cx="22" cy="22" r="20" fill="none" stroke="currentColor"/>
-        <path d="M22 4L29 24L22 21L15 24Z" fill="#e44848"/>
-        <path d="M22 39L28 26L22 23L16 26Z" fill="currentColor"/>
-      </svg>
+      <span class="north-dial" style="transform:rotate(${st.layout.north}deg)">
+        <span style=${NORTH_BASE_MASK}></span>
+        <span class="north-red" style=${NORTH_RED_MASK}></span>
+      </span>
     </div>
   </div>`;
 }
