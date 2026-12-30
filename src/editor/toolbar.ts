@@ -172,6 +172,52 @@ function viewsSub(h: FloorplanStudioEditor) {
   </details>`;
 }
 
+function northControl(h: FloorplanStudioEditor) {
+  const st = h.st;
+  function preview(input: HTMLInputElement, deg: number) {
+    const needle = input.parentElement!.querySelector("svg")!;
+    needle.style.transform = "rotate(" + deg + "deg)";
+  }
+  function commit(input: HTMLInputElement) {
+    if (st.setNorth(input.valueAsNumber)) h.changed();
+    else h.refused();
+    input.value = String(st.layout.north);
+    preview(input, st.layout.north);
+  }
+  function drag(e: PointerEvent) {
+    const dial = e.currentTarget as HTMLDivElement;
+    if (e.type === "pointerdown" && e.button === 0 && e.isPrimary) dial.setPointerCapture(e.pointerId);
+    if (!dial.hasPointerCapture(e.pointerId)) return;
+    const input = dial.parentElement!.querySelector("input")!;
+    const b = dial.getBoundingClientRect();
+    const x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2;
+    if (e.type === "pointercancel") input.value = String(st.layout.north);
+    else if (Math.hypot(x, y) > 3) {
+      input.value = String((Math.round(Math.atan2(x, -y) * 1800 / Math.PI) + 3600) % 3600 / 10);
+    }
+    preview(input, input.valueAsNumber);
+    if (e.type === "pointerup") commit(input);
+  }
+  return html`<div class="grp keep" style="display:flex;align-items:center;gap:6px">
+    <label for="north">${h.te("North")} (°)</label>
+    <input id="north" type="number" min="0" max="359.9" step="0.1" style="width:5em"
+      .value=${String(st.layout.north)}
+      @input=${(e: Event) => {
+        const input = e.currentTarget as HTMLInputElement;
+        preview(input, input.validity.valid && input.value ? input.valueAsNumber : st.layout.north);
+      }}
+      @change=${(e: Event) => commit(e.currentTarget as HTMLInputElement)}>
+    <div aria-hidden="true" style="touch-action:none;cursor:grab;line-height:0"
+      @pointerdown=${drag} @pointermove=${drag} @pointerup=${drag} @pointercancel=${drag}>
+      <svg width="44" height="44" viewBox="0 0 44 44" style="transform:rotate(${st.layout.north}deg)">
+        <circle cx="22" cy="22" r="20" fill="none" stroke="currentColor"/>
+        <path d="M22 4L29 24L22 21L15 24Z" fill="#e44848"/>
+        <path d="M22 39L28 26L22 23L16 26Z" fill="currentColor"/>
+      </svg>
+    </div>
+  </div>`;
+}
+
 export function toolbarView(h: FloorplanStudioEditor, entries: SearchEntry[]) {
   const st = h.st, ha = st.ha;
   const T = (k: StudioKey) => h.te(k);
@@ -236,6 +282,7 @@ export function toolbarView(h: FloorplanStudioEditor, entries: SearchEntry[]) {
           <button class="btn danger" id="mFloorDel" ?disabled=${floorKeys.length < 2} title=${floorKeys.length < 2 ? "The last floor cannot be deleted" : "Delete this floor"} @click=${() => h.askDeleteFloor()}>${T("Delete floor…")}</button>
         </div></details>
         <details class="menu" id="mOpt" @toggle=${(e: Event) => { h.onMenuToggle(e); fitBox(e); }}><summary class="btn">${T("View")}</summary><div class="box">
+          ${northControl(h)}
           <div class="rotrow" id="snap" role="group" aria-label=${T("Snap")}><span>${T("Snap")}</span>
             ${GRID_VALUES.map((g) => html`<button class="chip keep" data-grid=${g} aria-pressed=${pressed(st.snapGrid === g)} @click=${() => { st.setGrid(g); h.requestUpdate(); }}>${g ? `${g} cm` : T("None")}</button>`)}</div>
           <button class="chip" id="mgrid" aria-pressed=${pressed(st.measure)} title="A faint 50 cm grid with metre markers, behind the plan" @click=${() => { st.setMeasure(!st.measure); h.requestUpdate(); }}>${T("Measure grid")}</button>

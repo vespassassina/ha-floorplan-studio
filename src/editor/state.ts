@@ -765,6 +765,14 @@ export class EditorState {
     this.views[this.floor] = { x: c[0] - b.w / 2, y: c[1] - b.h / 2, w: b.w, h: b.h };
   }
 
+  setNorth(deg: number): boolean {
+    if (!Number.isFinite(deg) || deg < 0 || deg >= 360 || deg === this.layout.north) return false;
+    if (!this.fresh() || !this.planOpen()) return false;
+    this.snapshot();
+    this.layout.north = deg;
+    return true;
+  }
+
   /** Turns the whole plan to `deg` (a multiple of 45, taken modulo 360): one undo step, no step when it is already there. The views are dropped so each floor is fitted again. */
   setRotate(deg: number): boolean {
     const n = ((Math.round(deg / 45) * 45) % 360 + 360) % 360;

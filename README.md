@@ -33,6 +33,11 @@ The editor is a panel in Home Assistant. Draw floors, rooms, walls, doors and
 furniture, pick an area for a room and an entity for a device. File, Load demo
 gives you the furnished three-level home shown here.
 
+**Set true north** in **View → North**. Drag the compass needle or enter
+degrees clockwise from the top of the unrotated plan (0° points up, 90°
+right, 135° down and right). Save the plan to use this direction for
+sunlight and shadows across all floors. The drawing stays in place.
+
 ![The Studio with the demo home loaded.](docs/img/editor-overview.png)
 
 ![The Studio with a room selected: name, sensor pickers, paint.](docs/img/editor-room-panel.png)
